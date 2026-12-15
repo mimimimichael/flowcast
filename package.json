@@ -10,12 +10,14 @@
     "test:live": "node test/live.js",
     "build": "node scripts/build.js",
     "serve": "node scripts/serve.js",
-    "render": "node scripts/render.js"
+    "render": "node scripts/render.js",
+    "site": "node scripts/site.js"
   },
   "license": "UNLICENSED",
   "private": true,
   "devDependencies": {
     "esbuild": "^0.28.2",
+    "marked": "^18.4.2",
     "quickjs-emscripten": "^0.32.0"
   }
 }

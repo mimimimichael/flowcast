@@ -37,7 +37,7 @@
 <body>
 <main>
   <h1><span>flowcast</span> / engine spike</h1>
-  <p class="sub">Procedural music rendered in your browser, bit-identical for every listener and synced to the wall clock like a radio station.</p>
+  <p class="sub">Procedural music rendered in your browser, bit-identical for every listener and synced to the wall clock like a radio station. <a href="../docs/ENGINE.md" style="color:var(--acc)">How it works</a> · <a href="https://github.com/mimimimichael/flowcast" style="color:var(--acc)">Source</a></p>
 
   <div class="row">
     <div class="panel grow">
@@ -70,9 +70,12 @@ const clone = o => JSON.parse(JSON.stringify(o));
 let params = clone(DEFAULT_PARAMS);
 let score = compileScore(params);
 
-// /time is served by scripts/serve.js. On static hosting it is missing and we
-// fall back to the system clock.
-const player = createPlayer({ params, timeUrl: new URL('/time', location.href).href });
+// /time is served by scripts/serve.js. On static hosting there is none and we
+// use the system clock, unless a time endpoint is given as ?time=<url>.
+const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+const timeUrl = new URLSearchParams(location.search).get('time') || (local ? new URL('/time', location.href).href : null);
+const player = createPlayer({ params, timeUrl });
+if (!timeUrl) $('sync').textContent = 'system clock (no time server)';
 const prints = [];
 
 player.on(e => {

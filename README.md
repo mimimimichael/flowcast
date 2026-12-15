@@ -15,6 +15,10 @@ deterministic effect. Moods and styles are just presets on top.
 
 ## Try it
 
+Live demo: https://mimimimichael.github.io/flowcast/ (docs: https://mimimimichael.github.io/flowcast/docs/)
+
+Locally:
+
 ```sh
 npm install
 npm run serve        # http://localhost:8080/demo/
@@ -71,6 +75,7 @@ See [docs/ENGINE.md](docs/ENGINE.md). In short:
 | `npm run build` | minified single-file bundle in `dist/`, with a size report |
 | `npm run serve` | dev server with a `/time` endpoint |
 | `npm run render` | offline render to WAV |
+| `npm run site` | assemble the GitHub Pages site in `_site/` (after `build`) |
 
 Browser tests need Playwright with Chromium available.
 
