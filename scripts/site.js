@@ -1,6 +1,8 @@
 // Assemble the static site for GitHub Pages into _site/:
 //   index.html    the demo, running on the built single-file bundle
 //   flowcast.js   dist bundle
+//   embed.js, embed.esm.js   the <flowcast-player> embed (loads flowcast.js)
+//   embed/        embed examples
 //   docs/         README + docs/ENGINE.md + docs/KNOBS.md rendered to HTML
 //
 //   npm run build && npm run site
@@ -13,8 +15,9 @@ const out = root + '_site/';
 const REPO = 'https://github.com/mimimimichael/flowcast';
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out + 'docs', { recursive: true });
+mkdirSync(out + 'embed', { recursive: true });
 
-copyFileSync(root + 'dist/flowcast.js', out + 'flowcast.js');
+for (const f of ['flowcast.js', 'embed.js', 'embed.esm.js']) copyFileSync(root + 'dist/' + f, out + f);
 
 let demo = readFileSync(root + 'demo/index.html', 'utf8');
 const replace = (from, to) => {
@@ -23,17 +26,27 @@ const replace = (from, to) => {
 };
 replace("from '../src/flowcast.js'", "from './flowcast.js'");
 replace('href="../docs/ENGINE.md"', 'href="docs/"');
+replace('href="embed.html"', 'href="embed/"');
 writeFileSync(out + 'index.html', demo);
+
+const embedPage = readFileSync(root + 'demo/embed.html', 'utf8');
+if (!embedPage.includes('src="../dist/embed.js"')) throw new Error('site: embed script tag not found in demo/embed.html');
+writeFileSync(out + 'embed/index.html', embedPage.replace('src="../dist/embed.js"', 'src="../embed.js"'));
 
 const readme = readFileSync(root + 'README.md', 'utf8')
   .replace('[docs/ENGINE.md](docs/ENGINE.md)', '[the engine notes below](#engine)')
   .replace('[docs/KNOBS.md](docs/KNOBS.md)', '[Knobs](#knobs)')
   .replace('[docs/SOUNDS.md](docs/SOUNDS.md)', '[Sounds](#sounds)')
+  .replace('[docs/EMBED.md](docs/EMBED.md)', '[Embed](#embed)')
   .replace(/^# flowcast\n/, '');
 const engine = readFileSync(root + 'docs/ENGINE.md', 'utf8').replace('[KNOBS.md](KNOBS.md)', '[Knobs](#knobs)');
 const knobs = readFileSync(root + 'docs/KNOBS.md', 'utf8').replace(/\[SOUNDS\.md\]\(SOUNDS\.md\)/g, '[Sounds](#sounds)');
 const sounds = readFileSync(root + 'docs/SOUNDS.md', 'utf8');
-const body = marked.parse(readme) + '<hr>' + marked.parse(engine)
+const embed = readFileSync(root + 'docs/EMBED.md', 'utf8')
+  .replace('[Sounds](SOUNDS.md)', '[Sounds](#sounds)').replace('[Knobs](KNOBS.md)', '[Knobs](#knobs)')
+  .replace('[embed demo](https://mimimimichael.github.io/flowcast/embed/)', '[embed demo](../embed/)');
+const body = marked.parse(readme) + '<hr>' + marked.parse(embed)
+  .replace('<h1>Embed</h1>', '<h1 id="embed">Embed</h1>') + '<hr>' + marked.parse(engine)
   .replace('<h1>Engine</h1>', '<h1 id="engine">Engine</h1>') + '<hr>' + marked.parse(knobs)
   .replace('<h1>Knobs</h1>', '<h1 id="knobs">Knobs</h1>') + '<hr>' + marked.parse(sounds)
   .replace('<h1>Sounds</h1>', '<h1 id="sounds">Sounds</h1>');
@@ -59,7 +72,7 @@ writeFileSync(out + 'docs/index.html', `<!doctype html>
 </style></head>
 <body><main>
 <h1><span>flowcast</span></h1>
-<p><a href="../">▶ Live demo</a> · <a href="${REPO}">Source on GitHub</a></p>
+<p><a href="../">▶ Live demo</a> · <a href="../embed/">Embed examples</a> · <a href="${REPO}">Source on GitHub</a></p>
 ${body}
 </main></body></html>
 `);
