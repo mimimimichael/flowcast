@@ -63,6 +63,23 @@ has an energy (groove 0.7, breakdown 0.45, drop 1, rising to 1 through a
 build-up) that scales melodic cutoffs and accents. All of it is a function
 of the section index, so it changes nothing about statelessness.
 
+### Motifs and groove
+
+With `motif`, a pattern of a bass, lead or chord-stab channel is a phrase of
+motif cells (half the pattern, at most one bar). The cell is generated like
+a pattern, from hashes; later cells repeat it or vary it (up a third, down a
+step, inverted, two rows later). A lead's odd cells end on the fifth, its
+last cell on the root. Pattern A's cell is keyed by the station and the
+theme group (`HOOK_THEMES` themes), so the same hook returns over several
+chord progressions. All of it is still a pure function of (seed, channel,
+theme, letter).
+
+With `groove`, velocities get a per-role accent table, snare patterns get
+ghost notes, and some roles are delayed by a few milliseconds. Delays are
+never negative and are shorter than the shortest row minus the largest
+swing, so steps stay in order; within a step, events are sorted by start
+sample (event order breaks ties), which keeps mixing canonical.
+
 ### Tuning in
 
 `Engine.render(L, R, n0, frames)` detects a discontinuity (`n0` is not where

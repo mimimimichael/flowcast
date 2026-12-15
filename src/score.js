@@ -49,6 +49,28 @@ const TAIL_MUTE = { kick: 1, bass: 1 };
 const TAIL_BACK = { hat: 1, ohat: 1, perc: 1 }; // return during the build
 const GAP = 2; // silent rows right before a drop
 const RISER_LEVEL = 0.1;
+
+// Motifs and groove.
+const HOOK_THEMES = 3; // themes a hook lasts
+const STAB_MOVES = [2, -1, 3, -2, 4, 1];
+const GHOST = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1]; // ghost note rows of a bar
+const GHOST_VEL = 0.3;
+// Accent per row of a bar (index 0 = downbeat), by role. Missing roles: flat.
+const ACCENT = {
+  kick: [1, .8, .8, .8, .9, .8, .8, .8, .95, .8, .8, .8, .9, .8, .8, .8],
+  snare: [.75, .65, .7, .65, 1, .65, .7, .7, .75, .65, .7, .65, 1, .65, .75, .7],
+  hat: [.7, .45, 1, .5, .65, .45, 1, .55, .7, .45, 1, .5, .65, .45, 1, .6],
+  perc: [1, .6, .8, .65, .9, .6, .8, .65, 1, .6, .8, .65, .9, .6, .8, .7],
+  bass: [1, .75, .85, .75, .95, .75, .85, .8, 1, .75, .85, .75, .95, .75, .85, .8],
+  lead: [1, .8, .9, .8, .95, .8, .9, .8, 1, .8, .9, .8, .95, .8, .9, .85],
+};
+ACCENT.clap = ACCENT.snare;
+ACCENT.ohat = ACCENT.hat;
+ACCENT.arp = ACCENT.lead;
+// Micro-timing in seconds: laid-back backbeat, pushed percussion. Delays
+// only, shorter than the shortest row minus the largest swing.
+const LATE = { snare: 0.006, clap: 0.007, perc: 0.004 };
+const HAT_JITTER = 0.003;
 export const DUCK_ATTACK = 96; // samples (2 ms) for the sidechain to pull down
 
 function floorDiv(a, b) {
@@ -173,7 +195,22 @@ export function compileScore(params) {
 
   // One pattern variant: an array of rows, each null or an array of notes
   // {d: degree rel. to chord root | m: MIDI note, v: velocity, len: rows}.
+  // With `motif`, bass, lead and chord stabs are built from cells instead.
   function rawPattern(c, key) {
+    const rows = p.motif > 0 && hasMotif(c) ? motifPattern(c, key) : generate(c, key, patRows, false);
+    if (p.groove > 0 && c.role === 'snare') {
+      // ghost notes: soft hits around the backbeat, part of the pattern
+      for (let r = 0; r < patRows; r++) {
+        if (!rows[r] && GHOST[r % 16] && rand(seed, c.index * 16 + 14, key, r) < 0.45 * p.groove) {
+          rows[r] = [{ m: c.drumNote, v: GHOST_VEL, len: c.gate }];
+        }
+      }
+    }
+    return rows;
+  }
+
+  // Rows of a pattern (or, with `cell`, of a motif cell) from hashes.
+  function generate(c, key, patRows, cell) {
     const rows = new Array(patRows).fill(null);
     const ch = c.index * 16;
     const dens = c.density * p.density;
@@ -196,7 +233,8 @@ export function compileScore(params) {
           break;
         }
         case 'lead': {
-          let s = rnd(3) < c.leap ? 2 + floorDiv(rnd(4) * 3, 1) : floorDiv(rnd(4) * 2, 1);
+          // a motif keeps moving: no repeated notes inside a cell
+          let s = rnd(3) < c.leap ? 2 + floorDiv(rnd(4) * 3, 1) : cell ? 1 : floorDiv(rnd(4) * 2, 1);
           if (rnd(5) < 0.5) s = -s;
           walk += s;
           if (r % 4 === 0) walk = 2 * Math.round(walk / 2); // chord tones on beats
@@ -216,14 +254,62 @@ export function compileScore(params) {
           notes = [{ d: tones[idx], v, len: c.gate }];
           break;
         }
-        case 'pad':
-          notes = c.arp !== 'off' ? [{ d: 0, v, len: c.gate }] : [0, 2, 4].map(d => ({ d, v, len: c.gate }));
+        case 'pad': {
+          // a stab riff moves the whole chord along the scale
+          const sh = cell && rnd(3) < 0.4 + 0.6 * c.leap ? STAB_MOVES[floorDiv(rnd(4) * STAB_MOVES.length, 1)] : 0;
+          notes = c.arp !== 'off' ? [{ d: 0, v, len: c.gate }] : [0, 2, 4].map(d => ({ d: d + sh, v, len: c.gate }));
           break;
+        }
         default:
           notes = [{ m: c.drumNote, v, len: c.gate }];
       }
       hits++;
       rows[r] = notes;
+    }
+    return rows;
+  }
+
+  function hasMotif(c) {
+    return c.role === 'lead' || c.role === 'bass' || (c.role === 'pad' && c.arp === 'off' && c.gate <= 2);
+  }
+
+  // A pattern made of motif cells, like a phrase: the cell, then repeats and
+  // variations of it (sequenced up or down, inverted, shifted in time). Odd
+  // cells end open, on the fifth; the last cell answers on the root. Pattern
+  // A of a theme plays the station's hook, which comes back for HOOK_THEMES
+  // themes; other letters and variation rows get their own cells.
+  function motifPattern(c, key) {
+    const cellRows = patRows <= 32 ? patRows / 2 : 16;
+    const n = patRows / cellRows;
+    let mkey = key;
+    if (key >= 0 && key % 16 === 0) mkey = 0x100000 + floorDiv(key / 16, HOOK_THEMES);
+    const motif = generate(c, mkey, cellRows, true);
+    const ch = c.index * 16;
+    const lead = c.role === 'lead', bass = c.role === 'bass';
+    const hi = c.range - floorDiv(c.range, 3);
+    const rows = new Array(patRows).fill(null);
+    const change = 0.2 + 0.6 * (1 - p.motif);
+    for (let k = 0; k < n; k++) {
+      let shift = 0, flip = false, rot = 0;
+      if (k > 0 && rand(seed, ch + 12, mkey, k) < change) {
+        const t = floorDiv(rand(seed, ch + 13, mkey, k) * 4, 1);
+        if (bass) { /* bass lines repeat their cell as it is */ } else if (t === 3) rot = 2;
+        else if (t === 2 && lead) flip = true;
+        else shift = t === 0 ? 2 : t === 1 ? -1 : 1;
+      }
+      let last = -1;
+      for (let r = 0; r < cellRows; r++) {
+        const src = motif[r];
+        if (!src) continue;
+        const at = k * cellRows + mod(r + rot, cellRows);
+        rows[at] = src.map(nt => ({ d: (flip ? -nt.d : nt.d) + shift, v: nt.v, len: nt.len }));
+        if (at > last) last = at;
+      }
+      if (lead && last >= 0 && (k === n - 1 || k % 2 === 1)) {
+        const nt = rows[last][0];
+        if (k === n - 1) nt.d = nt.d > L / 2 ? L : 0; // answer: home
+        else nt.d = 4 <= hi ? 4 : 2; // question: open
+      }
     }
     return rows;
   }
@@ -337,6 +423,7 @@ export function compileScore(params) {
       fb *= 1 - 0.3 * low;
       if (full && ctx.kind === BREAK) fb *= BREAK_LIFT;
     }
+    if (p.groove > 0 && ACCENT[c.role]) fb *= 1 - p.groove * (1 - ACCENT[c.role][ctx.i]);
     return {
       wave: c.waveId,
       freq: mtof(midi + c.detune / 100),
@@ -399,6 +486,7 @@ export function compileScore(params) {
   /** Push all events that start in `step` into `out`, in canonical order. */
   function events(step, out) {
     const start = step * sps + (step & 1 ? swingSamples : 0);
+    const from = out.length;
     let order = 0;
     for (const c of chans) {
       if (!c.on) continue;
@@ -411,7 +499,7 @@ export function compileScore(params) {
         for (let n = 0; n < notes.length; n++) {
           const spec = voiceSpec(c, notes[n], ctx, e);
           spec.noiseSeed = hash(seed, c.index, src, n, 9);
-          out.push({ start, order: order++, spec, kick: duckLen > 0 && e === 0 && c.role === 'kick' });
+          out.push({ start: start + lateOf(c, src), order: order++, spec, kick: duckLen > 0 && e === 0 && c.role === 'kick' });
         }
       }
     }
@@ -419,6 +507,19 @@ export function compileScore(params) {
       const ctx = context(step);
       if (ctx.q === 0) out.push({ start, order: order++, spec: riserSpec(step), kick: false });
     }
+    if (p.groove > 0) {
+      // micro-timing moved some events: keep the step sorted by start
+      const evs = out.splice(from).sort((a, b) => a.start - b.start || a.order - b.order);
+      for (const e of evs) out.push(e);
+    }
+  }
+
+  /** Micro-timing of a channel's notes, in samples (a delay, never early). */
+  function lateOf(c, step) {
+    if (p.groove <= 0) return 0;
+    let t = LATE[c.role] || 0;
+    if (c.role === 'hat' || c.role === 'ohat') t = HAT_JITTER * rand(seed, c.index * 16 + 15, step & 15);
+    return Math.round(t * p.groove * SR);
   }
 
   /**
