@@ -11,6 +11,7 @@
 
 import { WAVE_NAMES, FILTER_NAMES } from './constants.js';
 import { PRESETS } from './presets.js';
+import { PATCHES, PATCH_NAMES, KIT_NAMES, SOUND_KNOBS, kitPatch, genPatch } from './patches.js';
 
 export const SCALES = {
   major: [0, 2, 4, 5, 7, 9, 11],
@@ -56,7 +57,34 @@ export const ARPS = {
   dim: [0, 3, 6],
 };
 
-export const ROLES = ['kick', 'snare', 'hat', 'bass', 'lead', 'arp', 'pad'];
+// Fixed 16-row rhythm grids ('x' = hit). 'euclid' (the default) uses
+// `pulses` over `steps` instead. `rotate` shifts either.
+export const RHYTHMS = {
+  euclid: null,
+  four: 'x...x...x...x...',
+  backbeat: '....x.......x...',
+  offbeat: '..x...x...x...x.',
+  eighths: 'x.x.x.x.x.x.x.x.',
+  sixteenths: 'xxxxxxxxxxxxxxxx',
+  rolling: '.xxx.xxx.xxx.xxx',
+  skip: '.x.x.x.x.x.x.x.x',
+  gallop: 'x.xxx.xxx.xxx.xx',
+  twostep: 'x.........x.....',
+  amenKick: 'x.x.......xx....',
+  amenSnare: '....x..x.x..x..x',
+  breakKick: 'x.x...x...x.....',
+  garageKick: 'x......x..x.....',
+  electroKick: 'x.....x..x......',
+  halftime: '........x.......',
+  clave: 'x..x..x...x.x...',
+  tresillo: 'x..x..x.x..x..x.',
+  syncopated: 'x..x..x...x..x..',
+  push: '...x...x...x..x.',
+};
+
+// Append-only (enum registers). clap, ohat (open hat) and perc are drum roles.
+export const ROLES = ['kick', 'snare', 'hat', 'bass', 'lead', 'arp', 'pad', 'clap', 'ohat', 'perc'];
+export const PATCH_CHOICES = ['custom', 'kit', 'gen', ...PATCH_NAMES];
 const BOOL = [false, true];
 
 export const GLOBAL_KNOBS = [
@@ -74,6 +102,8 @@ export const GLOBAL_KNOBS = [
   ['chordBars', 1, 8, 1, 1],
   ['density', 0, 2, 100, 1],
   ['master', 0, 2, 100, 0.9],
+  // appended in format 2
+  ['kit', KIT_NAMES, KIT_NAMES[0]],
 ];
 
 export const CHANNEL_KNOBS = [
@@ -130,6 +160,21 @@ export const CHANNEL_KNOBS = [
   ['echoFeedback', 0, 0.95, 100, 0.5],
   ['echoSpread', 0, 1, 100, 0.6],
   ['echoDamp', 0, 1, 100, 0.7],
+  // appended in format 2: instruments, rhythm grids, synthesis
+  ['patch', PATCH_CHOICES, 'custom'],
+  ['patchSeed', 0, 4095, 1, 0],
+  ['rhythm', Object.keys(RHYTHMS), 'euclid'],
+  ['unison', 1, 7, 1, 1],
+  ['spread', 0, 100, 1, 0],
+  ['sub', 0, 1, 100, 0],
+  ['noise', 0, 1, 100, 0],
+  ['drive', 0, 1, 100, 0],
+  ['fmRatio', 0.5, 16, 2, 1],
+  ['fmAmt', 0, 10, 10, 0],
+  ['bursts', 0, 4, 1, 0],
+  ['wobble', 0, 8, 10, 0],
+  ['wobbleSteps', 1, 64, 1, 4],
+  ['gain', 0, 4, 100, 1],
 ];
 
 export const MAX_CHANNELS = 8;
@@ -160,10 +205,29 @@ export function registerCount(def) {
   return isEnum(def) ? def[1].length : Math.round(def[2] * def[3]) - Math.round(def[1] * def[3]) + 1;
 }
 
-function resolveChannel(c = {}) {
+const KNOB = Object.fromEntries([...GLOBAL_KNOBS, ...CHANNEL_KNOBS].map(d => [d[0], d]));
+const SOUND = new Set(SOUND_KNOBS);
+
+/** Sound knob values of a channel's patch ({} for 'custom'). */
+export function patchValues(patch, role, patchSeed, kit) {
+  if (patch === 'kit') patch = kitPatch(kit, role);
+  else if (patch === 'gen') return genPatch(role, patchSeed);
+  return PATCHES[patch] || {};
+}
+
+// Layers, top wins: the channel's own values, its patch, knob defaults.
+function resolveChannel(c = {}, kit) {
   const r = {};
-  for (const def of CHANNEL_KNOBS) r[def[0]] = quantize(def, c[def[0]]);
-  return r;
+  for (const k of ['role', 'patch', 'patchSeed']) r[k] = quantize(KNOB[k], c[k]);
+  const pv = patchValues(r.patch, r.role, r.patchSeed, kit);
+  for (const def of CHANNEL_KNOBS) {
+    const k = def[0];
+    if (!(k in r)) r[k] = quantize(def, c[k] !== undefined ? c[k] : pv[k]);
+  }
+  // keep knob order stable
+  const o = {};
+  for (const def of CHANNEL_KNOBS) o[def[0]] = r[def[0]];
+  return o;
 }
 
 /** Fill in defaults and snap every knob onto its grid. Idempotent. */
@@ -171,8 +235,34 @@ export function resolveParams(p = {}) {
   const r = { seed: String(p.seed ?? PRESETS[0].seed) };
   for (const def of GLOBAL_KNOBS) r[def[0]] = quantize(def, p[def[0]]);
   const chans = Array.isArray(p.channels) ? p.channels : PRESETS[0].channels;
-  r.channels = chans.slice(0, MAX_CHANNELS).map(resolveChannel);
+  r.channels = chans.slice(0, MAX_CHANNELS).map(c => resolveChannel(c, r.kit));
   return r;
+}
+
+/**
+ * Load a channel's patch: drop its sound knobs so the patch's values (or
+ * defaults) apply again. A 'custom' channel keeps its values.
+ */
+export function reloadChannel(c, kit) {
+  if (c.patch === 'custom') return resolveChannel(c, kit);
+  const o = {};
+  for (const k in c) if (!SOUND.has(k)) o[k] = c[k];
+  return resolveChannel(o, kit);
+}
+
+/** Params with channel `ch` switched to another patch (or role, or patchSeed). */
+export function setPatch(params, ch, patch, extra = {}) {
+  const p = resolveParams(params);
+  p.channels[ch] = reloadChannel({ ...p.channels[ch], patch, ...extra }, p.kit);
+  return p;
+}
+
+/** Params with another kit: every channel on patch 'kit' loads its new instrument. */
+export function setKit(params, kit) {
+  const p = resolveParams(params);
+  p.kit = quantize(KNOB.kit, kit);
+  p.channels = p.channels.map(c => (c.patch === 'kit' ? reloadChannel(c, p.kit) : c));
+  return p;
 }
 
 export const DEFAULT_PARAMS = resolveParams(PRESETS[0]);

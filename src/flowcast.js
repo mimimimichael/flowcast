@@ -12,12 +12,13 @@ import { resolveParams, DEFAULT_PARAMS } from './schema.js';
 export { Engine, Fingerprint } from './engine.js';
 export { compileScore } from './score.js';
 export {
-  DEFAULT_PARAMS, SCALES, PROGRESSIONS, FORMS, ARPS, ROLES, GLOBAL_KNOBS, CHANNEL_KNOBS, MAX_CHANNELS,
-  resolveParams, quantize, isEnum,
+  DEFAULT_PARAMS, SCALES, PROGRESSIONS, FORMS, ARPS, ROLES, RHYTHMS, GLOBAL_KNOBS, CHANNEL_KNOBS, MAX_CHANNELS,
+  resolveParams, quantize, isEnum, setKit, setPatch, reloadChannel,
 } from './schema.js';
 export { PRESETS } from './presets.js';
+export { PATCHES, PATCH_NAMES, KITS, KIT_NAMES, SOUND_KNOBS, genPatch } from './patches.js';
 export { encodeParams, decodeParams } from './share.js';
-export { shuffleParams } from './shuffle.js';
+export { shuffleParams, GENRES } from './shuffle.js';
 export { Clock } from './clock.js';
 export { SR, EPOCH_MS };
 

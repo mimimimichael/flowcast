@@ -1,7 +1,7 @@
 // Compact, shareable parameter strings.
 //
 // A string is base64url of:
-//   version (1 byte)
+//   version (1 byte, currently 2)
 //   preset index                       varint
 //   seed: length + 1, then UTF-8 bytes varint (0 = the preset's seed)
 //   channel count                      varint
@@ -10,28 +10,68 @@
 // CHANNEL_KNOBS.length + channel knob index. Only knobs that differ from the
 // preset are stored, so a station that tweaks a preset is a few bytes.
 //
-//   encodeParams(params) -> 'AQAAB...'
+// Instruments load like in a tracker: setting `kit`, or a channel's `role`,
+// `patch` or `patchSeed`, reloads the sound knobs of the channels it affects
+// from their patch (see reloadChannel in src/schema.js). The decoder does
+// that as it reads, and the encoder writes those knobs first, so switching a
+// channel to another instrument costs one pair, and only tweaks on top of
+// the patch are stored.
+//
+// Version 1 strings (before instruments existed) still decode: their knob
+// ids use the shorter knob lists of that format.
+//
+//   encodeParams(params) -> 'AgAAB...'
 //   decodeParams(str)    -> resolved params, bit-identical sound
 
-import { GLOBAL_KNOBS, CHANNEL_KNOBS, MAX_CHANNELS, resolveParams, toRegister, fromRegister, registerCount } from './schema.js';
+import { GLOBAL_KNOBS, CHANNEL_KNOBS, MAX_CHANNELS, resolveParams, reloadChannel, toRegister, fromRegister, registerCount } from './schema.js';
 import { PRESETS } from './presets.js';
 
-const VERSION = 1;
+const VERSION = 2;
+const LAYOUT = { 1: [14, 46], 2: [GLOBAL_KNOBS.length, CHANNEL_KNOBS.length] };
 const G = GLOBAL_KNOBS.length;
 const C = CHANNEL_KNOBS.length;
 const BLANK = resolveParams({ channels: [{}] }).channels[0];
+const KIT = GLOBAL_KNOBS.findIndex(d => d[0] === 'kit');
+const LOADS = ['role', 'patch', 'patchSeed'];
+const LOAD_IDX = LOADS.map(k => CHANNEL_KNOBS.findIndex(d => d[0] === k));
 
-const base = i => resolveParams(PRESETS[i]);
+const resolved = [];
+const base = i => {
+  if (!resolved[i]) resolved[i] = JSON.stringify(resolveParams(PRESETS[i]));
+  return JSON.parse(resolved[i]);
+};
 
+// Apply one (id, register) pair to p, the way the decoder does.
+function apply(p, g, c, id, r) {
+  if (id < g) {
+    const def = GLOBAL_KNOBS[id];
+    p[def[0]] = fromRegister(def, r);
+    if (id === KIT) p.channels = p.channels.map(ch => reloadChannel(ch, p.kit));
+    return;
+  }
+  const ch = Math.floor((id - g) / c), k = (id - g) % c;
+  const def = CHANNEL_KNOBS[k];
+  p.channels[ch][def[0]] = fromRegister(def, r);
+  if (LOAD_IDX.includes(k)) p.channels[ch] = reloadChannel(p.channels[ch], p.kit);
+}
+
+// Pairs that turn base b into p. Mutates b along the way.
 function diffs(p, b) {
   const out = [];
+  const put = (id, r) => { out.push(id, r); apply(b, G, C, id, r); };
+  b.channels = p.channels.map((c, ch) => ({ ...(b.channels[ch] || BLANK) }));
+  if (p.kit !== b.kit) put(KIT, toRegister(GLOBAL_KNOBS[KIT], p.kit));
   GLOBAL_KNOBS.forEach((def, k) => {
-    if (p[def[0]] !== b[def[0]]) out.push(k, toRegister(def, p[def[0]]));
+    if (p[def[0]] !== b[def[0]]) put(k, toRegister(def, p[def[0]]));
   });
   p.channels.forEach((c, ch) => {
-    const bc = b.channels[ch] || BLANK;
+    const bc = () => b.channels[ch];
+    LOAD_IDX.forEach(k => {
+      const def = CHANNEL_KNOBS[k];
+      if (c[def[0]] !== bc()[def[0]]) put(G + ch * C + k, toRegister(def, c[def[0]]));
+    });
     CHANNEL_KNOBS.forEach((def, k) => {
-      if (c[def[0]] !== bc[def[0]]) out.push(G + ch * C + k, toRegister(def, c[def[0]]));
+      if (c[def[0]] !== bc()[def[0]]) put(G + ch * C + k, toRegister(def, c[def[0]]));
     });
   });
   return out;
@@ -103,7 +143,9 @@ export function decodeParams(str) {
     } while (b & 128);
     return v;
   };
-  if (bytes[pos++] !== VERSION) throw new Error('flowcast: unsupported parameter string version');
+  const version = bytes[pos++];
+  if (!LAYOUT[version]) throw new Error('flowcast: unsupported parameter string version');
+  const [g, c] = LAYOUT[version];
   const preset = varint();
   if (!PRESETS[preset]) throw new Error(`flowcast: unknown preset ${preset}`);
   const p = base(preset);
@@ -118,10 +160,10 @@ export function decodeParams(str) {
   p.channels = Array.from({ length: n }, (_, i) => ({ ...(p.channels[i] || BLANK) }));
   while (pos < bytes.length) {
     const id = varint(), r = varint();
-    const ch = id < G ? -1 : Math.floor((id - G) / C);
-    const def = id < G ? GLOBAL_KNOBS[id] : CHANNEL_KNOBS[(id - G) % C];
+    const ch = id < g ? -1 : Math.floor((id - g) / c);
+    const def = id < g ? GLOBAL_KNOBS[id] : CHANNEL_KNOBS[(id - g) % c];
     if (ch >= n || r >= registerCount(def)) throw new Error('flowcast: corrupt parameter string');
-    (ch < 0 ? p : p.channels[ch])[def[0]] = fromRegister(def, r);
+    apply(p, g, c, id, r);
   }
   return resolveParams(p);
 }

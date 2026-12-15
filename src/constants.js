@@ -9,8 +9,9 @@ export const EPOCH_MS = 1767225600000;
 
 export const STEPS_PER_BAR = 16;
 
-export const WAVE = { PULSE: 0, SAW: 1, TRI: 2, NOISE: 3, SINE: 4 };
-export const WAVE_NAMES = ['pulse', 'saw', 'tri', 'noise', 'sine'];
+// Append-only: enum knobs are stored as indices in parameter strings.
+export const WAVE = { PULSE: 0, SAW: 1, TRI: 2, NOISE: 3, SINE: 4, METAL: 5 };
+export const WAVE_NAMES = ['pulse', 'saw', 'tri', 'noise', 'sine', 'metal'];
 
-export const FILTER = { LP: 0, BP: 1, HP: 2, OFF: 3 };
-export const FILTER_NAMES = ['lp', 'bp', 'hp', 'off'];
+export const FILTER = { LP: 0, BP: 1, HP: 2, OFF: 3, LP24: 4 };
+export const FILTER_NAMES = ['lp', 'bp', 'hp', 'off', 'lp24'];

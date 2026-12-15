@@ -7,13 +7,15 @@ server-side audio. The whole player is a few kilobytes.
 
 The design goal is an old-school sound engine in the spirit of the C64 SID and
 the Amiga: a small set of voices with lots of knobs, where every knob has a
-deterministic effect. Moods and styles are just presets on top.
+deterministic effect. Instruments, kits and genres are just presets on top.
 
 > Status: **playground**. Synthesis, determinism and radio sync work. The
 > composition layer is a tracker with generated patterns, song form,
-> euclidean rhythms, arpeggios, portamento and vibrato; every setting fits in
-> a short shareable string. Six presets, a Shuffle button, and size and CPU
-> readouts in the demo.
+> euclidean rhythms and fixed rhythm grids, arpeggios, portamento and
+> vibrato; every setting fits in a short shareable string. 32 genres from
+> deep house to jungle to C64, 21 kits and 82 instrument patches modeled on
+> classic drum machines and synths, plus patches generated from a number. A
+> Shuffle button, and size and CPU readouts in the demo.
 
 ## Try it
 
@@ -49,7 +51,18 @@ button.onclick = () => player.start(); // needs a user gesture
 ```
 
 Params left out take the station defaults. All knobs:
-[docs/KNOBS.md](docs/KNOBS.md).
+[docs/KNOBS.md](docs/KNOBS.md). Kits, patches and genres:
+[docs/SOUNDS.md](docs/SOUNDS.md).
+
+```js
+import { PRESETS, setKit, setPatch } from './dist/flowcast.js';
+
+const jungle = PRESETS.find(p => p.name === 'jungle');
+let station = setKit(jungle, 'sid chip');      // same groove, C64 instruments
+station = setPatch(station, 5, 'reese bass');   // mix and match per channel
+station = setPatch(station, 6, 'gen', { patchSeed: 1234 }); // a generated patch
+player.setParams(station);
+```
 
 ## How it works
 
@@ -59,6 +72,9 @@ See [docs/ENGINE.md](docs/ENGINE.md). In short:
   patterns generated from hashes. Patterns repeat and transpose with the
   chords; `variation` decides how much they change on each repeat.
 
+- **Instruments as patches.** A patch is a set of sound knobs; a kit is one
+  patch per role; a genre is a kit plus a style. Patches only fill in knob
+  values, so the voices stay as simple and deterministic as before.
 - **Stateless score.** Every musical decision is a hash of
   `(seed, channel, position)`, so any moment of the song can be computed
   directly, without replaying from the start.
@@ -85,6 +101,7 @@ See [docs/ENGINE.md](docs/ENGINE.md). In short:
 | `npm run serve` | dev server with a `/time` endpoint |
 | `npm run render` | offline render to WAV (optionally of a parameter string) |
 | `npm run site` | assemble the GitHub Pages site in `_site/` (after `build`) |
+| `npm run docs:sounds` | regenerate docs/SOUNDS.md from the library |
 
 Browser tests need Playwright with Chromium available.
 

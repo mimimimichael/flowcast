@@ -1,16 +1,33 @@
 // Shuffle: a random but musical station from a number.
 //
 // shuffleParams(n) is deterministic: the same n always gives the same
-// station. It starts from a random preset (which keeps the mix balanced) and
-// rolls the knobs that change character, within ranges that stay musical.
-// Fully random registers would mostly produce noise.
+// station. It picks a genre (which keeps the style and the mix balanced),
+// then rolls within that genre: tempo inside its range, key, one of its
+// scales, form and feel. Instruments get mixed: sometimes another kit, and
+// single channels swap to another patch for their role or to a patch
+// generated from a number. All of that is a few registers, so a shuffled
+// station still has a short string.
 
 import { rand } from './prng.js';
 import { PRESETS } from './presets.js';
-import { FORMS, resolveParams } from './schema.js';
+import { KITS, KIT_NAMES, KIT_ROLES } from './patches.js';
+import { FORMS, resolveParams, setKit, setPatch } from './schema.js';
 
 const SYL = ['ka', 'lo', 'mi', 'ra', 'ze', 'tu', 'no', 'vi', 'sa', 'de', 'ko', 'ny', 'ba', 'fe', 'gu', 'xi'];
-const SCALES = ['minor', 'dorian', 'phrygian', 'major', 'mixolydian', 'harmonicMinor', 'pentaMinor', 'lydian'];
+
+/** Indices of the genre presets. */
+export const GENRES = PRESETS.map((p, i) => (p.family ? i : -1)).filter(i => i >= 0);
+
+// Patches that kits use for each role, as candidates for swaps.
+const GROUP = { clap: 'snare', ohat: 'hat' };
+const CANDIDATES = {};
+for (const k of KITS) {
+  for (const r of KIT_ROLES) {
+    const g = GROUP[r] || r;
+    (CANDIDATES[g] = CANDIDATES[g] || new Set()).add(k[r]);
+  }
+}
+for (const g in CANDIDATES) CANDIDATES[g] = [...CANDIDATES[g]].sort();
 
 export function shuffleParams(n) {
   let k = 0;
@@ -19,51 +36,25 @@ export function shuffleParams(n) {
   const range = (lo, hi) => lo + (hi - lo) * r();
   const chance = x => r() < x;
 
-  const preset = resolveParams(PRESETS[Math.floor(r() * PRESETS.length)]);
-  const p = { ...preset };
+  const g = PRESETS[pick(GENRES)];
+  let p = resolveParams(g);
   p.seed = pick(SYL) + pick(SYL) + pick(SYL) + '-' + Math.floor(r() * 100);
-  p.bpm = Math.round(preset.bpm * range(0.85, 1.15));
+  p.bpm = Math.round(range(g.bpmRange[0], g.bpmRange[1]));
   p.key = Math.floor(r() * 12);
-  p.scale = pick(SCALES);
-  p.swing = chance(0.3) ? range(0.05, 0.25) : 0;
-  p.form = pick(FORMS.slice(1));
-  p.patternBars = pick([1, 2, 2, 4]);
-  p.sectionBars = pick([8, 8, 16]);
-  p.variation = range(0, 0.25);
-  p.progression = -1;
-  p.chordBars = pick([1, 1, 2]);
+  p.scale = pick(g.scales);
+  if (p.swing > 0 || chance(0.15)) p.swing = Math.min(0.35, p.swing * range(0.7, 1.3) + (chance(0.15) ? 0.05 : 0));
+  if (chance(0.3)) p.form = pick(FORMS.slice(1));
+  p.variation = Math.min(0.4, p.variation * range(0.5, 1.6) + range(0, 0.05));
+  if (chance(0.5)) p.progression = -1;
 
-  p.channels = preset.channels.map(c => {
-    const o = { ...c };
-    o.density = Math.min(1, c.density * range(0.6, 1.5));
-    if (c.role === 'kick' || c.role === 'snare' || c.role === 'hat') {
-      o.decay = c.decay * range(0.7, 1.4);
-      if (chance(0.2)) o.hold = pick([2, 3, 4]);
-      return o;
-    }
-    o.wave = pick(['pulse', 'pulse', 'saw', 'tri']);
-    o.pw = range(0.15, 0.5);
-    o.pwmDepth = chance(0.5) ? range(0.05, 0.35) : 0;
-    o.pwmRate = range(0.2, 4);
-    o.cutoff = c.cutoff * range(0.5, 2);
-    o.reso = range(0.05, c.role === 'bass' ? 0.8 : 0.5);
-    o.envMod = range(0, 3);
-    if (c.pulses > 0 && c.role !== 'pad') { o.pulses = Math.floor(range(2, 9)); o.rotate = Math.floor(r() * 4); }
-    if (c.role === 'bass' || c.role === 'lead') {
-      o.mono = true;
-      o.glide = range(0, 0.45);
-      o.glideTime = range(0.03, 0.15);
-      o.leap = range(0.1, 0.45);
-    }
-    if (c.role === 'lead') {
-      o.vibDepth = chance(0.6) ? range(0.1, 0.4) : 0;
-      o.vibRate = range(4, 7);
-      o.vibDelay = range(0, 0.3);
-      o.echo = Math.floor(r() * 4);
-    }
-    if (c.role === 'pad') o.arp = c.arp === 'off' ? (chance(0.3) ? 'chord' : 'off') : pick(['chord', 'chord7', 'maj', 'min', 'oct']);
-    if (chance(0.15)) o.crush = pick([5, 6, 8]);
-    return o;
+  if (chance(0.25)) p = setKit(p, pick(KIT_NAMES));
+  p.channels.forEach((c, ch) => {
+    const roll = r();
+    if (roll < 0.15) p = setPatch(p, ch, pick(CANDIDATES[GROUP[c.role] || c.role] || CANDIDATES.lead));
+    else if (roll < 0.27) p = setPatch(p, ch, 'gen', { patchSeed: Math.floor(r() * 4096) });
+    const o = p.channels[ch];
+    o.density = Math.min(1, o.density * range(0.7, 1.3));
+    if (o.role === 'lead') o.leap = range(0.1, 0.45);
   });
   return resolveParams(p);
 }

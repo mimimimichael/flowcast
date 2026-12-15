@@ -59,10 +59,15 @@ use the same path.
   continuous render bit for bit; block sizes 1..4096 give identical output.
 - `test/tracker.test.js`: the same with every tracker effect switched on;
   parameter strings round-trip; every knob changes the sound.
+- `test/instruments.test.js`: the same with every synthesis feature switched
+  on (unison, FM, metal, lp24, wobble, clap bursts, generated patches);
+  format 1 strings still render as before; golden renders of all genres.
 - `test/quickjs.test.js`: the engine running in QuickJS (a different JS
-  engine compiled to WebAssembly) matches V8 bit for bit.
+  engine compiled to WebAssembly) matches V8 bit for bit, including all
+  synthesis features.
 - `test/browser.js`: Node, Chromium main thread, and the real AudioWorklet in
-  an `OfflineAudioContext` (from source and from the built bundle) match.
+  an `OfflineAudioContext` (from source and from the built bundle) match,
+  for the default station, the synthesis fixture and a genre.
 - `test/live.js`: two separate Chromium instances tune in to the demo page
   2.3 s apart and report identical per-second fingerprints.
 
@@ -116,8 +121,39 @@ with the chord progression.
 
 All knobs, their ranges and their effects: [KNOBS.md](KNOBS.md).
 
+## Instruments
+
+A voice has one oscillator (pulse, saw, tri, sine, noise or metal) with
+optional extras, all started from fixed states and clocked from the note
+start like everything else:
+
+- **unison**: up to 7 copies detuned symmetrically by `spread` cents, with
+  fixed start phases (golden-ratio spaced), mixed at 1/sqrt(n).
+- **sub**: a square one octave down. **noise**: white noise from a xorshift32
+  seeded per note, crossfaded into the oscillator.
+- **FM**: sine carrier phase-modulated by a sine at `fmRatio`, index
+  `fmAmt` times the amp envelope.
+- **metal**: six naive square waves at the inharmonic ratios of the classic
+  analog cymbal circuit; meant to go through the high-pass filter.
+- **lp24**: the state variable filter plus a second Butterworth stage, so
+  resonance stays controllable.
+- **wobble**: a raised-cosine LFO on the cutoff with a period in rows.
+- **drive** after the filter (the same rational soft clipper as the
+  master), and **bursts**: a sawtooth gate over the first 11 ms periods for
+  hand claps.
+
+Patches, kits and genres live in `src/patches.js` and `src/presets.js`.
+They only supply knob values, which `resolveParams` layers under the knobs a
+channel sets itself. The AudioWorklet always receives resolved params, so
+`npm run build` replaces that data with name-only stubs in the worklet
+bundle; `test:browser` checks the result bit for bit.
+
 ## Performance
 
 A minute of the default station renders in about 1.6 s on one core in Node
-(~38x realtime), with 20-50 voices sounding. Tuning in costs one extra
+(~38x realtime), with 20-50 voices sounding. The genres render at 8x to
+several hundred x realtime; pads with unison and long releases are the
+expensive part. All voices share one hidden class (every field is set in
+the constructor), which keeps V8's inline caches monomorphic: optional
+fields set conditionally made mixed stations several times slower. Tuning in costs one extra
 fast-forward of the sounding voices.
