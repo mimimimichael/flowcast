@@ -104,6 +104,10 @@ export const GLOBAL_KNOBS = [
   ['master', 0, 2, 100, 0.9],
   // appended in format 2
   ['kit', KIT_NAMES, KIT_NAMES[0]],
+  // appended in format 3: arrangement and sidechain
+  ['arrange', 0, 1, 100, 1],
+  ['duck', 0, 1, 100, 0],
+  ['duckTime', 0.05, 1, 100, 0.25],
 ];
 
 export const CHANNEL_KNOBS = [

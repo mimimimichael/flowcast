@@ -10,6 +10,7 @@ export const PRESETS = [
   {
     name: 'station',
     seed: 'flowcast',
+    duck: 0.35,
     channels: [
       { role: 'kick', wave: 'sine', level: 0.9, note: 33, pitchAmt: 36, pitchDecay: 0.035,
         decay: 0.25, sustain: 0, release: 0.05, filter: 'off', pulses: 4, density: 0.04, fill: 0.15 },
@@ -175,9 +176,22 @@ const arp = ch('arp', { octave: 4, level: 0.1, gate: 1, pulses: 8, density: 0.2,
 const pad = ch('pad', { octave: 3, level: 0.08, pulses: 1, gate: 16, density: 0, presence: 0.8 });
 const stab = ch('pad', { octave: 4, level: 0.09, pulses: 3, rotate: 3, gate: 1, density: 0.05, presence: 0.75, pan: 0.38 });
 
+// How each family arranges (depth of builds, drops and breakdowns) and how
+// hard the kick pumps the rest of the mix. A genre's style can override both.
+const FEEL = {
+  'house': { arrange: 1, duck: 0.5 },
+  'techno': { arrange: 1, duck: 0.45 },
+  'breaks & bass': { arrange: 1, duck: 0.3 },
+  'trance & rave': { arrange: 1, duck: 0.65 },
+  'downtempo': { arrange: 0.4, duck: 0.15 },
+  'synth': { arrange: 0.8, duck: 0.35 },
+  'retro': { arrange: 0.7, duck: 0.15 },
+  'electronica': { arrange: 0.9, duck: 0.3 },
+};
+
 const genre = (name, family, kit, bpmRange, scales, style, channels) => ({
   name, family, kit, bpmRange, scales, seed: name,
-  bpm: Math.round((bpmRange[0] + bpmRange[1]) / 2), scale: scales[0], ...style, channels,
+  bpm: Math.round((bpmRange[0] + bpmRange[1]) / 2), scale: scales[0], ...FEEL[family], ...style, channels,
 });
 
 PRESETS.push(

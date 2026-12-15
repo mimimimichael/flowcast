@@ -5,13 +5,15 @@
 // which JavaScript engine runs it. This holds because
 //   - every voice is a pure function of its spec and its age (see voice.js),
 //   - voices are summed in a canonical order (start sample, then event order),
-//   - there is no state outside voices (no feedback effects on the bus),
+//   - there is no state outside voices (no feedback effects on the bus);
+//     the sidechain gain is a pure function of the time since the last kick,
+//     and the kicks are events of the score,
 //   - all math is deterministic (see math.js).
 // Tuning in at position n rebuilds the voices that are sounding at n by
 // fast-forwarding them from their start.
 
 import { SR } from './constants.js';
-import { compileScore } from './score.js';
+import { compileScore, DUCK_ATTACK } from './score.js';
 import { Voice } from './voice.js';
 import { softclip } from './math.js';
 
@@ -24,6 +26,9 @@ export class Engine {
     this.nextStep = 0;
     this.L = new Float64Array(128);
     this.R = new Float64Array(128);
+    this.DL = new Float64Array(128); // ducked bus (sidechained to the kick)
+    this.DR = new Float64Array(128);
+    this.kicks = []; // start samples of recent kicks, ascending
     this.setParams(params);
   }
 
@@ -41,6 +46,11 @@ export class Engine {
     this.pending = [];
     this.pendingHead = 0;
     this.nextStep = Math.ceil(this.cursor / this.score.sps);
+    this.kicks = this.kicks.filter(k => k < this.cursor);
+  }
+
+  _note(e) {
+    if (e.kick) this.kicks.push(e.start);
   }
 
   /** Drop all state and reconstruct what is sounding at position n. */
@@ -49,10 +59,12 @@ export class Engine {
     this.voices = [];
     this.pending = [];
     this.pendingHead = 0;
+    this.kicks = [];
     const events = [];
     let s = score.stepAt(n - score.lookback);
     for (; score.stepStart(s) < n; s++) score.events(s, events);
     for (const e of events) {
+      this._note(e);
       if (e.start >= n) {
         this.pending.push(e);
         continue;
@@ -74,14 +86,25 @@ export class Engine {
     if (this.L.length < frames) {
       this.L = new Float64Array(frames);
       this.R = new Float64Array(frames);
+      this.DL = new Float64Array(frames);
+      this.DR = new Float64Array(frames);
     }
-    const L = this.L, R = this.R;
+    const L = this.L, R = this.R, DL = this.DL, DR = this.DR;
     L.fill(0, 0, frames);
     R.fill(0, 0, frames);
     const end = n0 + frames;
     const score = this.score;
+    const ducking = score.duckLen > 0;
+    if (ducking) {
+      DL.fill(0, 0, frames);
+      DR.fill(0, 0, frames);
+    }
 
-    while (score.stepStart(this.nextStep) < end) score.events(this.nextStep++, this.pending);
+    while (score.stepStart(this.nextStep) < end) {
+      const from = this.pending.length;
+      score.events(this.nextStep++, this.pending);
+      for (let k = from; k < this.pending.length; k++) this._note(this.pending[k]);
+    }
 
     const pending = this.pending;
     while (this.pendingHead < pending.length && pending[this.pendingHead].start < end) {
@@ -98,16 +121,44 @@ export class Engine {
     for (let k = 0; k < voices.length; k++) {
       const v = voices[k];
       const from = v.start > n0 ? v.start - n0 : 0;
-      if (v.render(L, R, from, frames)) voices[alive++] = v;
+      const duck = ducking && v.s.duck;
+      if (v.render(duck ? DL : L, duck ? DR : R, from, frames)) voices[alive++] = v;
     }
     voices.length = alive;
 
     const gain = score.params.master;
+    if (ducking) this._duck(n0, frames);
     for (let i = 0; i < frames; i++) {
       outL[i] = softclip(L[i] * gain);
       if (outR) outR[i] = softclip(R[i] * gain);
     }
     this.cursor = end;
+  }
+
+  // Sidechain: mix the ducked bus into L/R, pulled down after every kick
+  // (2 ms down, then a quadratic recovery over duckTime).
+  _duck(n0, frames) {
+    const { duck: depth, duckLen } = this.score;
+    const L = this.L, R = this.R, DL = this.DL, DR = this.DR;
+    const kicks = this.kicks;
+    let k = 0;
+    while (k + 1 < kicks.length && kicks[k + 1] <= n0) k++;
+    if (k > 0) kicks.splice(0, k), k = 0; // drop kicks that can no longer matter
+    for (let i = 0; i < frames; i++) {
+      const n = n0 + i;
+      while (k + 1 < kicks.length && kicks[k + 1] <= n) k++;
+      let g = 1;
+      if (k < kicks.length && kicks[k] <= n) {
+        const d = n - kicks[k];
+        if (d < DUCK_ATTACK) g = 1 - depth * d / DUCK_ATTACK;
+        else if (d < DUCK_ATTACK + duckLen) {
+          const x = 1 - (d - DUCK_ATTACK) / duckLen;
+          g = 1 - depth * x * x;
+        }
+      }
+      L[i] += DL[i] * g;
+      R[i] += DR[i] * g;
+    }
   }
 }
 

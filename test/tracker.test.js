@@ -109,10 +109,14 @@ test('every knob has an audible effect', () => {
     return fromRegister(def, (toRegister(def, v) + Math.max(1, Math.floor(n / 3))) % n);
   };
   const ref = hashOf({ ...base, channels: [lead] });
+  // The sidechain needs a kick to duck the lead.
+  const kickCh = { role: 'kick', rhythm: 'four', patch: 'kit' };
+  const globalNeeds = { duck: { channels: [kickCh, lead] }, duckTime: { duck: 0.5, channels: [kickCh, lead] } };
   for (const def of GLOBAL_KNOBS) {
-    const p = { ...base, channels: [lead] };
+    const p = { ...base, channels: [lead], ...globalNeeds[def[0]] };
     p[def[0]] = moved(def, resolveParams(p)[def[0]]);
-    assert.notEqual(hashOf(p), ref, `global ${def[0]} = ${p[def[0]]} has no effect`);
+    const before = globalNeeds[def[0]] ? hashOf({ ...base, channels: [lead], ...globalNeeds[def[0]] }) : ref;
+    assert.notEqual(hashOf(p), before, `global ${def[0]} = ${p[def[0]]} has no effect`);
   }
   for (const def of CHANNEL_KNOBS) {
     const c = { ...lead, ...needs[def[0]] };

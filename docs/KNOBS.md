@@ -73,6 +73,9 @@ sound exactly as they did.
 | `density` | 0..2 | 1 | multiplies every channel's `density` |
 | `master` | 0..2 | 0.9 | output gain into the soft clipper |
 | `kit` | boom box, punch box, acid box, ... (see SOUNDS.md) | boom box | instruments for every channel whose `patch` is `kit` |
+| `arrange` | 0..1 | 1 | depth of the arrangement: grooves, breakdowns, build-ups and drops. Below 0.5 it only darkens filters and softens accents in calmer sections; from 0.5 up breakdowns drop the drums and bass, build-ups add a snare roll, a noise riser and a short silence, and drops bring in every channel |
+| `duck` | 0..1 | 0 | sidechain: how far each kick pulls down the melodic channels (bass, lead, arp, pad) |
+| `duckTime` | 0.05..1 | 0.25 | seconds the sidechain takes to recover after a kick |
 
 ## Channel
 

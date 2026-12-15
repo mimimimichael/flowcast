@@ -16,13 +16,21 @@
 //   row      one 16th step. A row holds notes with tracker effects:
 //            arpeggio, portamento (glide), vibrato.
 //
+// On top of that sits the arrangement (`arrange`): sections are grouped into
+// arcs (one theme long, or 4 sections), and each section in an arc is a
+// groove, a breakdown or a drop. Breakdowns strip the drums and bass, the
+// end of the section before a drop builds up (snare roll, noise riser,
+// filters opening, a short silence), and drops bring every channel in.
+// Filters and accents follow the energy of the section. The kick can duck
+// the melodic channels (`duck`): the engine does that from the kick events.
+//
 // Everything is a pure function of (params, step): no state is carried from
 // one step to the next, so any moment of the song can be computed directly.
 // Patterns are cached, but the cache only saves work.
 
-import { SR, STEPS_PER_BAR, WAVE_NAMES, FILTER_NAMES } from './constants.js';
+import { SR, STEPS_PER_BAR, WAVE, FILTER, WAVE_NAMES, FILTER_NAMES } from './constants.js';
 import { hash, rand, seedOf } from './prng.js';
-import { mtof, dsin, dcos, clamp, PI } from './math.js';
+import { mtof, dsin, dcos, dexp2, clamp, PI } from './math.js';
 import { SCALES, PROGRESSIONS, ARPS, RHYTHMS, resolveParams } from './schema.js';
 
 export { SCALES, PROGRESSIONS, FORMS, ARPS, ROLES, RHYTHMS, DEFAULT_PARAMS, resolveParams } from './schema.js';
@@ -31,6 +39,17 @@ const DRUM_NOTES = { kick: 33, snare: 96, hat: 120, clap: 110, ohat: 118, perc: 
 const MELODIC = { bass: 1, lead: 1, arp: 1, pad: 1 };
 const MAX_TIE = 16; // rows: longest legato connection for a glide
 const CACHE_LIMIT = 512;
+
+// Arrangement: section kinds, their energy, and who sits out a breakdown.
+const GROOVE = 0, BREAK = 1, DROP = 2;
+const ENERGY = [0.7, 0.45, 1];
+const BREAK_LIFT = 2.4; // what is left in a breakdown plays louder
+const BREAK_MUTE = { kick: 1, snare: 1, clap: 1, hat: 1, ohat: 1, perc: 1, bass: 1 };
+const TAIL_MUTE = { kick: 1, bass: 1 };
+const TAIL_BACK = { hat: 1, ohat: 1, perc: 1 }; // return during the build
+const GAP = 2; // silent rows right before a drop
+const RISER_LEVEL = 0.1;
+export const DUCK_ATTACK = 96; // samples (2 ms) for the sidechain to pull down
 
 function floorDiv(a, b) {
   return Math.floor(a / b);
@@ -79,7 +98,31 @@ export function compileScore(params) {
     };
   });
 
-  const lookback = Math.max(sps, ...chans.map(c => Math.ceil(c.maxRows * sps) + Math.round(c.release * SR))) + 2 * sps;
+  // Arrangement. Below 0.5, `arrange` only shapes filters and accents; from
+  // 0.5 up, sections also change who plays.
+  const A = p.arrange;
+  const full = A >= 0.5;
+  const arcLen = Math.max(p.evolve, Math.ceil(64 / p.sectionBars), 2); // sections, 64 bars or more
+  const tailBars = Math.max(1, Math.min(4, floorDiv(p.sectionBars, 2)));
+  const tailRows = tailBars * STEPS_PER_BAR;
+  const roll = chans.find(c => c.on && c.role === 'snare') || chans.find(c => c.on && c.role === 'clap') || null;
+  // A breakdown keeps pads, leads and arps; a station without any keeps
+  // everything but the kick.
+  const breakMute = chans.some(c => c.on && c.presence > 0 && !BREAK_MUTE[c.role]) ? BREAK_MUTE : { kick: 1 };
+  const duckLen = p.duck > 0 ? Math.round(p.duckTime * SR) : 0;
+
+  const lookback = Math.max(sps, ...chans.map(c => Math.ceil(c.maxRows * sps) + Math.round(c.release * SR)),
+    full ? tailRows * sps + Math.round(0.05 * SR) : 0, duckLen + DUCK_ATTACK) + 2 * sps;
+
+  /** Section kind: groove, breakdown or drop. */
+  function kind(section) {
+    if (A <= 0) return GROOVE;
+    const arc = floorDiv(section, arcLen), k = section - arc * arcLen;
+    if (k === arcLen - 1) return DROP;
+    if (k === arcLen - 2) return BREAK;
+    if (k === 0) return GROOVE;
+    return hash(seed, -2, arc, k) < 0x60000000 ? DROP : GROOVE;
+  }
 
   /** Semitones above the tonic of a scale degree (any integer). */
   function semis(deg) {
@@ -108,7 +151,24 @@ export function compileScore(params) {
       row: step - (section * p.sectionBars + slot * p.patternBars) * STEPS_PER_BAR,
       last: barInSection === p.sectionBars - 1,
       chord: prog[floorDiv(barInSection, p.chordBars) % prog.length],
+      ...arrangement(section, barInSection, step - bar * STEPS_PER_BAR),
     };
+  }
+
+  // Where a step sits in the arrangement: section kind, energy (0..1), and
+  // the build-up progress q (0..1 over the tail before a drop, else -1).
+  function arrangement(section, barInSection, i) {
+    const kd = kind(section);
+    let q = -1, gap = false, energy = ENERGY[kd];
+    if (A > 0 && kd !== DROP && kind(section + 1) === DROP) {
+      const r = (barInSection - p.sectionBars) * STEPS_PER_BAR + i + tailRows;
+      if (r >= 0) {
+        q = r / tailRows;
+        energy += (1 - energy) * q;
+        gap = full && r >= tailRows - GAP;
+      }
+    }
+    return { kind: kd, energy, q, gap };
   }
 
   // One pattern variant: an array of rows, each null or an array of notes
@@ -212,8 +272,27 @@ export function compileScore(params) {
     return c.presence >= 1 || rand(seed, c.index, section, 0, 7) < c.presence;
   }
 
+  /** Whether a channel plays at ctx: its presence, shaped by the arrangement. */
+  function active(c, ctx) {
+    if (full) {
+      if (ctx.gap) return false;
+      if (ctx.q >= 0 && c === roll) return true;
+      // the kick keeps going through most of a build that follows a groove
+      if (ctx.q >= 0 && TAIL_MUTE[c.role] && (c.role !== 'kick' || ctx.kind === BREAK || ctx.q >= 0.75)) return false;
+      if (ctx.q >= 0 && TAIL_BACK[c.role]) return presentIn(c, ctx.section);
+      if (ctx.kind === BREAK) return !breakMute[c.role] && c.presence > 0;
+      if (ctx.kind === DROP) return c.presence > 0;
+    }
+    return presentIn(c, ctx.section);
+  }
+
   /** Notes a channel plays in the row at ctx (pattern plus fills). */
   function notesAt(c, ctx) {
+    if (full && c === roll && ctx.q >= 0) {
+      // snare roll: quarters, then eighths, then sixteenths, getting louder
+      if (ctx.i % (ctx.q < 0.5 ? 4 : ctx.q < 0.75 ? 2 : 1)) return null;
+      return [{ m: c.drumNote, v: 0.35 + 0.65 * ctx.q, len: c.gate }];
+    }
     const notes = pattern(c, ctx)[ctx.row];
     if (notes || !ctx.last || c.fill <= 0) return notes;
     if (rand(seed, c.index * 16 + 10, ctx.section, ctx.i) >= c.fill * (ctx.i >= 8 ? 1 : 0.3)) return null;
@@ -251,6 +330,13 @@ export function compileScore(params) {
     const a = PI * 0.5 * clamp(pan, 0, 1);
     let damp = 1, fb = 1;
     for (let e = 0; e < echoIdx; e++) { damp *= c.echoDamp; fb *= c.echoFeedback; }
+    if (A > 0) {
+      // lower energy: darker filters on melodic channels, softer accents
+      const low = A * (1 - ctx.energy);
+      if (c.melodic) damp *= dexp2(-(c.role === 'bass' ? 1.5 : 2.5) * low);
+      fb *= 1 - 0.3 * low;
+      if (full && ctx.kind === BREAK) fb *= BREAK_LIFT;
+    }
     return {
       wave: c.waveId,
       freq: mtof(midi + c.detune / 100),
@@ -291,6 +377,22 @@ export function compileScore(params) {
       bursts: c.bursts,
       wobble: c.wobble,
       wobblePeriod: c.wobblePeriod,
+      duck: duckLen > 0 && c.melodic ? 1 : 0,
+    };
+  }
+
+  // A noise sweep over the build-up: band-pass rising five and a half
+  // octaves and fading in until the gap before the drop.
+  function riserSpec(step) {
+    const gate = (tailRows - GAP) * sps;
+    const g = RISER_LEVEL * A * 0.7071067811865476;
+    return {
+      wave: WAVE.NOISE, freq: SR, pitchAmt: 0, pitchDecay: 0.05, arp: null, arpLen: 16, slide: 0, slideLen: 0,
+      vibDepth: 0, vibRate: 0, vibDelay: 0, pw: 0.5, pwmDepth: 0, pwmRate: 0,
+      attack: gate / SR, decay: 1, sustain: 1, release: 0.05, gate,
+      filter: FILTER.BP, cutoff: 300, reso: 0.6, envMod: 0, crush: 0, hold: 1, velocity: 1, gainL: g, gainR: g,
+      noiseSeed: hash(seed, -3, step), unison: 1, spread: 0, sub: 0, noise: 0, drive: 0, fmRatio: 1, fmAmt: 0,
+      bursts: 0, wobble: 5.5, wobblePeriod: 2 * gate, duck: 0,
     };
   }
 
@@ -303,15 +405,19 @@ export function compileScore(params) {
       for (let e = 0; e <= c.echo; e++) {
         const src = step - e * c.echoSteps;
         const ctx = context(src);
-        if (!presentIn(c, ctx.section)) continue;
+        if (!active(c, ctx)) continue;
         const notes = notesAt(c, ctx);
         if (!notes) continue;
         for (let n = 0; n < notes.length; n++) {
           const spec = voiceSpec(c, notes[n], ctx, e);
           spec.noiseSeed = hash(seed, c.index, src, n, 9);
-          out.push({ start, order: order++, spec });
+          out.push({ start, order: order++, spec, kick: duckLen > 0 && e === 0 && c.role === 'kick' });
         }
       }
+    }
+    if (full) {
+      const ctx = context(step);
+      if (ctx.q === 0) out.push({ start, order: order++, spec: riserSpec(step), kick: false });
     }
   }
 
@@ -323,7 +429,7 @@ export function compileScore(params) {
   function cells(step) {
     const ctx = context(step);
     return chans.map(c => {
-      if (!c.on || !presentIn(c, ctx.section)) return 'off';
+      if (!c.on || !active(c, ctx)) return 'off';
       const notes = notesAt(c, ctx);
       return notes && notes.map(n => ({
         midi: midiOf(c, n, ctx), vel: n.v, glide: n.from !== undefined, arp: c.arp !== 'off',
@@ -336,6 +442,8 @@ export function compileScore(params) {
     seed,
     sps,
     lookback,
+    duck: p.duck,
+    duckLen,
     stepAt: n => floorDiv(n, sps),
     stepStart: s => s * sps,
     events,
