@@ -176,17 +176,18 @@ const arp = ch('arp', { octave: 4, level: 0.1, gate: 1, pulses: 8, density: 0.2,
 const pad = ch('pad', { octave: 3, level: 0.08, pulses: 1, gate: 16, density: 0, presence: 0.8 });
 const stab = ch('pad', { octave: 4, level: 0.09, pulses: 3, rotate: 3, gate: 1, density: 0.05, presence: 0.75, pan: 0.38 });
 
-// How each family arranges (depth of builds, drops and breakdowns) and how
-// hard the kick pumps the rest of the mix. A genre's style can override both.
+// How each family arranges (depth of builds, drops and breakdowns), how
+// hard the kick pumps the rest of the mix, and how much it grooves. A
+// genre's style can override any of them.
 const FEEL = {
-  'house': { arrange: 1, duck: 0.5 },
-  'techno': { arrange: 1, duck: 0.45 },
-  'breaks & bass': { arrange: 1, duck: 0.3 },
-  'trance & rave': { arrange: 1, duck: 0.65 },
-  'downtempo': { arrange: 0.4, duck: 0.15 },
-  'synth': { arrange: 0.8, duck: 0.35 },
-  'retro': { arrange: 0.7, duck: 0.15 },
-  'electronica': { arrange: 0.9, duck: 0.3 },
+  'house': { arrange: 1, duck: 0.5, groove: 1 },
+  'techno': { arrange: 1, duck: 0.45, groove: 0.8 },
+  'breaks & bass': { arrange: 1, duck: 0.3, groove: 1 },
+  'trance & rave': { arrange: 1, duck: 0.65, groove: 0.6 },
+  'downtempo': { arrange: 0.4, duck: 0.15, groove: 1 },
+  'synth': { arrange: 0.8, duck: 0.35, groove: 0.6 },
+  'retro': { arrange: 0.7, duck: 0.15, groove: 0.3 },
+  'electronica': { arrange: 0.9, duck: 0.3, groove: 0.8 },
 };
 
 const genre = (name, family, kit, bpmRange, scales, style, channels) => ({

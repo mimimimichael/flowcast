@@ -17,7 +17,9 @@ deterministic effect. Instruments, kits and genres are just presets on top.
 > classic drum machines and synths, plus patches generated from a number. A
 > Shuffle button, and size and CPU readouts in the demo. Songs arrange
 > themselves into grooves, breakdowns, build-ups and drops, and the kick can
-> pump the rest of the mix through a sidechain.
+> pump the rest of the mix through a sidechain. Melodies are built from
+> motifs with a recurring hook, and drums groove with accents, ghost notes
+> and micro-timing.
 
 ## Try it
 

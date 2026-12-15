@@ -108,6 +108,9 @@ export const GLOBAL_KNOBS = [
   ['arrange', 0, 1, 100, 1],
   ['duck', 0, 1, 100, 0],
   ['duckTime', 0.05, 1, 100, 0.25],
+  // appended in format 4: motifs and groove
+  ['motif', 0, 1, 100, 1],
+  ['groove', 0, 1, 100, 1],
 ];
 
 export const CHANNEL_KNOBS = [

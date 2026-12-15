@@ -76,6 +76,8 @@ sound exactly as they did.
 | `arrange` | 0..1 | 1 | depth of the arrangement: grooves, breakdowns, build-ups and drops. Below 0.5 it only darkens filters and softens accents in calmer sections; from 0.5 up breakdowns drop the drums and bass, build-ups add a snare roll, a noise riser and a short silence, and drops bring in every channel |
 | `duck` | 0..1 | 0 | sidechain: how far each kick pulls down the melodic channels (bass, lead, arp, pad) |
 | `duckTime` | 0.05..1 | 0.25 | seconds the sidechain takes to recover after a kick |
+| `motif` | 0..1 | 1 | bass, lead and chord stabs build their patterns from short motif cells: a cell, then repeats and variations of it (sequenced, inverted, shifted), with open endings and an answer on the root; pattern A carries a hook that returns for three themes. Higher = more literal repetition; 0 = free random lines |
+| `groove` | 0..1 | 1 | accent patterns per role (offbeat hats, backbeat, downbeats), ghost notes on the snare, and micro-timing: laid-back snares and claps, pushed percussion, hat jitter |
 
 ## Channel
 
