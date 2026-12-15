@@ -6,9 +6,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { getQuickJS } from 'quickjs-emscripten';
-import { DEFAULT_PARAMS } from '../src/score.js';
+import { DEFAULT_PARAMS } from '../src/schema.js';
 import { SR } from '../src/constants.js';
 import { Engine } from '../src/engine.js';
+import { TORTURE } from './fixtures.js';
 
 const N0 = 1_234_567_891 * 1000 + 12345;
 const FRAMES = SR;
@@ -35,23 +36,25 @@ test('QuickJS renders bit-identical samples to V8', { timeout: 300_000 }, async 
     stdin: { contents: "export { Engine } from './src/engine.js';", resolveDir: new URL('..', import.meta.url).pathname },
     bundle: true, format: 'iife', globalName: 'FC', write: false,
   });
-  const v8 = new Function('Engine', `${program}; return run;`)(Engine)(DEFAULT_PARAMS, N0, FRAMES);
-
+  const run = new Function('Engine', `${program}; return run;`)(Engine);
   const qjs = await getQuickJS();
-  const vm = qjs.newContext();
-  vm.runtime.setMemoryLimit(512 * 1024 * 1024);
-  const code = `${bundle.outputFiles[0].text}; const Engine = FC.Engine; ${program};
-    run(${JSON.stringify(DEFAULT_PARAMS)}, ${N0}, ${FRAMES});`;
-  const r = vm.evalCode(code);
-  if (r.error) {
-    const err = vm.dump(r.error);
-    r.error.dispose();
+  for (const [name, params] of [['default', DEFAULT_PARAMS], ['torture', TORTURE]]) {
+    const v8 = run(params, N0, FRAMES);
+    const vm = qjs.newContext();
+    vm.runtime.setMemoryLimit(512 * 1024 * 1024);
+    const code = `${bundle.outputFiles[0].text}; const Engine = FC.Engine; ${program};
+      run(${JSON.stringify(params)}, ${N0}, ${FRAMES});`;
+    const r = vm.evalCode(code);
+    if (r.error) {
+      const err = vm.dump(r.error);
+      r.error.dispose();
+      vm.dispose();
+      throw new Error(JSON.stringify(err));
+    }
+    const got = vm.dump(r.value);
+    r.value.dispose();
     vm.dispose();
-    throw new Error(JSON.stringify(err));
+    assert.match(got, /^[0-9a-f]+$/);
+    assert.equal(got, v8, name);
   }
-  const got = vm.dump(r.value);
-  r.value.dispose();
-  vm.dispose();
-  assert.match(got, /^[0-9a-f]+$/);
-  assert.equal(got, v8);
 });

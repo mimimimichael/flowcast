@@ -12,7 +12,7 @@ import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { renderRange, sha256 } from './helpers.js';
-import { DEFAULT_PARAMS } from '../src/score.js';
+import { DEFAULT_PARAMS } from '../src/schema.js';
 import { SR } from '../src/constants.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');

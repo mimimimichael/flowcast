@@ -9,9 +9,10 @@ The design goal is an old-school sound engine in the spirit of the C64 SID and
 the Amiga: a small set of voices with lots of knobs, where every knob has a
 deterministic effect. Moods and styles are just presets on top.
 
-> Status: **engine spike**. Synthesis, determinism and radio sync work. The
-> composition layer is a placeholder that will become a tracker-like
-> structure with a compact shareable parameter string.
+> Status: **tracker**. Synthesis, determinism and radio sync work. The
+> composition layer is a tracker with generated patterns, song form,
+> euclidean rhythms, arpeggios, portamento and vibrato, and every setting
+> fits in a short shareable string. Presets and moods come next.
 
 ## Try it
 
@@ -37,18 +38,25 @@ npm run render -- now.wav 60
 ## Use it
 
 ```js
-import { createPlayer } from './dist/flowcast.js';
+import { createPlayer, encodeParams } from './dist/flowcast.js';
 
 const player = createPlayer({
-  params: { seed: 'night shift', bpm: 118, scale: 'dorian' },
+  params: { seed: 'night shift', bpm: 118, scale: 'dorian' }, // or a string from encodeParams
   timeUrl: '/time', // optional: endpoint returning server epoch ms
 });
 button.onclick = () => player.start(); // needs a user gesture
 ```
 
+Params left out take the station defaults. All knobs:
+[docs/KNOBS.md](docs/KNOBS.md).
+
 ## How it works
 
 See [docs/ENGINE.md](docs/ENGINE.md). In short:
+
+- **Tracker structure.** Themes, sections, an AABA-style form, and per-channel
+  patterns generated from hashes. Patterns repeat and transpose with the
+  chords; `variation` decides how much they change on each repeat.
 
 - **Stateless score.** Every musical decision is a hash of
   `(seed, channel, position)`, so any moment of the song can be computed
@@ -74,7 +82,7 @@ See [docs/ENGINE.md](docs/ENGINE.md). In short:
 | `npm run test:live` | two browser instances tune in to the demo and compare fingerprints |
 | `npm run build` | minified single-file bundle in `dist/`, with a size report |
 | `npm run serve` | dev server with a `/time` endpoint |
-| `npm run render` | offline render to WAV |
+| `npm run render` | offline render to WAV (optionally of a parameter string) |
 | `npm run site` | assemble the GitHub Pages site in `_site/` (after `build`) |
 
 Browser tests need Playwright with Chromium available.

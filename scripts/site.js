@@ -1,7 +1,7 @@
 // Assemble the static site for GitHub Pages into _site/:
 //   index.html    the demo, running on the built single-file bundle
 //   flowcast.js   dist bundle
-//   docs/         README + docs/ENGINE.md rendered to HTML
+//   docs/         README + docs/ENGINE.md + docs/KNOBS.md rendered to HTML
 //
 //   npm run build && npm run site
 
@@ -27,10 +27,13 @@ writeFileSync(out + 'index.html', demo);
 
 const readme = readFileSync(root + 'README.md', 'utf8')
   .replace('[docs/ENGINE.md](docs/ENGINE.md)', '[the engine notes below](#engine)')
+  .replace('[docs/KNOBS.md](docs/KNOBS.md)', '[Knobs](#knobs)')
   .replace(/^# flowcast\n/, '');
-const engine = readFileSync(root + 'docs/ENGINE.md', 'utf8');
+const engine = readFileSync(root + 'docs/ENGINE.md', 'utf8').replace('[KNOBS.md](KNOBS.md)', '[Knobs](#knobs)');
+const knobs = readFileSync(root + 'docs/KNOBS.md', 'utf8');
 const body = marked.parse(readme) + '<hr>' + marked.parse(engine)
-  .replace('<h1>Engine</h1>', '<h1 id="engine">Engine</h1>');
+  .replace('<h1>Engine</h1>', '<h1 id="engine">Engine</h1>') + '<hr>' + marked.parse(knobs)
+  .replace('<h1>Knobs</h1>', '<h1 id="knobs">Knobs</h1>');
 
 writeFileSync(out + 'docs/index.html', `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">

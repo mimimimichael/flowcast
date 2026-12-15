@@ -1,20 +1,23 @@
 // Render a stretch of the stream to a WAV file, offline.
 //
-//   node scripts/render.js [out.wav] [seconds] [isoTimeOrEpochMs]
+//   node scripts/render.js [out.wav] [seconds] [isoTimeOrEpochMs|now] [paramString]
 //
 // Without a start time it renders "now", i.e. what the radio is playing.
+// A parameter string (see src/share.js) selects another station.
 
 import { writeFileSync } from 'node:fs';
 import { Engine } from '../src/engine.js';
 import { SR, EPOCH_MS } from '../src/constants.js';
+import { decodeParams } from '../src/share.js';
 
 const out = process.argv[2] || 'flowcast.wav';
 const seconds = Number(process.argv[3] || 30);
-const at = process.argv[4] ? (isNaN(process.argv[4]) ? Date.parse(process.argv[4]) : Number(process.argv[4])) : Date.now();
+const t4 = process.argv[4] === 'now' ? null : process.argv[4];
+const at = t4 ? (isNaN(t4) ? Date.parse(t4) : Number(t4)) : Date.now();
 const n0 = Math.round((at - EPOCH_MS) * SR / 1000);
 const frames = Math.round(seconds * SR);
 
-const engine = new Engine();
+const engine = new Engine(process.argv[5] ? decodeParams(process.argv[5]) : undefined);
 const L = new Float32Array(frames), R = new Float32Array(frames);
 const t = performance.now();
 for (let i = 0; i < frames; i += 128) {

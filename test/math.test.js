@@ -38,7 +38,7 @@ test('rand is roughly uniform', () => {
 
 // Engine-dependent Math functions must never be used in the audio path.
 test('audio path uses only deterministic Math functions', () => {
-  const audioPath = ['constants.js', 'math.js', 'prng.js', 'voice.js', 'score.js', 'engine.js', 'worklet.js'];
+  const audioPath = ['constants.js', 'math.js', 'prng.js', 'voice.js', 'score.js', 'schema.js', 'presets.js', 'engine.js', 'worklet.js'];
   const allowed = new Set(['round', 'floor', 'ceil', 'abs', 'max', 'min', 'imul', 'sqrt', 'trunc', 'sign', 'fround']);
   const dir = new URL('../src/', import.meta.url);
   for (const f of readdirSync(dir)) {
