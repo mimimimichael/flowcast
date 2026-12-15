@@ -48,7 +48,8 @@
       <div class="row" style="align-items:center">
         <button id="play">▶ Tune in</button>
         <button id="shuffle" class="ghost" title="Roll a random station (a new link to share)">🎲 Shuffle</button>
-        <select id="preset" title="Presets"></select>
+        <select id="preset" title="Genre or preset"></select>
+        <select id="kit" title="Kit: swaps the instruments of every channel set to patch 'kit'"></select>
         <button id="reset" class="ghost" title="Back to the station's default settings">Reset to station</button>
       </div>
       <div style="margin-top:12px" class="big" id="clock">--:--:--.---</div>
@@ -83,7 +84,7 @@
 </main>
 
 <script type="module">
-import { createPlayer, DEFAULT_PARAMS, GLOBAL_KNOBS, CHANNEL_KNOBS, PRESETS, Engine, compileScore, encodeParams, decodeParams, shuffleParams, resolveParams, isEnum, SR } from '../src/flowcast.js';
+import { createPlayer, DEFAULT_PARAMS, GLOBAL_KNOBS, CHANNEL_KNOBS, PRESETS, KITS, Engine, compileScore, encodeParams, decodeParams, shuffleParams, resolveParams, setKit, setPatch, isEnum, SR } from '../src/flowcast.js';
 
 const $ = id => document.getElementById(id);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -150,7 +151,18 @@ $('reset').onclick = () => {
   renderControls();
 };
 
-$('preset').innerHTML = '<option value="">preset…</option>' + PRESETS.map((p, i) => `<option value="${i}">${p.name}</option>`).join('');
+// Genres grouped by family; the original presets under "classic".
+const families = {};
+PRESETS.forEach((p, i) => { (families[p.family || 'classic'] = families[p.family || 'classic'] || []).push(i); });
+$('preset').innerHTML = '<option value="">genre…</option>' + Object.entries(families).map(([f, list]) =>
+  `<optgroup label="${f}">${list.map(i => `<option value="${i}">${PRESETS[i].name}</option>`).join('')}</optgroup>`).join('');
+const PRESET_STRINGS = PRESETS.map(pr => encodeParams(resolveParams(pr)));
+$('kit').innerHTML = KITS.map(k => `<option value="${k.name}" title="${k.inspired}">kit: ${k.name}</option>`).join('');
+$('kit').onchange = () => {
+  params = setKit(params, $('kit').value);
+  apply(true);
+  renderControls();
+};
 $('preset').onchange = () => {
   if ($('preset').value === '') return;
   params = resolveParams(PRESETS[$('preset').value]);
@@ -187,9 +199,10 @@ function apply(rebuild = false) {
   $('share').value = str;
   const tuned = str !== DEFAULT_STRING;
   history.replaceState(null, '', tuned ? `#p=${str}` : location.pathname + location.search);
-  const presetIdx = PRESETS.findIndex(pr => encodeParams(resolveParams(pr)) === str);
+  const presetIdx = PRESET_STRINGS.indexOf(str);
+  $('kit').value = params.kit;
   $('note').textContent = !tuned ? ''
-    : presetIdx > 0 ? `Preset "${PRESETS[presetIdx].name}": a station of its own. Reset to hear the main station.`
+    : presetIdx > 0 ? `${PRESETS[presetIdx].family ? 'Genre' : 'Preset'} "${PRESETS[presetIdx].name}": a station of its own. Reset to hear the main station.`
     : 'You changed the knobs: you are now on your own frequency. Reset to hear the station.';
   $('preset').value = presetIdx < 0 ? '' : String(presetIdx);
   lastStep = null;
@@ -285,7 +298,16 @@ function scope(an) {
 }
 
 // ---- knobs: generated from the schema ----------------------------------------
-const GROUPS = { role: 'pattern', octave: 'pitch', wave: 'oscillator', attack: 'envelope', filter: 'filter', crush: 'lo-fi', level: 'mix & echo' };
+const GROUPS = { role: 'instrument', on: 'pattern', octave: 'pitch', wave: 'oscillator', attack: 'envelope', filter: 'filter', drive: 'drive & lo-fi', level: 'mix & echo' };
+// Table order: the instrument first, new synthesis knobs next to their kin.
+const ORDER = ['role', 'patch', 'patchSeed', 'gain', 'on', 'rhythm', 'pulses', 'steps', 'rotate', 'density', 'presence', 'fill', 'gate', 'mono', 'range', 'leap',
+  'octave', 'note', 'detune', 'arp', 'arpDir', 'arpSpeed', 'glide', 'glideTime', 'vibDepth', 'vibRate', 'vibDelay', 'pitchAmt', 'pitchDecay',
+  'wave', 'pw', 'pwmDepth', 'pwmRate', 'unison', 'spread', 'sub', 'noise', 'fmRatio', 'fmAmt',
+  'attack', 'decay', 'sustain', 'release', 'bursts', 'filter', 'cutoff', 'reso', 'envMod', 'wobble', 'wobbleSteps',
+  'drive', 'crush', 'hold', 'level', 'pan', 'echo', 'echoSteps', 'echoFeedback', 'echoSpread', 'echoDamp'];
+const KNOB_ORDER = ORDER.map(name => CHANNEL_KNOBS.findIndex(d => d[0] === name));
+if (KNOB_ORDER.includes(-1) || KNOB_ORDER.length !== CHANNEL_KNOBS.length) console.warn('demo: knob table order is out of date');
+const LOADS = ['role', 'patch', 'patchSeed'];
 
 function control(def, value, attrs) {
   const [name] = def;
@@ -311,6 +333,7 @@ function renderControls() {
   gl.querySelectorAll('[data-g]').forEach(el => {
     const def = GLOBAL_KNOBS[el.dataset.g];
     el.oninput = () => {
+      if (def[0] === 'kit') { params = setKit(params, readControl(def, el)); apply(true); renderControls(); return; }
       params[def[0]] = readControl(def, el);
       if (el.nextElementSibling) el.nextElementSibling.textContent = params[def[0]];
       apply(true);
@@ -319,7 +342,8 @@ function renderControls() {
 
   const t = $('channels');
   let html = `<tr><th></th>${params.channels.map((c, i) => `<th>ch ${i + 1}</th>`).join('')}</tr>`;
-  CHANNEL_KNOBS.forEach((def, k) => {
+  KNOB_ORDER.forEach(k => {
+    const def = CHANNEL_KNOBS[k];
     if (GROUPS[def[0]]) html += `<tr><td class="grp" colspan="${params.channels.length + 1}">${GROUPS[def[0]]}</td></tr>`;
     html += `<tr><th>${def[0]}</th>${params.channels.map((c, i) => `<td>${control(def, c[def[0]], `data-c="${i}" data-k="${k}"`)}</td>`).join('')}</tr>`;
   });
@@ -328,6 +352,13 @@ function renderControls() {
     const def = CHANNEL_KNOBS[el.dataset.k];
     el.oninput = () => {
       const c = params.channels[el.dataset.c];
+      if (LOADS.includes(def[0])) {
+        // loading an instrument resets the sound knobs to the patch
+        params = setPatch(params, +el.dataset.c, def[0] === 'patch' ? readControl(def, el) : c.patch, { [def[0]]: readControl(def, el) });
+        apply(true);
+        renderControls();
+        return;
+      }
       c[def[0]] = readControl(def, el);
       if (el.nextElementSibling) el.nextElementSibling.textContent = c[def[0]];
       apply(def[0] === 'role' || def[0] === 'presence');

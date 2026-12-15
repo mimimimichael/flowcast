@@ -12,7 +12,9 @@ import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { renderRange, sha256 } from './helpers.js';
-import { DEFAULT_PARAMS } from '../src/schema.js';
+import { DEFAULT_PARAMS, resolveParams } from '../src/schema.js';
+import { PRESETS } from '../src/presets.js';
+import { SYNTH } from './fixtures.js';
 import { SR } from '../src/constants.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -30,10 +32,6 @@ try {
   page.on('console', m => console.log('[page]', m.text()));
   await page.goto(`http://localhost:${PORT}/test/blank.html`);
 
-  const ref = renderRange(DEFAULT_PARAMS, N0, FRAMES);
-  const want = sha256(ref.L, ref.R);
-  console.log(`node                      ${want}`);
-
   const hashInPage = `async (L, R) => {
     const buf = new Uint8Array(L.byteLength * 2);
     buf.set(new Uint8Array(L.buffer, L.byteOffset, L.byteLength), 0);
@@ -42,38 +40,42 @@ try {
     return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
   }`;
 
-  const mainThread = await page.evaluate(async ({ N0, FRAMES, hashInPage }) => {
-    const { Engine, DEFAULT_PARAMS } = await import('/src/flowcast.js');
-    const e = new Engine(DEFAULT_PARAMS);
+  const mainThread = params => page.evaluate(async ({ N0, FRAMES, hashInPage, params }) => {
+    const { Engine } = await import('/src/flowcast.js');
+    const e = new Engine(params);
     const L = new Float32Array(FRAMES), R = new Float32Array(FRAMES);
     for (let i = 0; i < FRAMES; i += 128) e.render(L.subarray(i, i + 128), R.subarray(i, i + 128), N0 + i, 128);
     return (0, eval)(hashInPage)(L, R);
-  }, { N0, FRAMES, hashInPage });
+  }, { N0, FRAMES, hashInPage, params });
 
-  const viaWorklet = (moduleUrl) => page.evaluate(async ({ N0, FRAMES, hashInPage, moduleUrl }) => {
-    const { DEFAULT_PARAMS } = await import('/src/flowcast.js');
+  const viaWorklet = (moduleUrl, params) => page.evaluate(async ({ N0, FRAMES, hashInPage, moduleUrl, params }) => {
     const ctx = new OfflineAudioContext(2, FRAMES, 48000);
     await ctx.audioWorklet.addModule(moduleUrl);
     const node = new AudioWorkletNode(ctx, 'flowcast', {
       numberOfInputs: 0,
       outputChannelCount: [2],
-      processorOptions: { params: DEFAULT_PARAMS, frameOffset: N0, fingerprint: false },
+      processorOptions: { params, frameOffset: N0, fingerprint: false },
     });
     node.connect(ctx.destination);
     const buf = await ctx.startRendering();
     return (0, eval)(hashInPage)(buf.getChannelData(0), buf.getChannelData(1));
-  }, { N0, FRAMES, hashInPage, moduleUrl });
+  }, { N0, FRAMES, hashInPage, moduleUrl, params });
 
-  const results = [['chromium main thread', mainThread], ['chromium worklet (src)', await viaWorklet('/src/worklet.js')]];
-  if (existsSync('dist/flowcast-worklet.js')) {
-    results.push(['chromium worklet (dist)', await viaWorklet('/dist/flowcast-worklet.js')]);
-  } else {
-    console.log('dist/ not built, skipping bundle check (run npm run build)');
-  }
-  for (const [name, got] of results) {
-    const ok = got === want;
-    failed ||= !ok;
-    console.log(`${name.padEnd(25)} ${got} ${ok ? 'OK' : 'MISMATCH'}`);
+  // The worklet gets resolved params, as createPlayer sends them.
+  const cases = [['default', DEFAULT_PARAMS], ['synth', resolveParams(SYNTH)], ['trance', resolveParams(PRESETS.find(p => p.name === 'trance'))]];
+  const dist = existsSync('dist/flowcast-worklet.js');
+  if (!dist) console.log('dist/ not built, skipping bundle check (run npm run build)');
+  for (const [name, params] of cases) {
+    const ref = renderRange(params, N0, FRAMES);
+    const want = sha256(ref.L, ref.R);
+    console.log(`${name}\n  node                      ${want}`);
+    const results = [['chromium main thread', await mainThread(params)], ['chromium worklet (src)', await viaWorklet('/src/worklet.js', params)]];
+    if (dist) results.push(['chromium worklet (dist)', await viaWorklet('/dist/flowcast-worklet.js', params)]);
+    for (const [label, got] of results) {
+      const ok = got === want;
+      failed ||= !ok;
+      console.log(`  ${label.padEnd(25)} ${got} ${ok ? 'OK' : 'MISMATCH'}`);
+    }
   }
 } finally {
   await browser.close();

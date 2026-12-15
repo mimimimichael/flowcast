@@ -92,10 +92,13 @@ test('every knob has an audible effect', () => {
     role: 'lead', pulses: 4, density: 0.6, presence: 0.9, fill: 0.8, gate: 3, mono: true, octave: 4,
     arp: 'chord', glide: 0.7, glideTime: 0.1, vibDepth: 0.5, vibRate: 6, vibDelay: 0.1, pitchAmt: 5,
     pwmDepth: 0.2, attack: 0.01, decay: 0.2, sustain: 0.5, release: 0.3, envMod: 1,
-    echo: 2, pan: 0.3, reso: 0.4,
+    echo: 2, pan: 0.3, reso: 0.4, patch: 'kit',
   };
   // Knobs that only matter in combination with another setting.
-  const needs = { note: { role: 'kick' }, rotate: { pulses: 3 }, steps: { pulses: 5 } };
+  const needs = {
+    note: { role: 'kick' }, rotate: { pulses: 3 }, steps: { pulses: 5 }, patchSeed: { patch: 'gen' },
+    spread: { unison: 3 }, fmAmt: { wave: 'sine' }, fmRatio: { wave: 'sine', fmAmt: 2 }, wobbleSteps: { wobble: 2 },
+  };
   const base = { ...DEFAULT_PARAMS, bpm: 180, sectionBars: 4, evolve: 1, variation: 0.3, swing: 0.2 };
   const sps = compileScore(base).sps;
   const n0 = (16 * 4 * 3000 + 16) * sps; // bars 2-4 of a section

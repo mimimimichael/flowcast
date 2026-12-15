@@ -6,10 +6,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { getQuickJS } from 'quickjs-emscripten';
-import { DEFAULT_PARAMS } from '../src/schema.js';
+import { DEFAULT_PARAMS, resolveParams } from '../src/schema.js';
 import { SR } from '../src/constants.js';
 import { Engine } from '../src/engine.js';
-import { TORTURE } from './fixtures.js';
+import { TORTURE, SYNTH } from './fixtures.js';
 
 const N0 = 1_234_567_891 * 1000 + 12345;
 const FRAMES = SR;
@@ -38,7 +38,7 @@ test('QuickJS renders bit-identical samples to V8', { timeout: 300_000 }, async 
   });
   const run = new Function('Engine', `${program}; return run;`)(Engine);
   const qjs = await getQuickJS();
-  for (const [name, params] of [['default', DEFAULT_PARAMS], ['torture', TORTURE]]) {
+  for (const [name, params] of [['default', DEFAULT_PARAMS], ['torture', TORTURE], ['synth', resolveParams(SYNTH)]]) {
     const v8 = run(params, N0, FRAMES);
     const vm = qjs.newContext();
     vm.runtime.setMemoryLimit(512 * 1024 * 1024);

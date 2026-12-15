@@ -23,11 +23,11 @@
 import { SR, STEPS_PER_BAR, WAVE_NAMES, FILTER_NAMES } from './constants.js';
 import { hash, rand, seedOf } from './prng.js';
 import { mtof, dsin, dcos, clamp, PI } from './math.js';
-import { SCALES, PROGRESSIONS, ARPS, resolveParams } from './schema.js';
+import { SCALES, PROGRESSIONS, ARPS, RHYTHMS, resolveParams } from './schema.js';
 
-export { SCALES, PROGRESSIONS, FORMS, ARPS, ROLES, DEFAULT_PARAMS, resolveParams } from './schema.js';
+export { SCALES, PROGRESSIONS, FORMS, ARPS, ROLES, RHYTHMS, DEFAULT_PARAMS, resolveParams } from './schema.js';
 
-const DRUM_NOTES = { kick: 33, snare: 96, hat: 120 };
+const DRUM_NOTES = { kick: 33, snare: 96, hat: 120, clap: 110, ohat: 118, perc: 76 };
 const MELODIC = { bass: 1, lead: 1, arp: 1, pad: 1 };
 const MAX_TIE = 16; // rows: longest legato connection for a glide
 const CACHE_LIMIT = 512;
@@ -74,6 +74,8 @@ export function compileScore(params) {
       fixedArp,
       arpLen: Math.max(16, Math.round(c.arpSpeed * tick)),
       maxRows: Math.max(2 * c.gate, MAX_TIE),
+      grid: RHYTHMS[c.rhythm] ? [...RHYTHMS[c.rhythm]].map(ch => ch === 'x') : null,
+      wobblePeriod: Math.max(1, Math.round(c.wobbleSteps * sps)),
     };
   });
 
@@ -120,7 +122,7 @@ export function compileScore(params) {
     let walk = 0, hits = 0;
     for (let r = 0; r < patRows; r++) {
       const j = mod(r - c.rotate, c.steps);
-      const euclid = c.pulses > 0 && (j * c.pulses) % c.steps < c.pulses;
+      const euclid = c.grid ? c.grid[j % 16] : c.pulses > 0 && (j * c.pulses) % c.steps < c.pulses;
       const weight = r % 4 === 0 ? 1 : r % 2 === 0 ? 0.75 : 0.5;
       if (!euclid && !(rand(seed, ch + 1, key, r) < dens * weight)) continue;
       const v = euclid ? (r % 16 === 0 ? 1 : 0.85) : 0.45 + 0.3 * rand(seed, ch + 2, key, r);
@@ -276,9 +278,19 @@ export function compileScore(params) {
       crush: c.crush,
       hold: c.hold,
       velocity: note.v * fb,
-      gainL: c.level * dcos(a),
-      gainR: c.level * dsin(a),
+      gainL: c.level * c.gain * dcos(a),
+      gainR: c.level * c.gain * dsin(a),
       noiseSeed: 0,
+      unison: c.unison,
+      spread: c.spread,
+      sub: c.sub,
+      noise: c.noise,
+      drive: c.drive,
+      fmRatio: c.fmRatio,
+      fmAmt: c.fmAmt,
+      bursts: c.bursts,
+      wobble: c.wobble,
+      wobblePeriod: c.wobblePeriod,
     };
   }
 

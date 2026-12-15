@@ -10,7 +10,7 @@ any knob changes the sound.
 `encodeParams(params)` turns a full setting into a short URL-safe string,
 `decodeParams(str)` turns it back. The string stores a preset index, the seed
 and only the knobs that differ from the preset, so the default station is
-`AQAACA` and a tweaked one is a few characters more. The demo keeps the
+`AgAACA` and a tweaked one is a few characters more. The demo keeps the
 current string in the URL (`#p=...`), so a link is a station.
 
 ```js
@@ -22,20 +22,36 @@ createPlayer({ params: s });
 
 | # | preset | string | character |
 | --- | --- | --- | --- |
-| 0 | station | `AQAACA` | the default station: A minor, 124 bpm, house-ish groove with chip lead |
-| 1 | c64 chase | `AQEABg` | 150 bpm harmonic minor, pulse bass, chord arpeggios at frame rate, vibrato lead |
-| 2 | amiga drift | `AQIABw` | 96 bpm dorian, swung, sample-and-hold grit, echoing saw lead, slow pads |
-| 3 | acid line | `AQMABQ` | 128 bpm phrygian, resonant sliding saw bass over four-on-the-floor |
-| 4 | night drive | `AQQABw` | 112 bpm minor, gliding detuned lead, 16th pulse arp, long pads |
-| 5 | sunday | `AQUABQ` | 80 bpm lydian, no drums: sine bass, triangle melody, chord7 arpeggio pad |
+| 0 | station | `AgAACA` | the default station: A minor, 124 bpm, house-ish groove with chip lead |
+| 1 | c64 chase | `AgEABg` | 150 bpm harmonic minor, pulse bass, chord arpeggios at frame rate, vibrato lead |
+| 2 | amiga drift | `AgIABw` | 96 bpm dorian, swung, sample-and-hold grit, echoing saw lead, slow pads |
+| 3 | acid line | `AgMABQ` | 128 bpm phrygian, resonant sliding saw bass over four-on-the-floor |
+| 4 | night drive | `AgQABw` | 112 bpm minor, gliding detuned lead, 16th pulse arp, long pads |
+| 5 | sunday | `AgUABQ` | 80 bpm lydian, no drums: sine bass, triangle melody, chord7 arpeggio pad |
+
+Presets 6 to 37 are the 32 genres (deep house to big beat), each a kit plus
+a style. They are listed with their strings in [SOUNDS.md](SOUNDS.md),
+together with all kits and patches.
 
 `shuffleParams(n)` rolls a random but musical station from a number: a
-random preset as the mix, then tempo, key, scale, form and the timbre knobs
-within musical ranges. The same `n` always gives the same station. The
-demo's Shuffle button uses a random `n` and puts the result in the URL.
+random genre, then tempo within the genre's range, key, one of the genre's
+scales, form and feel; sometimes another kit, and single channels swapped to
+another patch for their role or to a generated one. The same `n` always gives
+the same station. The demo's Shuffle button uses a random `n` and puts the
+result in the URL.
 
-Presets (`src/presets.js`) are append-only: a string refers to its preset by
-index. Until 1.0 the format may still change.
+Presets (`src/presets.js`), patch names and kit names are append-only: a
+string refers to them by index. Until 1.0 the format may still change.
+
+### Instruments in the string
+
+Loading an instrument works like in a tracker. Setting the station's `kit`,
+or a channel's `role`, `patch` or `patchSeed`, loads the patch's sound knobs
+into the channel; only knobs you turn after that are stored on top. So a
+genre with another kit is its preset string plus one knob (about 2
+characters), and a channel with another patch is about 4 more. Format 1
+strings (from before instruments existed, starting with `AQ`) still load and
+sound exactly as they did.
 
 ## Global
 
@@ -56,6 +72,7 @@ index. Until 1.0 the format may still change.
 | `chordBars` | 1..8 | 1 | bars per chord |
 | `density` | 0..2 | 1 | multiplies every channel's `density` |
 | `master` | 0..2 | 0.9 | output gain into the soft clipper |
+| `kit` | boom box, punch box, acid box, ... (see SOUNDS.md) | boom box | instruments for every channel whose `patch` is `kit` |
 
 ## Channel
 
@@ -65,8 +82,9 @@ Up to 8 channels. Defaults below are for a channel the preset does not set.
 
 | knob | range | default | effect |
 | --- | --- | --- | --- |
-| `role` | kick, snare, hat, bass, lead, arp, pad | lead | how pitches are chosen (see ENGINE.md, Composition) |
+| `role` | kick, snare, hat, bass, lead, arp, pad, clap, ohat, perc | lead | how pitches are chosen (see ENGINE.md, Composition); clap, ohat (open hat) and perc are drum roles. Also picks the kit's instrument |
 | `on` | bool | true | channel on/off |
+| `rhythm` | euclid, four, backbeat, offbeat, eighths, sixteenths, rolling, skip, gallop, twostep, amenKick, amenSnare, breakKick, garageKick, electroKick, halftime, clave, tresillo, syncopated, push | euclid | fixed 16-row grid of hits; `euclid` uses `pulses` over `steps`. `rotate` shifts either |
 | `pulses` | 0..16 | 0 | euclidean hits per `steps` rows |
 | `steps` | 1..16 | 16 | euclidean cycle length (3 over 8 = tresillo) |
 | `rotate` | 0..15 | 0 | shifts the euclidean pattern by rows |
@@ -77,6 +95,14 @@ Up to 8 channels. Defaults below are for a channel the preset does not set.
 | `mono` | bool | false | a new note cuts the previous one |
 | `range` | 1..15 | 7 | lead: span of the melody in scale degrees |
 | `leap` | 0..1 | 0.3 | lead: chance of jumps instead of steps; bass: chance of leaving the root |
+
+### Instrument
+
+| knob | range | default | effect |
+| --- | --- | --- | --- |
+| `patch` | custom, kit, gen, or a patch name | custom | where the sound knobs come from: the channel's own values (`custom`), the station kit's patch for the role (`kit`), a patch generated from `patchSeed` (`gen`), or a named patch. Knobs set explicitly win over the patch |
+| `patchSeed` | 0..4095 | 0 | number a `gen` patch is generated from |
+| `gain` | 0..4 | 1 | loudness trim of the patch (patches are calibrated so a swap keeps the mix) |
 
 ### Pitch
 
@@ -100,20 +126,30 @@ Up to 8 channels. Defaults below are for a channel the preset does not set.
 
 | knob | range | default | effect |
 | --- | --- | --- | --- |
-| `wave` | pulse, saw, tri, noise, sine | pulse | pulse and saw are PolyBLEP band-limited, noise is the SID's 23-bit LFSR clocked at the note frequency |
+| `wave` | pulse, saw, tri, noise, sine, metal | pulse | pulse and saw are PolyBLEP band-limited, noise is the SID's 23-bit LFSR clocked at the note frequency, metal is six square waves at inharmonic ratios (analog drum machine cymbals and hats; `note` 56 gives the classic frequencies) |
+| `unison` | 1..7 | 1 | stacked oscillators (pulse, saw, tri, sine), for chorus, string machines and supersaws |
+| `spread` | 0..100 | 0 | detune between the outer unison oscillators, in cents |
+| `sub` | 0..1 | 0 | square wave one octave below |
+| `noise` | 0..1 | 0 | white noise mixed into the oscillator (snares: tone plus noise) |
+| `fmRatio` | 0.5..16 | 1 | sine only: modulator frequency ratio (two-operator FM) |
+| `fmAmt` | 0..10 | 0 | sine only: FM index, follows the amp envelope (bright attack, mellow tail) |
 | `pw` | 0.05..0.95 | 0.5 | pulse width |
 | `pwmDepth`, `pwmRate` | 0..0.5, 0..20 Hz | 0, 0.5 | pulse width LFO |
 | `attack`, `decay`, `release` | seconds | 0.002, 0.2, 0.1 | linear attack, exponential decay and release (80 dB over the time) |
 | `sustain` | 0..1 | 0.5 | sustain level |
-| `filter` | lp, bp, hp, off | lp | 12 dB state variable filter |
+| `bursts` | 0..4 | 0 | hand clap: this many 11 ms noise bursts before the envelope's tail |
+| `filter` | lp, bp, hp, off, lp24 | lp | 12 dB state variable filter; lp24 adds a second, non-resonant stage (ladder-like 24 dB) |
 | `cutoff` | 20..20000 Hz | 2000 | filter cutoff |
 | `reso` | 0..1 | 0.2 | resonance |
 | `envMod` | -6..6 | 0 | octaves of cutoff sweep by the amp envelope |
+| `wobble` | 0..8 | 0 | octaves of cutoff sweep by a tempo-synced LFO (restarts with every note) |
+| `wobbleSteps` | 1..64 | 4 | LFO period in rows |
 
 ### Lo-fi, mix, echo
 
 | knob | range | default | effect |
 | --- | --- | --- | --- |
+| `drive` | 0..1 | 0 | overdrive after the filter (soft clipper, up to 10x gain) |
 | `crush` | 0..16 | 0 | bit depth (0 = off) |
 | `hold` | 1..64 | 1 | sample-and-hold in samples (1 = off) |
 | `level`, `pan` | 0..1 | 0.5, 0.5 | equal-power panning |
