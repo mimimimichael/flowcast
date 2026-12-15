@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>flowcast engine spike</title>
+<style>
+  :root { --bg: #0d0f14; --fg: #d7dce5; --dim: #6b7385; --acc: #7cf0b0; --warn: #f0c27c; --line: #222836; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 18px; margin: 0 0 4px; letter-spacing: .04em; }
+  h1 span { color: var(--acc); }
+  p.sub { color: var(--dim); margin: 0 0 20px; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; align-items: stretch; }
+  .panel { border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
+  .grow { flex: 1 1 280px; }
+  button { font: inherit; background: var(--acc); color: #062; border: 0; border-radius: 4px; padding: 8px 16px; cursor: pointer; font-weight: 700; }
+  button.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); font-weight: 400; }
+  .big { font-size: 28px; letter-spacing: .03em; }
+  .k { color: var(--dim); }
+  .ok { color: var(--acc); } .warn { color: var(--warn); }
+  canvas { width: 100%; height: 90px; display: block; background: #090b0f; border-radius: 4px; }
+  #prints { margin: 6px 0 0; padding: 0; list-style: none; min-height: 9em; }
+  #prints li { white-space: pre; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { padding: 3px 6px; text-align: left; white-space: nowrap; }
+  th { color: var(--dim); font-weight: 400; border-bottom: 1px solid var(--line); }
+  td input[type=range] { width: 90px; accent-color: var(--acc); }
+  select, input[type=text], input[type=number] { font: inherit; background: #151923; color: var(--fg); border: 1px solid var(--line); border-radius: 3px; padding: 2px 4px; }
+  input[type=number] { width: 64px; }
+  .globals label { margin-right: 14px; display: inline-block; margin-bottom: 6px; }
+  .scroll { overflow-x: auto; }
+  .note { color: var(--warn); min-height: 1.4em; }
+</style>
+</head>
+<body>
+<main>
+  <h1><span>flowcast</span> / engine spike</h1>
+  <p class="sub">Procedural music rendered in your browser, bit-identical for every listener and synced to the wall clock like a radio station.</p>
+
+  <div class="row">
+    <div class="panel grow">
+      <div class="row" style="align-items:center">
+        <button id="play">▶ Tune in</button>
+        <button id="reset" class="ghost" title="Back to the station's default settings">Reset to station</button>
+      </div>
+      <div style="margin-top:12px" class="big" id="clock">--:--:--.---</div>
+      <div><span class="k">position</span> <span id="pos">-</span></div>
+      <div><span class="k">clock</span> <span id="sync">system clock (not synced)</span></div>
+      <div class="note" id="note"></div>
+    </div>
+    <div class="panel grow">
+      <div class="k">fingerprints (one per second of audio; compare across browsers)</div>
+      <ul id="prints"></ul>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:16px"><canvas id="scope" width="1100" height="90"></canvas></div>
+
+  <div class="panel globals" style="margin-top:16px" id="globals"></div>
+  <div class="panel scroll" style="margin-top:16px"><table id="channels"></table></div>
+</main>
+
+<script type="module">
+import { createPlayer, DEFAULT_PARAMS, SCALES, compileScore, SR } from '../src/flowcast.js';
+
+const $ = id => document.getElementById(id);
+const clone = o => JSON.parse(JSON.stringify(o));
+let params = clone(DEFAULT_PARAMS);
+let score = compileScore(params);
+
+// /time is served by scripts/serve.js. On static hosting it is missing and we
+// fall back to the system clock.
+const player = createPlayer({ params, timeUrl: new URL('/time', location.href).href });
+const prints = [];
+
+player.on(e => {
+  if (e.type === 'fingerprint') {
+    prints.unshift(`#${e.second}  ${e.hash}  (${e.voices} voices)`);
+    prints.length = Math.min(prints.length, 8);
+    $('prints').innerHTML = prints.map(p => `<li>${p}</li>`).join('');
+  } else if (e.type === 'clock') {
+    $('sync').innerHTML = `<span class="ok">synced to server</span>, offset ${e.offsetMs.toFixed(1)} ms, rtt ${e.rttMs.toFixed(1)} ms`;
+  } else if (e.type === 'error') {
+    $('sync').innerHTML = `<span class="warn">no time server, using system clock</span>`;
+  } else if (e.type === 'start') {
+    const an = player.context.createAnalyser();
+    an.fftSize = 2048;
+    player.node.connect(an);
+    scope(an);
+  }
+});
+
+$('play').onclick = async () => {
+  if (player.node) {
+    await player.stop();
+    $('play').textContent = '▶ Tune in';
+  } else {
+    $('play').textContent = '■ Stop';
+    await player.start();
+  }
+};
+
+$('reset').onclick = () => {
+  params = clone(DEFAULT_PARAMS);
+  apply(true);
+  renderControls();
+};
+
+function apply(rebuild = false) {
+  score = compileScore(params);
+  player.setParams(params, { rebuild });
+  const tuned = JSON.stringify(params) !== JSON.stringify(DEFAULT_PARAMS);
+  $('note').textContent = tuned ? 'You changed the knobs: you are now on your own frequency. Reset to hear the station.' : '';
+}
+
+// ---- clock and position display -------------------------------------------
+function tick() {
+  const now = player.clock.now();
+  $('clock').textContent = new Date(now).toISOString().slice(11, 23) + ' UTC';
+  const n = Math.floor(player.position() * SR);
+  const step = score.stepAt(n);
+  const c = score.context(step);
+  $('pos').textContent = `section ${c.section}  bar ${c.barInSection + 1}/${score.params.sectionBars}  step ${String(c.i + 1).padStart(2, '0')}  chord degree ${c.chord + 1}`;
+  requestAnimationFrame(tick);
+}
+tick();
+
+// ---- oscilloscope --------------------------------------------------------
+function scope(an) {
+  const cv = $('scope'), g = cv.getContext('2d');
+  const buf = new Float32Array(an.fftSize);
+  (function draw() {
+    if (!player.node) { g.clearRect(0, 0, cv.width, cv.height); return; }
+    an.getFloatTimeDomainData(buf);
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.strokeStyle = '#7cf0b0';
+    g.beginPath();
+    for (let i = 0; i < buf.length; i++) {
+      const x = i / buf.length * cv.width, y = (0.5 - buf[i] * 0.45) * cv.height;
+      i ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.stroke();
+    requestAnimationFrame(draw);
+  })();
+}
+
+// ---- knobs -----------------------------------------------------------------
+const KNOBS = [
+  ['level', 0, 1, 0.01], ['pan', 0, 1, 0.01], ['density', 0, 1, 0.01], ['presence', 0, 1, 0.01],
+  ['octave', 0, 7, 1], ['gate', 0.25, 16, 0.25],
+  ['attack', 0, 2, 0.001], ['decay', 0.005, 2, 0.005], ['sustain', 0, 1, 0.01], ['release', 0.005, 4, 0.005],
+  ['cutoff', 40, 16000, 10], ['reso', 0, 1, 0.01], ['envMod', -4, 6, 0.1],
+  ['pw', 0.05, 0.95, 0.01], ['pwmDepth', 0, 0.5, 0.01], ['pwmRate', 0, 12, 0.1],
+  ['pitchAmt', -48, 48, 1], ['crush', 0, 16, 1], ['hold', 1, 32, 1],
+  ['echo', 0, 8, 1], ['echoSteps', 1, 16, 1], ['echoFeedback', 0, 0.95, 0.01],
+];
+
+function renderControls() {
+  const gl = $('globals');
+  gl.innerHTML = `
+    <label>seed <input type="text" data-g="seed" value="${params.seed}"></label>
+    <label>bpm <input type="number" data-g="bpm" min="30" max="300" value="${params.bpm}"></label>
+    <label>key <select data-g="key">${['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'].map((n, i) => `<option value="${i}" ${i === params.key ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label>scale <select data-g="scale">${Object.keys(SCALES).map(s => `<option ${s === params.scale ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+    <label>swing <input type="range" data-g="swing" min="0" max="0.75" step="0.01" value="${params.swing}"></label>
+    <label>section bars <input type="number" data-g="sectionBars" min="1" max="64" value="${params.sectionBars}"></label>
+    <label>master <input type="range" data-g="master" min="0" max="2" step="0.01" value="${params.master}"></label>`;
+  gl.querySelectorAll('[data-g]').forEach(el => {
+    el.oninput = () => {
+      const k = el.dataset.g;
+      params[k] = k === 'seed' || k === 'scale' ? el.value : Number(el.value);
+      apply(k === 'seed' || k === 'bpm');
+    };
+  });
+
+  const t = $('channels');
+  const head = `<tr><th>role</th><th>on</th><th>wave</th><th>filter</th>${KNOBS.map(k => `<th>${k[0]}</th>`).join('')}</tr>`;
+  const rows = params.channels.map((c, i) => {
+    const full = { ...score.params.channels[i], ...c };
+    return `<tr>
+      <td>${c.role}</td>
+      <td><input type="checkbox" data-c="${i}" data-k="on" ${full.on ? 'checked' : ''}></td>
+      <td><select data-c="${i}" data-k="wave">${['pulse','saw','tri','noise','sine'].map(w => `<option ${w === full.wave ? 'selected' : ''}>${w}</option>`).join('')}</select></td>
+      <td><select data-c="${i}" data-k="filter">${['lp','bp','hp','off'].map(w => `<option ${w === full.filter ? 'selected' : ''}>${w}</option>`).join('')}</select></td>
+      ${KNOBS.map(([k, min, max, step]) => `<td><input type="range" data-c="${i}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${full[k]}" title="${k}: ${full[k]}"></td>`).join('')}
+    </tr>`;
+  }).join('');
+  t.innerHTML = head + rows;
+  t.querySelectorAll('[data-c]').forEach(el => {
+    el.oninput = () => {
+      const c = params.channels[el.dataset.c], k = el.dataset.k;
+      c[k] = el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' ? el.value : Number(el.value);
+      el.title = `${k}: ${c[k]}`;
+      apply();
+    };
+  });
+}
+renderControls();
+</script>
+</body>
+</html>
