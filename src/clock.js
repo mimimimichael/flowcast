@@ -29,13 +29,14 @@ export class Clock {
     return performance.timeOrigin + perfMs + this.offsetMs;
   }
 
-  async sync(url, { samples = 5, fetchImpl = fetch } = {}) {
+  async sync(url, { samples = 5, fetchImpl = fetch, allowDateHeader = false } = {}) {
     let best = null;
     for (let i = 0; i < samples; i++) {
       const t0 = performance.now();
       const res = await fetchImpl(url, { cache: 'no-store' });
       const t1 = performance.now();
-      const server = await parseServerTime(res);
+      if (!res.ok) throw new Error(`flowcast: time server answered ${res.status}`);
+      const server = await parseServerTime(res, allowDateHeader);
       if (server === null) continue;
       const rtt = t1 - t0;
       const offset = server - (performance.timeOrigin + (t0 + t1) / 2);
@@ -49,13 +50,14 @@ export class Clock {
   }
 }
 
-async function parseServerTime(res) {
+async function parseServerTime(res, allowDateHeader) {
   const text = (await res.text()).trim();
   let v = Number(text);
   if (!Number.isFinite(v)) {
     try { v = Number(JSON.parse(text).now); } catch { v = NaN; }
   }
   if (Number.isFinite(v) && v > 1e12) return v;
-  const date = res.headers.get('date'); // second resolution: last resort
+  // HTTP Date header: one-second resolution, so only on explicit opt-in.
+  const date = allowDateHeader ? res.headers.get('date') : null;
   return date ? Date.parse(date) + 500 : null;
 }
