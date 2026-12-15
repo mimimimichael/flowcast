@@ -1,7 +1,7 @@
 // Compact, shareable parameter strings.
 //
 // A string is base64url of:
-//   version (1 byte, currently 2)
+//   version (1 byte, currently 3)
 //   preset index                       varint
 //   seed: length + 1, then UTF-8 bytes varint (0 = the preset's seed)
 //   channel count                      varint
@@ -17,8 +17,9 @@
 // channel to another instrument costs one pair, and only tweaks on top of
 // the patch are stored.
 //
-// Version 1 strings (before instruments existed) still decode: their knob
-// ids use the shorter knob lists of that format.
+// Version 1 and 2 strings still decode: their knob ids use the shorter knob
+// lists of their format, and they play without arrangement and sidechain
+// (arrange = duck = 0), so they sound exactly as when they were shared.
 //
 //   encodeParams(params) -> 'AgAAB...'
 //   decodeParams(str)    -> resolved params, bit-identical sound
@@ -26,8 +27,8 @@
 import { GLOBAL_KNOBS, CHANNEL_KNOBS, MAX_CHANNELS, resolveParams, reloadChannel, toRegister, fromRegister, registerCount } from './schema.js';
 import { PRESETS } from './presets.js';
 
-const VERSION = 2;
-const LAYOUT = { 1: [14, 46], 2: [GLOBAL_KNOBS.length, CHANNEL_KNOBS.length] };
+const VERSION = 3;
+const LAYOUT = { 1: [14, 46], 2: [15, CHANNEL_KNOBS.length], 3: [GLOBAL_KNOBS.length, CHANNEL_KNOBS.length] };
 const G = GLOBAL_KNOBS.length;
 const C = CHANNEL_KNOBS.length;
 const BLANK = resolveParams({ channels: [{}] }).channels[0];
@@ -149,6 +150,7 @@ export function decodeParams(str) {
   const preset = varint();
   if (!PRESETS[preset]) throw new Error(`flowcast: unknown preset ${preset}`);
   const p = base(preset);
+  if (version < 3) p.arrange = p.duck = 0;
   const seedLen = varint();
   if (seedLen > 0) {
     if (pos + seedLen - 1 > bytes.length) throw new Error('flowcast: truncated parameter string');

@@ -39,11 +39,29 @@ What makes it hold:
    sample, then by event order within the step.
 6. **No bus state.** The master stage is a memoryless soft clipper. Effects
    with feedback (reverb, filtered delay on the bus) are deliberately absent;
-   they would make the output depend on when listening started.
+   they would make the output depend on when listening started. The
+   sidechain is not such an effect: its gain at sample `n` is a pure function
+   of the time since the last kick that started before `n`, and kicks are
+   score events. The engine sums melodic voices into a second bus, scales it
+   by that gain and adds it to the first. Tuning in looks back far enough
+   (`lookback` covers `duckTime`) to find the last kick.
 7. **Deterministic math** (`src/math.js`). ECMAScript only guarantees correct
    rounding for basic arithmetic and `Math.sqrt`. `sin`, `cos`, `tan`, `exp2`
    and `mtof` are implemented with polynomials. A test fails if the audio path
    uses any other `Math` function or the `**` operator.
+
+### Arrangement
+
+Sections are grouped into arcs of at least 64 bars (or one theme, if that is
+longer). The last section of an arc is a drop, the one before it a
+breakdown, the first a groove; sections in between are grooves or drops by
+hash. The tail of a section before a drop (up to 4 bars) is a build-up: a
+snare roll (quarters, eighths, sixteenths, getting louder), a noise riser
+(one long voice whose band-pass sweeps up through its `wobble`), filters
+opening, the bass out, and two silent rows before the drop. Every section
+has an energy (groove 0.7, breakdown 0.45, drop 1, rising to 1 through a
+build-up) that scales melodic cutoffs and accents. All of it is a function
+of the section index, so it changes nothing about statelessness.
 
 ### Tuning in
 
