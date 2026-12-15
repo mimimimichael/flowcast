@@ -8,6 +8,7 @@ import { SR, EPOCH_MS } from './constants.js';
 import { Clock } from './clock.js';
 import { decodeParams } from './share.js';
 import { resolveParams, DEFAULT_PARAMS } from './schema.js';
+import { claimPlaybackSession } from './session.js';
 
 export { Engine, Fingerprint } from './engine.js';
 export { compileScore } from './score.js';
@@ -20,46 +21,20 @@ export { PATCHES, PATCH_NAMES, KITS, KIT_NAMES, SOUND_KNOBS, genPatch } from './
 export { encodeParams, decodeParams } from './share.js';
 export { shuffleParams, GENRES } from './shuffle.js';
 export { Clock } from './clock.js';
+export { claimPlaybackSession } from './session.js';
 export { SR, EPOCH_MS };
 
 /* global __FLOWCAST_WORKLET__ */
+let inlineWorklet = null;
 function workletUrl(explicit) {
   if (explicit) return explicit;
   if (typeof __FLOWCAST_WORKLET__ === 'string') {
-    return URL.createObjectURL(new Blob([__FLOWCAST_WORKLET__], { type: 'text/javascript' }));
+    return inlineWorklet || (inlineWorklet = URL.createObjectURL(new Blob([__FLOWCAST_WORKLET__], { type: 'text/javascript' })));
   }
   return new URL('./worklet.js', import.meta.url).href;
 }
 
 const ANCHOR_INTERVAL_MS = 2000;
-
-// iOS routes Web Audio through the "ambient" audio session, which the
-// ring/silent switch mutes. Ask for the "playback" session instead (Safari
-// 16.4+), and on older iOS keep a silent looping <audio> element playing,
-// which switches the page to the playback session as a side effect.
-// Must run synchronously inside the user gesture.
-function silentWavUrl() {
-  const n = 800, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
-  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
-  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
-  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-  v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true);
-  v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
-  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
-}
-
-function claimPlaybackSession() {
-  const session = typeof navigator !== 'undefined' && navigator.audioSession;
-  if (session) {
-    try { session.type = 'playback'; return () => { session.type = 'auto'; }; } catch { /* fall through */ }
-  }
-  if (typeof Audio === 'undefined') return () => {};
-  const el = new Audio(silentWavUrl());
-  el.loop = true;
-  el.setAttribute('playsinline', '');
-  el.play().catch(() => {});
-  return () => { el.pause(); URL.revokeObjectURL(el.src); };
-}
 
 const toParams = p => (typeof p === 'string' ? decodeParams(p) : resolveParams(p));
 
@@ -69,13 +44,18 @@ const toParams = p => (typeof p === 'string' ? decodeParams(p) : resolveParams(p
  * @param {string} [opts.timeUrl]    endpoint returning server epoch ms
  * @param {number} [opts.epochMs]    station epoch (song position 0)
  * @param {string} [opts.workletUrl] override the worklet module URL
- * @param {AudioNode} [opts.destination]
+ * @param {AudioNode} [opts.destination] node to connect to (default: the context's destination)
+ * @param {AudioContext} [opts.context] a context created by the caller, e.g. synchronously inside a
+ *   user gesture before the engine was loaded. Must run at 48 kHz. The player takes ownership and
+ *   closes it on stop(); a later start() creates a new one.
+ * @param {boolean} [opts.playbackSession=true] claim the iOS playback audio session on start().
+ *   Pass false if the caller already did (see claimPlaybackSession).
  */
 export function createPlayer(opts = {}) {
   const clock = new Clock();
   const epochMs = opts.epochMs ?? EPOCH_MS;
   let params = toParams(opts.params || DEFAULT_PARAMS);
-  let ctx = null;
+  let ctx = opts.context || null;
   let node = null;
   let timer = null;
   let releaseSession = null;
@@ -116,9 +96,10 @@ export function createPlayer(opts = {}) {
     async start() {
       if (node) return;
       // Everything up to the first await runs inside the user gesture.
-      releaseSession = releaseSession || claimPlaybackSession();
+      if (opts.playbackSession !== false) releaseSession = releaseSession || claimPlaybackSession();
       ctx = ctx || new AudioContext({ sampleRate: SR, latencyHint: 'playback' });
-      const resumed = ctx.resume();
+      const c = ctx;
+      const resumed = c.resume();
       if (opts.timeUrl) {
         try {
           const r = await clock.sync(opts.timeUrl);
@@ -127,15 +108,16 @@ export function createPlayer(opts = {}) {
           emit('error', { error: err });
         }
       }
-      await ctx.audioWorklet.addModule(workletUrl(opts.workletUrl));
+      await c.audioWorklet.addModule(workletUrl(opts.workletUrl));
       await resumed;
-      node = new AudioWorkletNode(ctx, 'flowcast', {
+      if (ctx !== c || node) return; // stop() (or another start()) ran meanwhile
+      node = new AudioWorkletNode(c, 'flowcast', {
         numberOfInputs: 0,
         outputChannelCount: [2],
         processorOptions: { params, frameOffset: null },
       });
       node.port.onmessage = e => emit(e.data.type, e.data);
-      node.connect(opts.destination || ctx.destination);
+      node.connect(opts.destination || c.destination);
       // The output timestamp needs a moment to become valid after resume.
       anchor();
       setTimeout(anchor, 100);

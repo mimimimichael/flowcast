@@ -38,6 +38,21 @@ Render what the station is playing right now to a WAV file:
 npm run render -- now.wav 60
 ```
 
+## Embed it
+
+One script tag and one element put a station on any page, with play/stop,
+mute and volume. The engine is fetched only when the listener is about to
+press play.
+
+```html
+<script src="https://mimimimichael.github.io/flowcast/embed.js" async></script>
+<flowcast-player genre="deep house"></flowcast-player>
+```
+
+Stations by genre, seed, kit, shuffle number or share string, an ES module
+with `mount()`, your own controls, theming and events:
+[docs/EMBED.md](docs/EMBED.md). Examples: https://mimimimichael.github.io/flowcast/embed/
+
 ## Use it
 
 ```js
@@ -97,7 +112,8 @@ See [docs/ENGINE.md](docs/ENGINE.md). In short:
 | `npm test` | unit and determinism tests, including a cross-engine check in QuickJS |
 | `npm run test:browser` | Node vs. Chromium main thread vs. Chromium AudioWorklet, bit-exact |
 | `npm run test:live` | two browser instances tune in to the demo and compare fingerprints |
-| `npm run build` | minified single-file bundle in `dist/`, with a size report |
+| `npm run test:embed` | the `<flowcast-player>` embed in Chromium: lazy loading, playback, controls, teardown |
+| `npm run build` | minified bundles in `dist/` (engine and embed), with a size report |
 | `npm run serve` | dev server with a `/time` endpoint |
 | `npm run render` | offline render to WAV (optionally of a parameter string) |
 | `npm run site` | assemble the GitHub Pages site in `_site/` (after `build`) |

@@ -8,6 +8,7 @@
     "test": "node --test test/*.test.js",
     "test:browser": "node test/browser.js",
     "test:live": "node test/live.js",
+    "test:embed": "node test/embed.js",
     "build": "node scripts/build.js",
     "serve": "node scripts/serve.js",
     "render": "node scripts/render.js",

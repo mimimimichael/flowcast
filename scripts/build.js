@@ -3,6 +3,9 @@
 //
 //   dist/flowcast.js         ES module, worklet inlined (single file)
 //   dist/flowcast-worklet.js the worklet on its own
+//   dist/embed.js            <flowcast-player> element, classic <script>
+//   dist/embed.esm.js        the same as an ES module
+// The embeds load flowcast.js from their own directory on demand.
 
 import { build } from 'esbuild';
 import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
@@ -48,7 +51,14 @@ const main = await build({
 });
 writeFileSync(root + 'dist/flowcast.js', main.outputFiles[0].text);
 
-const rows = ['dist/flowcast.js', 'dist/flowcast-worklet.js'].map(f => {
+// The classic build has no import.meta; embed.js falls back to document.currentScript.
+const quiet = { logOverride: { 'empty-import-meta': 'silent' } };
+for (const [file, format] of [['embed.js', 'iife'], ['embed.esm.js', 'esm']]) {
+  const r = await build({ ...common, ...quiet, format, globalName: format === 'iife' ? 'flowcast' : undefined, entryPoints: [root + 'src/embed.js'] });
+  writeFileSync(root + 'dist/' + file, r.outputFiles[0].text);
+}
+
+const rows = ['dist/flowcast.js', 'dist/flowcast-worklet.js', 'dist/embed.js', 'dist/embed.esm.js'].map(f => {
   const buf = readFileSync(root + f);
   return { file: f, bytes: buf.length, gzip: gzipSync(buf, { level: 9 }).length, brotli: brotliCompressSync(buf).length };
 });
