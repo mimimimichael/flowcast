@@ -9,10 +9,11 @@ The design goal is an old-school sound engine in the spirit of the C64 SID and
 the Amiga: a small set of voices with lots of knobs, where every knob has a
 deterministic effect. Moods and styles are just presets on top.
 
-> Status: **tracker**. Synthesis, determinism and radio sync work. The
+> Status: **playground**. Synthesis, determinism and radio sync work. The
 > composition layer is a tracker with generated patterns, song form,
-> euclidean rhythms, arpeggios, portamento and vibrato, and every setting
-> fits in a short shareable string. Presets and moods come next.
+> euclidean rhythms, arpeggios, portamento and vibrato; every setting fits in
+> a short shareable string. Six presets, a Shuffle button, and size and CPU
+> readouts in the demo.
 
 ## Try it
 

@@ -47,11 +47,15 @@
     <div class="panel grow">
       <div class="row" style="align-items:center">
         <button id="play">▶ Tune in</button>
+        <button id="shuffle" class="ghost" title="Roll a random station (a new link to share)">🎲 Shuffle</button>
+        <select id="preset" title="Presets"></select>
         <button id="reset" class="ghost" title="Back to the station's default settings">Reset to station</button>
       </div>
       <div style="margin-top:12px" class="big" id="clock">--:--:--.---</div>
       <div><span class="k">position</span> <span id="pos">-</span></div>
       <div><span class="k">clock</span> <span id="sync">system clock (not synced)</span></div>
+      <div><span class="k">cost</span> <span id="cpu">-</span></div>
+      <div><span class="k">size</span> <span id="size">-</span></div>
       <div class="note" id="note"></div>
     </div>
     <div class="panel grow">
@@ -79,7 +83,7 @@
 </main>
 
 <script type="module">
-import { createPlayer, DEFAULT_PARAMS, GLOBAL_KNOBS, CHANNEL_KNOBS, compileScore, encodeParams, decodeParams, isEnum, SR } from '../src/flowcast.js';
+import { createPlayer, DEFAULT_PARAMS, GLOBAL_KNOBS, CHANNEL_KNOBS, PRESETS, Engine, compileScore, encodeParams, decodeParams, shuffleParams, resolveParams, isEnum, SR } from '../src/flowcast.js';
 
 const $ = id => document.getElementById(id);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -146,6 +150,19 @@ $('reset').onclick = () => {
   renderControls();
 };
 
+$('preset').innerHTML = '<option value="">preset…</option>' + PRESETS.map((p, i) => `<option value="${i}">${p.name}</option>`).join('');
+$('preset').onchange = () => {
+  if ($('preset').value === '') return;
+  params = resolveParams(PRESETS[$('preset').value]);
+  apply(true);
+  renderControls();
+};
+$('shuffle').onclick = () => {
+  params = shuffleParams(crypto.getRandomValues(new Uint32Array(1))[0]);
+  apply(true);
+  renderControls();
+};
+
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); $('copy').textContent = 'Copied'; } catch { $('share').select(); }
   setTimeout(() => { $('copy').textContent = 'Copy link'; }, 1200);
@@ -170,8 +187,46 @@ function apply(rebuild = false) {
   $('share').value = str;
   const tuned = str !== DEFAULT_STRING;
   history.replaceState(null, '', tuned ? `#p=${str}` : location.pathname + location.search);
-  $('note').textContent = tuned ? 'You changed the knobs: you are now on your own frequency. Reset to hear the station.' : '';
+  const presetIdx = PRESETS.findIndex(pr => encodeParams(resolveParams(pr)) === str);
+  $('note').textContent = !tuned ? ''
+    : presetIdx > 0 ? `Preset "${PRESETS[presetIdx].name}": a station of its own. Reset to hear the main station.`
+    : 'You changed the knobs: you are now on your own frequency. Reset to hear the station.';
+  $('preset').value = presetIdx < 0 ? '' : String(presetIdx);
   lastStep = null;
+  clearTimeout(benchTimer);
+  benchTimer = setTimeout(bench, 500);
+  showSize();
+}
+
+// ---- cost: render two seconds on the main thread and time it ---------------
+let benchTimer = null;
+function bench() {
+  const e = new Engine(params);
+  const frames = 2 * SR, block = 128;
+  const L = new Float32Array(block), R = new Float32Array(block);
+  const n0 = Math.floor(player.position() * SR);
+  const t0 = performance.now();
+  for (let i = 0; i < frames; i += block) e.render(L, R, n0 + i, block);
+  const ms = performance.now() - t0;
+  const x = 2000 / ms;
+  $('cpu').textContent = `renders at ${x.toFixed(0)}x realtime here, about ${(100 / x).toFixed(1)}% of one core`;
+}
+
+// ---- size: the whole player against a 3.5" floppy ---------------------------
+let bundleBytes = 0;
+(async () => {
+  const url = new URL(location.pathname.includes('/demo/') ? '../dist/flowcast.js' : './flowcast.js', location.href);
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) throw new Error();
+    bundleBytes = (await res.arrayBuffer()).byteLength;
+  } catch { /* not built */ }
+  showSize();
+})();
+function showSize() {
+  const b = bundleBytes;
+  $('size').textContent = (b ? `flowcast.js ${(b / 1024).toFixed(1)} KB, ${(b / 1474560 * 100).toFixed(2)}% of a 1.44 MB floppy` : 'bundle not built')
+    + ` · station string ${$('share').value.length} chars`;
 }
 
 // ---- clock, position and tracker view ---------------------------------------

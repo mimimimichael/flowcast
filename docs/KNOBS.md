@@ -18,6 +18,22 @@ const s = encodeParams({ ...DEFAULT_PARAMS, seed: 'night shift', bpm: 118 });
 createPlayer({ params: s });
 ```
 
+## Presets and shuffle
+
+| # | preset | string | character |
+| --- | --- | --- | --- |
+| 0 | station | `AQAACA` | the default station: A minor, 124 bpm, house-ish groove with chip lead |
+| 1 | c64 chase | `AQEABg` | 150 bpm harmonic minor, pulse bass, chord arpeggios at frame rate, vibrato lead |
+| 2 | amiga drift | `AQIABw` | 96 bpm dorian, swung, sample-and-hold grit, echoing saw lead, slow pads |
+| 3 | acid line | `AQMABQ` | 128 bpm phrygian, resonant sliding saw bass over four-on-the-floor |
+| 4 | night drive | `AQQABw` | 112 bpm minor, gliding detuned lead, 16th pulse arp, long pads |
+| 5 | sunday | `AQUABQ` | 80 bpm lydian, no drums: sine bass, triangle melody, chord7 arpeggio pad |
+
+`shuffleParams(n)` rolls a random but musical station from a number: a
+random preset as the mix, then tempo, key, scale, form and the timbre knobs
+within musical ranges. The same `n` always gives the same station. The
+demo's Shuffle button uses a random `n` and puts the result in the URL.
+
 Presets (`src/presets.js`) are append-only: a string refers to its preset by
 index. Until 1.0 the format may still change.
 

@@ -17,6 +17,7 @@ export {
 } from './schema.js';
 export { PRESETS } from './presets.js';
 export { encodeParams, decodeParams } from './share.js';
+export { shuffleParams } from './shuffle.js';
 export { Clock } from './clock.js';
 export { SR, EPOCH_MS };
 
