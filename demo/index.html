@@ -38,7 +38,7 @@
 <body>
 <main>
   <h1><span>flowcast</span> / engine spike</h1>
-  <p class="sub">Procedural music rendered in your browser, bit-identical for every listener and synced to the wall clock like a radio station. <a href="../docs/ENGINE.md" style="color:var(--acc)">How it works</a> · <a href="https://github.com/mimimimichael/flowcast" style="color:var(--acc)">Source</a></p>
+  <p class="sub">On iPhone: if you hear nothing, check the volume; older iOS versions also need the silent switch off.<br>Procedural music rendered in your browser, bit-identical for every listener and synced to the wall clock like a radio station. <a href="../docs/ENGINE.md" style="color:var(--acc)">How it works</a> · <a href="https://github.com/mimimimichael/flowcast" style="color:var(--acc)">Source</a></p>
 
   <div class="row">
     <div class="panel grow">
@@ -102,7 +102,16 @@ $('play').onclick = async () => {
     $('play').textContent = '▶ Tune in';
   } else {
     $('play').textContent = '■ Stop';
-    await player.start();
+    try {
+      await player.start();
+      setTimeout(() => {
+        const st = player.context && player.context.state;
+        if (st && st !== 'running') $('note').textContent = `Audio context is "${st}". Tap Stop and Tune in again.`;
+      }, 1000);
+    } catch (err) {
+      $('note').textContent = `Could not start audio: ${err && err.message || err}`;
+      $('play').textContent = '▶ Tune in';
+    }
   }
 };
 
