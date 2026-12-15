@@ -19,19 +19,28 @@ What makes it hold:
    integers with 32-bit `Math.imul` arithmetic. There is no PRNG stream to
    replay.
 2. **Pure score** (`src/score.js`). `events(step)` returns the notes that start
-   at a 16th-note step, computed only from params and the step index. Echoes
-   are generated as extra notes (a note at step `s - k * echoSteps` replayed
-   quieter and darker), so even the delay effect has no state.
+   at a 16th-note step, computed only from params and the step index. Patterns
+   are generated as a whole from hashes and cached, but the cache only saves
+   work: a pattern is a pure function of (seed, channel, theme, letter).
+   Portamento needs the previous note's pitch, which is looked up in the same
+   pattern. Echoes are generated as extra notes (a note at step
+   `s - k * echoSteps` replayed quieter and darker), so even the delay effect
+   has no state.
 3. **Self-contained voices** (`src/voice.js`). A voice starts from a fixed
-   state; all modulation is clocked from the note start (control rate: every
-   16 samples since note-on); its lifetime (gate + release) is known up front.
-4. **Canonical mixing** (`src/engine.js`). Floating-point addition is not
+   state; all modulation (envelopes, PWM, arpeggio, portamento, vibrato) is
+   clocked from the note start (control rate: every 16 samples since
+   note-on); its lifetime (gate + release) is known up front. Monophonic
+   channels cut a note where the next one starts, which the score also knows
+   up front.
+4. **Quantized knobs** (`src/schema.js`). Every knob snaps onto a fixed grid,
+   so params and their shareable string render identically.
+5. **Canonical mixing** (`src/engine.js`). Floating-point addition is not
    associative, so voices are always summed in the same order: by start
    sample, then by event order within the step.
-5. **No bus state.** The master stage is a memoryless soft clipper. Effects
+6. **No bus state.** The master stage is a memoryless soft clipper. Effects
    with feedback (reverb, filtered delay on the bus) are deliberately absent;
    they would make the output depend on when listening started.
-6. **Deterministic math** (`src/math.js`). ECMAScript only guarantees correct
+7. **Deterministic math** (`src/math.js`). ECMAScript only guarantees correct
    rounding for basic arithmetic and `Math.sqrt`. `sin`, `cos`, `tan`, `exp2`
    and `mtof` are implemented with polynomials. A test fails if the audio path
    uses any other `Math` function or the `**` operator.
@@ -48,6 +57,8 @@ use the same path.
 
 - `test/determinism.test.js`: late joiners at arbitrary offsets match a
   continuous render bit for bit; block sizes 1..4096 give identical output.
+- `test/tracker.test.js`: the same with every tracker effect switched on;
+  parameter strings round-trip; every knob changes the sound.
 - `test/quickjs.test.js`: the engine running in QuickJS (a different JS
   engine compiled to WebAssembly) matches V8 bit for bit.
 - `test/browser.js`: Node, Chromium main thread, and the real AudioWorklet in
@@ -79,29 +90,34 @@ is estimated NTP-style from five round trips, keeping the lowest-RTT sample.
 The endpoint returns epoch ms as a bare number or `{"now": ms}`; as a last
 resort the HTTP `Date` header is used (1 s resolution).
 
-## Voices
+## Composition
 
-| knob | range | effect |
-| --- | --- | --- |
-| `wave` | pulse, saw, tri, noise, sine | oscillator. Pulse and saw are PolyBLEP band-limited, noise is a 23-bit LFSR with SID taps, clocked at the note frequency |
-| `pw`, `pwmDepth`, `pwmRate` | 0.05..0.95, 0..0.5, Hz | pulse width and its sine LFO |
-| `attack`, `decay`, `sustain`, `release` | s, s, 0..1, s | linear attack, exponential decay/release (80 dB over the given time) |
-| `filter` | lp, bp, hp, off | 12 dB state variable filter (Simper/Cytomic topology) |
-| `cutoff`, `reso`, `envMod` | Hz, 0..1, octaves | filter cutoff, resonance, sweep by the amp envelope |
-| `pitchAmt`, `pitchDecay` | semitones, s | exponential pitch envelope (kicks, zaps) |
-| `detune` | cents | fixed pitch offset |
-| `crush` | bits (0 = off) | bit depth reduction |
-| `hold` | samples (1 = off) | sample-and-hold, lo-fi aliasing |
-| `level`, `pan` | 0..1 | equal-power panning |
-| `echo`, `echoSteps`, `echoFeedback`, `echoSpread`, `echoDamp` | | stateless ping-pong echo as repeated notes |
+The score is a tracker whose patterns are generated instead of typed in:
 
-Channel-level knobs: `role` (kick, snare, hat, bass, lead, arp, pad), `octave`,
-`note` (fixed pitch for drums), `density`, `presence` (chance the channel plays
-in a section), `gate` (note length in steps). Global: `seed`, `bpm`, `key`,
-`scale`, `swing`, `sectionBars`, `master`.
+```
+theme    every `evolve` sections: new chord progression, new patterns
+section  `sectionBars` bars; channels rest or play per section (`presence`)
+slot     `patternBars` bars; `form` (e.g. AABA) picks the pattern letter
+pattern  `patternBars * 16` rows per channel, generated as a whole
+row      a 16th step: notes plus effects (arpeggio, portamento, vibrato)
+```
+
+Rhythm is the same for every role: a euclidean pattern (`pulses` spread
+over `steps`, shifted by `rotate`) plus random extra hits (`density`, more
+likely on beats). The role decides the pitches: drums play a fixed `note`,
+bass mostly the chord root with occasional `leap`s, lead a stepwise random
+walk within `range` that lands on chord tones on beats, arp walks the chord
+tones, pad plays the triad (or the root with the `arp` effect). Melodic
+notes are scale degrees relative to the chord root, so patterns transpose
+with the chord progression.
+
+`variation` re-rolls single rows each time a pattern plays (0 = exact loop).
+`fill` adds hits in the last bar of a section.
+
+All knobs, their ranges and their effects: [KNOBS.md](KNOBS.md).
 
 ## Performance
 
-A minute of the default station renders in about 1.2 s on one core in Node
-(~50x realtime), with 10-30 voices sounding. Tuning in costs one extra
+A minute of the default station renders in about 1.6 s on one core in Node
+(~38x realtime), with 20-50 voices sounding. Tuning in costs one extra
 fast-forward of the sounding voices.

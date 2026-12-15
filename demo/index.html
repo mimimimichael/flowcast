@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>flowcast engine spike</title>
+<title>flowcast</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%230d0f14%22/%3E%3Cpath d=%22M2 8h3l2-5 2 10 2-5h3%22 stroke=%22%237cf0b0%22 stroke-width=%221.6%22 fill=%22none%22/%3E%3C/svg%3E">
 <style>
   :root { --bg: #0d0f14; --fg: #d7dce5; --dim: #6b7385; --acc: #7cf0b0; --warn: #f0c27c; --line: #222836; }
@@ -27,7 +27,10 @@
   table { border-collapse: collapse; width: 100%; }
   th, td { padding: 3px 6px; text-align: left; white-space: nowrap; }
   th { color: var(--dim); font-weight: 400; border-bottom: 1px solid var(--line); }
-  td input[type=range] { width: 90px; accent-color: var(--acc); }
+  td input[type=range], .globals input[type=range] { width: 80px; accent-color: var(--acc); vertical-align: middle; }
+  output { display: inline-block; min-width: 3.5em; color: var(--dim); font-size: 11px; }
+  td.grp { color: var(--acc); padding-top: 10px; text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
+  #tracker { margin: 0; line-height: 1.35; } #tracker .cur { background: #1d3a2c; color: #fff; } #tracker .beat { color: #aab3c5; }
   select, input[type=text], input[type=number] { font: inherit; background: #151923; color: var(--fg); border: 1px solid var(--line); border-radius: 3px; padding: 2px 4px; }
   input[type=number] { width: 64px; }
   .globals label { margin-right: 14px; display: inline-block; margin-bottom: 6px; }
@@ -37,7 +40,7 @@
 </head>
 <body>
 <main>
-  <h1><span>flowcast</span> / engine spike</h1>
+  <h1><span>flowcast</span> / tracker</h1>
   <p class="sub">On iPhone: if you hear nothing, check the volume; older iOS versions also need the silent switch off.<br>Procedural music rendered in your browser, bit-identical for every listener and synced to the wall clock like a radio station. <a href="../docs/ENGINE.md" style="color:var(--acc)">How it works</a> · <a href="https://github.com/mimimimichael/flowcast" style="color:var(--acc)">Source</a></p>
 
   <div class="row">
@@ -59,16 +62,38 @@
 
   <div class="panel" style="margin-top:16px"><canvas id="scope" width="1100" height="90"></canvas></div>
 
+  <div class="panel" style="margin-top:16px">
+    <div class="row" style="align-items:center;gap:8px">
+      <span class="k">station string</span>
+      <input type="text" id="share" spellcheck="false" style="flex:1 1 260px">
+      <button id="copy" class="ghost">Copy link</button>
+      <button id="load" class="ghost">Load</button>
+    </div>
+    <div class="k" style="margin-top:4px">Every knob setting fits in this string. Same string + same time = same sound, for everyone.</div>
+  </div>
+
+  <div class="panel scroll" style="margin-top:16px"><pre id="tracker"></pre></div>
+
   <div class="panel globals" style="margin-top:16px" id="globals"></div>
   <div class="panel scroll" style="margin-top:16px"><table id="channels"></table></div>
 </main>
 
 <script type="module">
-import { createPlayer, DEFAULT_PARAMS, SCALES, compileScore, SR } from '../src/flowcast.js';
+import { createPlayer, DEFAULT_PARAMS, GLOBAL_KNOBS, CHANNEL_KNOBS, compileScore, encodeParams, decodeParams, isEnum, SR } from '../src/flowcast.js';
 
 const $ = id => document.getElementById(id);
 const clone = o => JSON.parse(JSON.stringify(o));
-let params = clone(DEFAULT_PARAMS);
+const NOTE = ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#', 'G-', 'G#', 'A-', 'A#', 'B-'];
+const KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const DEFAULT_STRING = encodeParams(DEFAULT_PARAMS);
+
+function fromHash() {
+  const m = location.hash.match(/p=([A-Za-z0-9_-]+)/);
+  if (!m) return null;
+  try { return decodeParams(m[1]); } catch (err) { $('note').textContent = err.message; return null; }
+}
+
+let params = fromHash() || clone(DEFAULT_PARAMS);
 let score = compileScore(params);
 
 // /time is served by scripts/serve.js. On static hosting there is none and we
@@ -121,24 +146,69 @@ $('reset').onclick = () => {
   renderControls();
 };
 
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(location.href); $('copy').textContent = 'Copied'; } catch { $('share').select(); }
+  setTimeout(() => { $('copy').textContent = 'Copy link'; }, 1200);
+};
+$('load').onclick = () => {
+  try {
+    params = decodeParams($('share').value);
+    apply(true);
+    renderControls();
+  } catch (err) { $('note').textContent = err.message; }
+};
+window.addEventListener('hashchange', () => {
+  const p = fromHash();
+  if (p) { params = p; apply(true); renderControls(); }
+});
+
 function apply(rebuild = false) {
   score = compileScore(params);
+  params = clone(score.params);
   player.setParams(params, { rebuild });
-  const tuned = JSON.stringify(params) !== JSON.stringify(DEFAULT_PARAMS);
+  const str = encodeParams(params);
+  $('share').value = str;
+  const tuned = str !== DEFAULT_STRING;
+  history.replaceState(null, '', tuned ? `#p=${str}` : location.pathname + location.search);
   $('note').textContent = tuned ? 'You changed the knobs: you are now on your own frequency. Reset to hear the station.' : '';
+  lastStep = null;
 }
 
-// ---- clock and position display -------------------------------------------
+// ---- clock, position and tracker view ---------------------------------------
+let lastStep = null;
+const hex = (v, n) => v.toString(16).toUpperCase().padStart(n, '0');
+function cellText(c) {
+  if (c === 'off') return '  ·   ';
+  if (!c) return '---   ';
+  const n = c[0];
+  const name = NOTE[n.midi % 12] + Math.floor(n.midi / 12 - 1);
+  const fx = n.glide ? '3' : n.arp ? '0' : c.length > 1 ? '+' : ' ';
+  return `${name.padEnd(4)}${fx} `;
+}
+function tracker(step) {
+  const lines = [];
+  lines.push('       ' + score.params.channels.map((c, i) => `${i + 1}${c.role}`.slice(0, 6).padEnd(6)).join('│'));
+  for (let s = step - 6; s <= step + 9; s++) {
+    const ctx = score.context(s);
+    const row = `${hex(ctx.slot % 256, 2)}${String.fromCharCode(65 + ctx.letter)}:${hex(ctx.row % 256, 2)} ` +
+      score.cells(s).map(cellText).join('│');
+    lines.push(s === step ? `<span class="cur">${row}</span>` : ctx.i % 4 ? row : `<span class="beat">${row}</span>`);
+  }
+  $('tracker').innerHTML = lines.join('\n');
+}
 function tick() {
   const now = player.clock.now();
   $('clock').textContent = new Date(now).toISOString().slice(11, 23) + ' UTC';
-  const n = Math.floor(player.position() * SR);
-  const step = score.stepAt(n);
-  const c = score.context(step);
-  $('pos').textContent = `section ${c.section}  bar ${c.barInSection + 1}/${score.params.sectionBars}  step ${String(c.i + 1).padStart(2, '0')}  chord degree ${c.chord + 1}`;
+  const step = score.stepAt(Math.floor(player.position() * SR));
+  if (step !== lastStep) {
+    lastStep = step;
+    const c = score.context(step);
+    $('pos').textContent = `theme ${c.theme}  section ${c.section}  bar ${c.barInSection + 1}/${score.params.sectionBars}  ` +
+      `pattern ${String.fromCharCode(65 + c.letter)}  row ${String(c.row).padStart(2, '0')}  chord ${c.chord + 1}`;
+    tracker(step);
+  }
   requestAnimationFrame(tick);
 }
-tick();
 
 // ---- oscilloscope --------------------------------------------------------
 function scope(an) {
@@ -159,58 +229,60 @@ function scope(an) {
   })();
 }
 
-// ---- knobs -----------------------------------------------------------------
-const KNOBS = [
-  ['level', 0, 1, 0.01], ['pan', 0, 1, 0.01], ['density', 0, 1, 0.01], ['presence', 0, 1, 0.01],
-  ['octave', 0, 7, 1], ['gate', 0.25, 16, 0.25],
-  ['attack', 0, 2, 0.001], ['decay', 0.005, 2, 0.005], ['sustain', 0, 1, 0.01], ['release', 0.005, 4, 0.005],
-  ['cutoff', 40, 16000, 10], ['reso', 0, 1, 0.01], ['envMod', -4, 6, 0.1],
-  ['pw', 0.05, 0.95, 0.01], ['pwmDepth', 0, 0.5, 0.01], ['pwmRate', 0, 12, 0.1],
-  ['pitchAmt', -48, 48, 1], ['crush', 0, 16, 1], ['hold', 1, 32, 1],
-  ['echo', 0, 8, 1], ['echoSteps', 1, 16, 1], ['echoFeedback', 0, 0.95, 0.01],
-];
+// ---- knobs: generated from the schema ----------------------------------------
+const GROUPS = { role: 'pattern', octave: 'pitch', wave: 'oscillator', attack: 'envelope', filter: 'filter', crush: 'lo-fi', level: 'mix & echo' };
+
+function control(def, value, attrs) {
+  const [name] = def;
+  if (isEnum(def)) {
+    if (typeof def[1][0] === 'boolean') return `<input type="checkbox" ${attrs} ${value ? 'checked' : ''}>`;
+    return `<select ${attrs}>${def[1].map(v => `<option ${v === value ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
+  }
+  const [, lo, hi, div] = def;
+  if (name === 'key') return `<select ${attrs}>${KEYS.map((n, i) => `<option value="${i}" ${i === value ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+  return `<input type="range" ${attrs} min="${lo}" max="${hi}" step="${1 / div}" value="${value}"><output>${value}</output>`;
+}
+
+function readControl(def, el) {
+  if (el.type === 'checkbox') return el.checked;
+  return isEnum(def) ? el.value : Number(el.value);
+}
 
 function renderControls() {
   const gl = $('globals');
-  gl.innerHTML = `
-    <label>seed <input type="text" data-g="seed" value="${params.seed}"></label>
-    <label>bpm <input type="number" data-g="bpm" min="30" max="300" value="${params.bpm}"></label>
-    <label>key <select data-g="key">${['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'].map((n, i) => `<option value="${i}" ${i === params.key ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-    <label>scale <select data-g="scale">${Object.keys(SCALES).map(s => `<option ${s === params.scale ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
-    <label>swing <input type="range" data-g="swing" min="0" max="0.75" step="0.01" value="${params.swing}"></label>
-    <label>section bars <input type="number" data-g="sectionBars" min="1" max="64" value="${params.sectionBars}"></label>
-    <label>master <input type="range" data-g="master" min="0" max="2" step="0.01" value="${params.master}"></label>`;
+  gl.innerHTML = `<label>seed <input type="text" id="seed" value="${params.seed.replace(/"/g, '&quot;')}"></label>` +
+    GLOBAL_KNOBS.map((def, k) => `<label>${def[0]} ${control(def, params[def[0]], `data-g="${k}"`)}</label>`).join('');
+  $('seed').oninput = e => { params.seed = e.target.value; apply(true); };
   gl.querySelectorAll('[data-g]').forEach(el => {
+    const def = GLOBAL_KNOBS[el.dataset.g];
     el.oninput = () => {
-      const k = el.dataset.g;
-      params[k] = k === 'seed' || k === 'scale' ? el.value : Number(el.value);
-      apply(k === 'seed' || k === 'bpm');
+      params[def[0]] = readControl(def, el);
+      if (el.nextElementSibling) el.nextElementSibling.textContent = params[def[0]];
+      apply(true);
     };
   });
 
   const t = $('channels');
-  const head = `<tr><th>role</th><th>on</th><th>wave</th><th>filter</th>${KNOBS.map(k => `<th>${k[0]}</th>`).join('')}</tr>`;
-  const rows = params.channels.map((c, i) => {
-    const full = { ...score.params.channels[i], ...c };
-    return `<tr>
-      <td>${c.role}</td>
-      <td><input type="checkbox" data-c="${i}" data-k="on" ${full.on ? 'checked' : ''}></td>
-      <td><select data-c="${i}" data-k="wave">${['pulse','saw','tri','noise','sine'].map(w => `<option ${w === full.wave ? 'selected' : ''}>${w}</option>`).join('')}</select></td>
-      <td><select data-c="${i}" data-k="filter">${['lp','bp','hp','off'].map(w => `<option ${w === full.filter ? 'selected' : ''}>${w}</option>`).join('')}</select></td>
-      ${KNOBS.map(([k, min, max, step]) => `<td><input type="range" data-c="${i}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${full[k]}" title="${k}: ${full[k]}"></td>`).join('')}
-    </tr>`;
-  }).join('');
-  t.innerHTML = head + rows;
+  let html = `<tr><th></th>${params.channels.map((c, i) => `<th>ch ${i + 1}</th>`).join('')}</tr>`;
+  CHANNEL_KNOBS.forEach((def, k) => {
+    if (GROUPS[def[0]]) html += `<tr><td class="grp" colspan="${params.channels.length + 1}">${GROUPS[def[0]]}</td></tr>`;
+    html += `<tr><th>${def[0]}</th>${params.channels.map((c, i) => `<td>${control(def, c[def[0]], `data-c="${i}" data-k="${k}"`)}</td>`).join('')}</tr>`;
+  });
+  t.innerHTML = html;
   t.querySelectorAll('[data-c]').forEach(el => {
+    const def = CHANNEL_KNOBS[el.dataset.k];
     el.oninput = () => {
-      const c = params.channels[el.dataset.c], k = el.dataset.k;
-      c[k] = el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' ? el.value : Number(el.value);
-      el.title = `${k}: ${c[k]}`;
-      apply();
+      const c = params.channels[el.dataset.c];
+      c[def[0]] = readControl(def, el);
+      if (el.nextElementSibling) el.nextElementSibling.textContent = c[def[0]];
+      apply(def[0] === 'role' || def[0] === 'presence');
     };
   });
 }
+
+apply(true);
 renderControls();
+tick();
 </script>
 </body>
 </html>

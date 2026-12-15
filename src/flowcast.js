@@ -6,10 +6,17 @@
 
 import { SR, EPOCH_MS } from './constants.js';
 import { Clock } from './clock.js';
-import { resolveParams, DEFAULT_PARAMS } from './score.js';
+import { decodeParams } from './share.js';
+import { resolveParams, DEFAULT_PARAMS } from './schema.js';
 
 export { Engine, Fingerprint } from './engine.js';
-export { DEFAULT_PARAMS, SCALES, resolveParams, compileScore } from './score.js';
+export { compileScore } from './score.js';
+export {
+  DEFAULT_PARAMS, SCALES, PROGRESSIONS, FORMS, ARPS, ROLES, GLOBAL_KNOBS, CHANNEL_KNOBS, MAX_CHANNELS,
+  resolveParams, quantize, isEnum,
+} from './schema.js';
+export { PRESETS } from './presets.js';
+export { encodeParams, decodeParams } from './share.js';
 export { Clock } from './clock.js';
 export { SR, EPOCH_MS };
 
@@ -52,9 +59,11 @@ function claimPlaybackSession() {
   return () => { el.pause(); URL.revokeObjectURL(el.src); };
 }
 
+const toParams = p => (typeof p === 'string' ? decodeParams(p) : resolveParams(p));
+
 /**
  * @param {object} [opts]
- * @param {object} [opts.params]     composition params (see DEFAULT_PARAMS)
+ * @param {object|string} [opts.params] params object or string from encodeParams
  * @param {string} [opts.timeUrl]    endpoint returning server epoch ms
  * @param {number} [opts.epochMs]    station epoch (song position 0)
  * @param {string} [opts.workletUrl] override the worklet module URL
@@ -63,7 +72,7 @@ function claimPlaybackSession() {
 export function createPlayer(opts = {}) {
   const clock = new Clock();
   const epochMs = opts.epochMs ?? EPOCH_MS;
-  let params = resolveParams(opts.params || DEFAULT_PARAMS);
+  let params = toParams(opts.params || DEFAULT_PARAMS);
   let ctx = null;
   let node = null;
   let timer = null;
@@ -141,9 +150,9 @@ export function createPlayer(opts = {}) {
       emit('stop', {});
     },
 
-    /** Change params live. `rebuild` recomputes exactly what a fresh listener hears. */
+    /** Change params (object or string) live. `rebuild` recomputes exactly what a fresh listener hears. */
     setParams(next, { rebuild = false } = {}) {
-      params = resolveParams(next);
+      params = toParams(next);
       if (node) node.port.postMessage({ type: 'params', params, rebuild });
     },
 

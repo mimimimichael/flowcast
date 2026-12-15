@@ -10,6 +10,7 @@ import { SR, WAVE, FILTER } from './constants.js';
 import { PI, TAU, dsin, dtan, dexp2, decayCoef, clamp } from './math.js';
 
 const CONTROL_RATE = 16; // samples between modulation updates
+const VIB_FADE = 0.15 * SR; // vibrato fade-in after its delay
 
 function blep(t, dt) {
   if (t < dt) { t /= dt; return t + t - t * t - 1; }
@@ -59,12 +60,21 @@ export class Voice {
 
   control() {
     const s = this.s;
-    const semis = s.pitchAmt * this.penv;
+    const t = this.t;
+    let semis = s.pitchAmt * this.penv;
+    // tracker effects, all clocked from the note start
+    if (s.arp) semis += s.arp[Math.floor(t / s.arpLen) % s.arp.length];
+    if (t < s.slideLen) semis += s.slide * (1 - t / s.slideLen);
+    if (s.vibDepth > 0 && t >= s.vibDelay) {
+      const v = t - s.vibDelay;
+      const fade = v < VIB_FADE ? v / VIB_FADE : 1;
+      semis += s.vibDepth * fade * dsin(TAU * s.vibRate * v / SR);
+    }
     let inc = s.freq * dexp2(semis / 12) / SR;
     this.inc = s.wave === WAVE.NOISE ? clamp(inc, 0, 1) : clamp(inc, 0, 0.5);
 
     if (s.pwmDepth > 0) {
-      const lfo = dsin(TAU * s.pwmRate * this.t / SR);
+      const lfo = dsin(TAU * s.pwmRate * t / SR);
       this.pw = clamp(s.pw + s.pwmDepth * lfo, 0.02, 0.98);
     }
 

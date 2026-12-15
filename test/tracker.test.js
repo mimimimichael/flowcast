@@ -1,0 +1,120 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { renderRange, sha256, firstDiff } from './helpers.js';
+import { TORTURE } from './fixtures.js';
+import { SR } from '../src/constants.js';
+import { DEFAULT_PARAMS, GLOBAL_KNOBS, CHANNEL_KNOBS, resolveParams, fromRegister, registerCount, toRegister } from '../src/schema.js';
+import { encodeParams, decodeParams } from '../src/share.js';
+import { compileScore } from '../src/score.js';
+import { hash } from '../src/prng.js';
+
+const N0 = 987_654_321 * 1000 + 4242;
+
+test('late joiners match with every tracker effect switched on', () => {
+  const total = 6 * SR;
+  const ref = renderRange(TORTURE, N0, total);
+  for (const joinAfter of [1, 3333, SR + 129, 4 * SR + 17]) {
+    const late = renderRange(TORTURE, N0 + joinAfter, total - joinAfter);
+    assert.equal(firstDiff(ref.L.subarray(joinAfter), late.L), -1, `L differs, join +${joinAfter}`);
+    assert.equal(firstDiff(ref.R.subarray(joinAfter), late.R), -1, `R differs, join +${joinAfter}`);
+  }
+  const blocks = renderRange(TORTURE, N0, total, [5, 128, 999, 4096]);
+  assert.equal(sha256(blocks.L, blocks.R), sha256(ref.L, ref.R));
+});
+
+test('resolveParams is idempotent and snaps to the knob grid', () => {
+  const p = resolveParams({ ...DEFAULT_PARAMS, bpm: 117.6, swing: 0.123, channels: [{ cutoff: 333.3, attack: 0.00049 }] });
+  assert.equal(p.bpm, 118);
+  assert.equal(p.swing, 0.12);
+  assert.equal(p.channels[0].cutoff, 333);
+  assert.equal(p.channels[0].attack, 0);
+  assert.deepEqual(resolveParams(p), p);
+  assert.deepEqual(resolveParams(TORTURE), resolveParams(resolveParams(TORTURE)));
+});
+
+test('the default station encodes to a few characters', () => {
+  const s = encodeParams(DEFAULT_PARAMS);
+  assert.ok(s.length <= 8, s);
+  assert.deepEqual(decodeParams(s), DEFAULT_PARAMS);
+});
+
+test('parameter strings round-trip random knob settings', () => {
+  for (let t = 0; t < 200; t++) {
+    const r = k => hash(t, k);
+    const p = { seed: t % 3 ? `seed ${t} ✓ ü` : 'flowcast', channels: [] };
+    GLOBAL_KNOBS.forEach((def, k) => { if (r(k) % 3) p[def[0]] = fromRegister(def, r(100 + k) % registerCount(def)); });
+    for (let ch = 0; ch < 1 + (t % 8); ch++) {
+      const c = {};
+      CHANNEL_KNOBS.forEach((def, k) => { if (r(1000 * ch + k) % 4 === 0) c[def[0]] = fromRegister(def, r(77 + 1000 * ch + k) % registerCount(def)); });
+      p.channels.push(c);
+    }
+    const s = encodeParams(p);
+    assert.match(s, /^[A-Za-z0-9_-]+$/);
+    assert.deepEqual(decodeParams(s), resolveParams(p), `case ${t}: ${s}`);
+  }
+});
+
+test('a decoded string renders bit-identically to its params', () => {
+  const s = encodeParams(TORTURE);
+  const a = renderRange(TORTURE, N0, SR);
+  const b = renderRange(decodeParams(s), N0, SR);
+  assert.equal(sha256(a.L, a.R), sha256(b.L, b.R));
+});
+
+test('corrupt strings are rejected', () => {
+  for (const s of ['', '!!', 'AgAA', 'AQAACA' + 'zzzz', 'AQ']) assert.throws(() => decodeParams(s), s);
+});
+
+const rowsOf = (score, from, n) => Array.from({ length: n }, (_, k) => JSON.stringify(score.cells(from + k)));
+
+test('variation 0 repeats a pattern exactly, variation 1 does not', () => {
+  // form A, one pattern per section: every section of a theme plays the same pattern
+  const base = { ...DEFAULT_PARAMS, form: 'A', patternBars: 2, sectionBars: 2, evolve: 4, progression: 4,
+    channels: DEFAULT_PARAMS.channels.map(c => ({ ...c, presence: 1, fill: 0 })) };
+  const start = 16 * 8 * 100; // theme boundary (8 bars of 16 rows per theme)
+  const loop = compileScore({ ...base, variation: 0 });
+  assert.deepEqual(rowsOf(loop, start, 32), rowsOf(loop, start + 32, 32));
+  const vary = compileScore({ ...base, variation: 1 });
+  assert.notDeepEqual(rowsOf(vary, start, 32), rowsOf(vary, start + 32, 32));
+});
+
+test('euclidean rhythm places pulses evenly', () => {
+  const p = { ...DEFAULT_PARAMS, channels: [{ role: 'kick', pulses: 3, steps: 8, rotate: 1, density: 0, presence: 1 }] };
+  const s = compileScore(p);
+  const hits = [];
+  for (let r = 0; r < 16; r++) if (s.cells(16 * 40 + r)[0]) hits.push(r);
+  assert.deepEqual(hits, [1, 4, 7, 9, 12, 15]);
+});
+
+// Every knob must do something: moving it changes the sound.
+test('every knob has an audible effect', () => {
+  const lead = {
+    role: 'lead', pulses: 4, density: 0.6, presence: 0.9, fill: 0.8, gate: 3, mono: true, octave: 4,
+    arp: 'chord', glide: 0.7, glideTime: 0.1, vibDepth: 0.5, vibRate: 6, vibDelay: 0.1, pitchAmt: 5,
+    pwmDepth: 0.2, attack: 0.01, decay: 0.2, sustain: 0.5, release: 0.3, envMod: 1,
+    echo: 2, pan: 0.3, reso: 0.4,
+  };
+  // Knobs that only matter in combination with another setting.
+  const needs = { note: { role: 'kick' }, rotate: { pulses: 3 }, steps: { pulses: 5 } };
+  const base = { ...DEFAULT_PARAMS, bpm: 180, sectionBars: 4, evolve: 1, variation: 0.3, swing: 0.2 };
+  const sps = compileScore(base).sps;
+  const n0 = (16 * 4 * 3000 + 16) * sps; // bars 2-4 of a section
+  const frames = 3 * 16 * sps;
+  const hashOf = p => { const r = renderRange(p, n0, frames); return sha256(r.L, r.R); };
+  const moved = (def, v) => {
+    const n = registerCount(def);
+    return fromRegister(def, (toRegister(def, v) + Math.max(1, Math.floor(n / 3))) % n);
+  };
+  const ref = hashOf({ ...base, channels: [lead] });
+  for (const def of GLOBAL_KNOBS) {
+    const p = { ...base, channels: [lead] };
+    p[def[0]] = moved(def, resolveParams(p)[def[0]]);
+    assert.notEqual(hashOf(p), ref, `global ${def[0]} = ${p[def[0]]} has no effect`);
+  }
+  for (const def of CHANNEL_KNOBS) {
+    const c = { ...lead, ...needs[def[0]] };
+    const before = hashOf({ ...base, channels: [c] });
+    c[def[0]] = moved(def, resolveParams({ channels: [c] }).channels[0][def[0]]);
+    assert.notEqual(hashOf({ ...base, channels: [c] }), before, `${def[0]} = ${c[def[0]]} has no effect`);
+  }
+});
