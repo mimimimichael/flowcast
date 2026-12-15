@@ -1,0 +1,78 @@
+// Deterministic math.
+//
+// ECMAScript only guarantees correctly rounded results for + - * / and
+// Math.sqrt. Math.sin, Math.exp, Math.pow, Math.tan etc. are
+// "implementation-approximated" and differ between engines (V8, SpiderMonkey,
+// JavaScriptCore). Everything in the audio path therefore uses the functions
+// below, which are built from basic arithmetic only. That makes the rendered
+// samples bit-identical in every browser.
+
+export const PI = 3.141592653589793;
+export const TAU = 6.283185307179586;
+const HALF_PI = 1.5707963267948966;
+const INV_TAU = 0.15915494309189535;
+const LN2 = 0.6931471805599453;
+
+// sin(x) for any finite x. Max abs error ~6e-8.
+export function dsin(x) {
+  x -= TAU * Math.round(x * INV_TAU); // [-pi, pi]
+  if (x > HALF_PI) x = PI - x;
+  else if (x < -HALF_PI) x = -PI - x; // [-pi/2, pi/2]
+  const x2 = x * x;
+  // Taylor series up to x^11 (Horner form).
+  return x * (1 + x2 * (-1 / 6 + x2 * (1 / 120 + x2 * (-1 / 5040 +
+    x2 * (1 / 362880 + x2 * (-1 / 39916800))))));
+}
+
+export function dcos(x) {
+  return dsin(x + HALF_PI);
+}
+
+// tan(x) for 0 <= x < pi/2.
+export function dtan(x) {
+  return dsin(x) / dcos(x);
+}
+
+// Exact powers of two from 2^-126 to 2^127, built by repeated doubling.
+const POW2 = new Float64Array(254);
+{
+  let v = 1;
+  for (let i = 0; i <= 127; i++) { POW2[126 + i] = v; v *= 2; }
+  v = 1;
+  for (let i = 1; i <= 126; i++) { v *= 0.5; POW2[126 - i] = v; }
+}
+
+// 2^x. Relative error < 1e-9.
+export function dexp2(x) {
+  if (x < -126) return 0;
+  if (x > 127) x = 127;
+  const i = Math.floor(x);
+  const f = (x - i) * LN2; // e^f with f in [0, ln2)
+  const p = 1 + f * (1 + f * (1 / 2 + f * (1 / 6 + f * (1 / 24 + f * (1 / 120 +
+    f * (1 / 720 + f * (1 / 5040 + f * (1 / 40320 + f * (1 / 362880 + f * (1 / 3628800))))))))));
+  return p * POW2[126 + i];
+}
+
+// MIDI note number (may be fractional) to Hz, A4 = 440.
+export function mtof(m) {
+  return 440 * dexp2((m - 69) / 12);
+}
+
+// Per-sample multiplier for an exponential segment that covers 80 dB
+// (factor 1e-4) in `samples` samples.
+export function decayCoef(samples) {
+  if (samples < 1) return 0;
+  return dexp2(-13.287712379549449 / samples); // log2(1e-4) / n
+}
+
+// Soft clipper: rational tanh approximation, exact clamp beyond |x| = 3.
+export function softclip(x) {
+  if (x > 3) return 1;
+  if (x < -3) return -1;
+  const x2 = x * x;
+  return x * (27 + x2) / (27 + 9 * x2);
+}
+
+export function clamp(x, lo, hi) {
+  return x < lo ? lo : x > hi ? hi : x;
+}

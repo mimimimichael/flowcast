@@ -1,0 +1,21 @@
+{
+  "name": "flowcast",
+  "version": "0.1.0",
+  "description": "Deterministic procedural electronic music in the browser, synced to wall-clock time like a radio station.",
+  "type": "module",
+  "main": "src/flowcast.js",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "test:browser": "node test/browser.js",
+    "test:live": "node test/live.js",
+    "build": "node scripts/build.js",
+    "serve": "node scripts/serve.js",
+    "render": "node scripts/render.js"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "quickjs-emscripten": "^0.32.0"
+  }
+}
