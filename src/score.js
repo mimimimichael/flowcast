@@ -56,6 +56,7 @@ const RISER_LEVEL = 0.1;
 const HOOK_THEMES = 3; // themes a hook lasts
 const STAB_MOVES = [2, -1, 3, -2, 4, 1];
 const INVERSION_MOVES = [1, -1, 2, 1, -2, -1];
+const RESPOND = 0.75; // chance a responder rests where the lead starts a note
 const PAD_CENTER = 5; // pad voicings gather around this many semitones above the channel's key note
 const GHOST = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1]; // ghost note rows of a bar
 const GHOST_VEL = 0.3;
@@ -123,6 +124,12 @@ export function compileScore(params) {
       wobblePeriod: Math.max(1, Math.round(c.wobbleSteps * sps)),
     };
   });
+
+  // Voices that listen to each other (theory composer): the lead, the bass,
+  // and responders (arps and chord stabs) that leave room for the lead.
+  const leadCh = chans.find(c => c.on && c.role === 'lead') || null;
+  const bassCh = chans.find(c => c.on && c.role === 'bass') || null;
+  for (const c of chans) c.responds = c !== leadCh && (c.role === 'arp' || (c.role === 'pad' && c.arp === 'off' && c.gate <= 2));
 
   // Arrangement. Below 0.5, `arrange` only shapes filters and accents; from
   // 0.5 up, sections also change who plays.
@@ -441,6 +448,40 @@ export function compileScore(params) {
     return rows;
   }
 
+  // Counterpoint between the outer voices: a strong lead note that would
+  // make parallel fifths or octaves with the bass (same perfect interval as
+  // the previous strong lead note over its bass, both voices moving) takes
+  // the next nearest chord tone instead.
+  function counterpoint(c, ctx, x, pcs, base) {
+    const b = bassAt(ctx);
+    if (b === null) return x;
+    const iv = mod(base + x - b, 12);
+    if (iv !== 0 && iv !== 7) return x;
+    const rows = pattern(c, ctx);
+    for (let r = ctx.row - 1; r >= 0; r--) {
+      const n = rows[r];
+      if (!n || n[0].kd === undefined || !n[0].s) continue;
+      const pctx = context(ctx.step - (ctx.row - r));
+      const pb = bassAt(pctx);
+      if (pb === null) return x;
+      const px = base + snap(semis(n[0].kd), pctx.h.prog.chords[pctx.chord].tones.map(t => t % 12));
+      if (px === base + x || pb === b || mod(px - pb, 12) !== iv) return x;
+      return snap(x, pcs.filter(q => q !== mod(x, 12))); // parallel: move to another chord tone
+    }
+    return x;
+  }
+
+  /** Pitch of the bass note sounding at ctx (its last onset in this pattern), or null. */
+  function bassAt(ctx) {
+    if (!active(bassCh, ctx)) return null;
+    const rows = pattern(bassCh, ctx);
+    for (let r = ctx.row; r >= 0; r--) {
+      const n = rows[r];
+      if (n) return midiOf(bassCh, n[0], r === ctx.row ? ctx : context(ctx.step - (ctx.row - r)));
+    }
+    return null;
+  }
+
   /** Nearest pitch (semitones above the key) to `x` whose pitch class is in `pcs`. */
   function snap(x, pcs) {
     for (let d = 0; d <= 6; d++) {
@@ -516,6 +557,10 @@ export function compileScore(params) {
       return [{ m: c.drumNote, v: 0.35 + 0.65 * ctx.q, len: c.gate }];
     }
     const notes = pattern(c, ctx)[ctx.row];
+    if (notes && theory && c.responds && leadCh && active(leadCh, ctx) && pattern(leadCh, ctx)[ctx.row] &&
+        rand(seed, c.index * 16 + 5, ctx.theme * 16 + ctx.letter, ctx.row) < RESPOND) {
+      return null; // call and response: answer in the lead's gaps
+    }
     if (notes || !ctx.last || c.fill <= 0) return notes;
     if (rand(seed, c.index * 16 + 10, ctx.section, ctx.i) >= c.fill * (ctx.i >= 8 ? 1 : 0.3)) return null;
     const v = 0.4 + 0.035 * ctx.i;
@@ -536,7 +581,9 @@ export function compileScore(params) {
     if (note.kd !== undefined) {
       // a key-space melody note: strong notes on chord tones, others on the chord scale
       const pcs = note.s ? ch.tones.map(t => t % 12) : h.cs[k];
-      return base + snap(semis(note.kd), pcs);
+      const x = base + snap(semis(note.kd), pcs);
+      if (!note.s || c !== leadCh || !bassCh) return x;
+      return base + counterpoint(c, ctx, x - base, pcs, base);
     }
     if (note.ct !== undefined) {
       const t = ch.tones, n = t.length;
