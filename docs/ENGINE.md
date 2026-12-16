@@ -85,6 +85,20 @@ the last two rows before a chord change, may approach the next bass note a
 semitone below or a scale step above. All of this is computed per theme
 and cached; it is still a pure function of (seed, theme, step).
 
+### Melody (theory composer)
+
+`src/melody.js` holds a library of one-bar rhythm cells (`x` note, `-`
+hold, `.` rest) and short contours in scale steps. A lead phrase picks a
+rhythm close to the channel's density (or keeps the channel's fixed
+`rhythm` grid), a contour whose largest leap fits `leap`, and a starting
+degree, and writes the contour onto the onsets in **key space**: degrees of
+the key, not of the chord. Cells repeat and vary like other motifs; odd
+cells end on the 2nd or 5th (half cadence), the last on the tonic. When a
+note plays, it snaps to the current chord: notes on a beat (or long ones)
+to the nearest chord tone, the others to the chord scale. So a line keeps
+its shape over the progression instead of moving in parallel with the
+chord root. Arps play the chord's own tones (7ths and 9ths included).
+
 ### Motifs and groove
 
 With `motif`, a pattern of a bass, lead or chord-stab channel is a phrase of
