@@ -5,6 +5,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { PATCHES, KITS, KIT_ROLES } from '../src/patches.js';
+import { CATALOGUE, PADS, CATEGORIES, patchesIn } from '../src/library.js';
 import { PRESETS } from '../src/presets.js';
 import { resolveParams } from '../src/schema.js';
 import { encodeParams } from '../src/share.js';
@@ -15,7 +16,10 @@ const root = new URL('..', import.meta.url).pathname;
 function summary(p) {
   const r = resolveParams({ channels: [p] }).channels[0];
   const bits = [];
-  bits.push(r.unison > 1 ? `${r.wave} x${r.unison}` : r.wave);
+  const engine = { pluck: 'plucked string', modal: 'modal', organ: 'drawbar organ' }[r.wave] || r.wave;
+  bits.push(r.unison > 1 ? `${engine} x${r.unison}` : engine);
+  if (r.wave === 'modal') bits.push(`body ${r.model}`);
+  if (r.wave === 'organ') bits.push(`registration ${r.model}`);
   if (r.wave === 'sine' && r.fmAmt > 0) bits.push(`FM ${r.fmRatio}:1`);
   if (r.sub > 0) bits.push('sub');
   if (r.noise > 0) bits.push('+noise');
@@ -57,9 +61,17 @@ ${KITS.map(k => `| ${k.name} | ${k.inspired} | ${KIT_ROLES.map(r => k[r]).join('
 
 ## Patches
 
-| patch | used as | synthesis |
-| --- | --- | --- |
-${Object.entries(PATCHES).map(([n, p]) => `| ${n} | ${[...(usedBy[n] || [])].join(', ')} | ${summary(p)} |`).join('\n')}
+Every patch is filed under a drum pad or an instrument category and
+carries tags (\`src/library.js\`). Genres, shuffle and the conductor pick
+by category, so a part keeps its job when its sound changes.
+
+| category | patches |
+| --- | --- |
+${[...PADS, ...CATEGORIES].map(c => `| ${c} | ${patchesIn(c).join(', ')} |`).join('\n')}
+
+| patch | category | tags | in kits as | synthesis |
+| --- | --- | --- | --- | --- |
+${Object.entries(PATCHES).map(([n, p]) => `| ${n} | ${CATALOGUE[n].category} | ${CATALOGUE[n].tags.join(', ')} | ${[...(usedBy[n] || [])].join(', ')} | ${summary(p)} |`).join('\n')}
 
 ## Genres
 

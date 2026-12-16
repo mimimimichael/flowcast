@@ -32,7 +32,8 @@ import { SR, STEPS_PER_BAR, WAVE, FILTER, WAVE_NAMES, FILTER_NAMES } from './con
 import { hash, rand, seedOf } from './prng.js';
 import { mtof, dsin, dcos, dexp2, clamp, PI } from './math.js';
 import { SCALES, PROGRESSIONS, ARPS, RHYTHMS, resolveParams, setPatch } from './schema.js';
-import { KITS, PATCHES } from './patches.js';
+import { PATCHES } from './patches.js';
+import { ROLE_CATEGORIES, patchesIn } from './library.js';
 import { paletteFor, chordScale, voiceLead } from './harmony.js';
 import { MELODY_RHYTHMS, MELODY_CONTOURS, rhythmCell } from './melody.js';
 import { GROOVES, grooveLine, BASS_STEP } from './grooves.js';
@@ -185,16 +186,17 @@ export function compileScore(params) {
     return conduct && SWAP_ROLES[c.role] ? Math.max(c.release * 1.5, 0.3) : c.release;
   }
   function swapCandidates(c) {
-    const out = new Set();
-    for (const k of KITS) {
-      const name = k[c.role];
-      const pv = PATCHES[name];
-      if (!pv || name === c.patch) continue;
-      if ((pv.release ?? 0.1) > swapRelease(c)) continue;
-      if (c.gate <= 2 && (pv.attack ?? 0.002) > 0.05) continue; // stabs stay snappy
-      out.add(name);
+    const out = [];
+    for (const cat of ROLE_CATEGORIES[c.role] || []) {
+      for (const name of patchesIn(cat)) {
+        const pv = PATCHES[name];
+        if (name === c.patch) continue;
+        if ((pv.release ?? 0.1) > swapRelease(c)) continue;
+        if (c.gate <= 2 && (pv.attack ?? 0.002) > 0.05) continue; // stabs stay snappy
+        out.push(name);
+      }
     }
-    return [...out].sort();
+    return out.sort();
   }
 
   function planOf(arc) {
@@ -858,6 +860,8 @@ export function compileScore(params) {
       bursts: c.bursts,
       wobble: c.wobble,
       wobblePeriod: c.wobblePeriod,
+      model: c.model,
+      tone: c.tone,
       duck: duckLen > 0 && c.melodic ? 1 : 0,
       send: studio ? (SEND[c.role] || 0) * p.space : 0,
     };
@@ -873,7 +877,7 @@ export function compileScore(params) {
       vibDepth: 0, vibRate: 0, vibDelay: 0, pw: 0.5, pwmDepth: 0, pwmRate: 0,
       attack: gate / SR, decay: 1, sustain: 1, release: 0.05, gate,
       filter: FILTER.BP, cutoff: 300, reso: 0.6, envMod: 0, crush: 0, hold: 1, velocity: 1, gainL: g, gainR: g,
-      noiseSeed: hash(seed, -3, step), unison: 1, spread: 0, sub: 0, noise: 0, drive: 0, fmRatio: 1, fmAmt: 0,
+      noiseSeed: hash(seed, -3, step), model: 0, tone: 0.5, unison: 1, spread: 0, sub: 0, noise: 0, drive: 0, fmRatio: 1, fmAmt: 0,
       bursts: 0, wobble: 5.5, wobblePeriod: 2 * gate, duck: 0, send: studio ? 0.4 * p.space : 0, phase: 0, click: 0,
     };
   }

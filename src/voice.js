@@ -18,6 +18,37 @@ const CLICK = 144; // samples (3 ms) of transient
 // ratios of a classic analog drum machine's cymbal and hi-hat circuit.
 const METAL = [1, 1.4826, 1.8003, 2.5459, 2.6303, 3.8968];
 
+// Modal models (`wave: 'modal'`, picked by `model`): partial frequency ratios,
+// amplitudes and decay times relative to the fundamental's. Ratios from
+// measurements of bars, bells, plates and membranes.
+export const MODAL_MODELS = [
+  ['marimba', [1, 3.99, 10.65], [1, 0.35, 0.12], [1, 0.3, 0.12]],
+  ['vibraphone', [1, 3.98, 9.99], [1, 0.45, 0.15], [1, 0.5, 0.25]],
+  ['glockenspiel', [1, 2.76, 5.4, 8.93], [1, 0.55, 0.35, 0.2], [1, 0.6, 0.4, 0.3]],
+  ['xylophone', [1, 3.93, 9.7], [1, 0.5, 0.25], [1, 0.25, 0.1]],
+  ['bell', [0.5, 1, 1.19, 1.56, 2, 2.51, 3.01], [0.6, 1, 0.55, 0.35, 0.45, 0.25, 0.15], [1.6, 1, 0.8, 0.6, 0.5, 0.4, 0.3]],
+  ['tubular', [1, 2.76, 5.4, 8.93, 13.34], [1, 0.6, 0.45, 0.3, 0.15], [1, 0.8, 0.6, 0.45, 0.3]],
+  ['kalimba', [1, 5.4, 8.9], [1, 0.25, 0.08], [1, 0.25, 0.15]],
+  ['steel drum', [1, 2, 3, 4.17, 5.3], [1, 0.7, 0.4, 0.25, 0.12], [1, 0.8, 0.6, 0.4, 0.3]],
+  ['membrane', [1, 1.59, 2.14, 2.3, 2.65, 2.92], [1, 0.55, 0.4, 0.3, 0.22, 0.15], [1, 0.55, 0.45, 0.4, 0.35, 0.3]],
+  ['wood', [1, 2.57, 4.21], [1, 0.5, 0.2], [1, 0.4, 0.2]],
+  ['glass', [1, 2.32, 4.25, 6.63], [1, 0.5, 0.3, 0.15], [1, 0.85, 0.7, 0.5]],
+  ['plate', [1, 1.59, 2.31, 2.97, 3.61, 4.37], [1, 0.8, 0.6, 0.5, 0.4, 0.3], [1, 0.9, 0.8, 0.7, 0.6, 0.5]],
+];
+
+// Drawbar registrations (`wave: 'organ'`, picked by `model`): nine digits for
+// the 16', 5 1/3', 8', 4', 2 2/3', 2', 1 3/5', 1 1/3' and 1' bars.
+export const ORGAN_MODELS = [
+  ['jazz', '888000000'], ['full', '888888888'], ['gospel', '888800000'], ['ballad', '683200000'],
+  ['flute', '008000000'], ['bright', '800000888'], ['church', '868868446'], ['combo', '006876000'],
+];
+// harmonic of the 16' bar each drawbar sounds
+const DRAWBAR = [1, 3, 2, 4, 6, 8, 10, 12, 16];
+
+// Formant filter vowels (a, e, i, o, u): three formant frequencies each.
+const VOWELS = [[730, 1090, 2440], [530, 1840, 2480], [270, 2290, 3010], [570, 840, 2410], [300, 870, 2240]];
+const FORMANT_GAIN = [1, 0.6, 0.3];
+
 function blep(t, dt) {
   if (t < dt) { t /= dt; return t + t - t * t - 1; }
   if (t > 1 - dt) { t = (t - 1) / dt; return t * t + t + t + 1; }
@@ -77,7 +108,7 @@ export class Voice {
     this.held = 0;
 
     // Optional generators. All start from fixed states.
-    const tonal = s.wave !== WAVE.NOISE && s.wave !== WAVE.METAL;
+    const tonal = s.wave !== WAVE.NOISE && s.wave !== WAVE.METAL && s.wave < WAVE.PLUCK;
     // (every field is always set, so all voices share one hidden class)
     this.uni = tonal && s.unison > 1 ? s.unison : 1;
     this.uPh = null; this.uMul = null; this.uGain = 1;
@@ -106,6 +137,89 @@ export class Voice {
     this.lp24 = s.filter === FILTER.LP24;
     this.ic3 = 0; this.ic4 = 0;
     this.b1 = 0; this.b2 = 0; this.b3 = 0;
+
+    // plucked string (Karplus-Strong): a noise burst in a damped delay loop
+    this.ks = null; this.ksN = 0; this.ksW = 0; this.ksF = 0; this.ksG = 0; this.ksD = 0; this.ksPrev = 0;
+    if (s.wave === WAVE.PLUCK) this.initPluck();
+    // modal resonators: decaying partials as rotating phasors
+    this.mx = null; this.my = null; this.mc = null; this.ms = null; this.mk = null; this.mr = null; this.mn = 0;
+    if (s.wave === WAVE.MODAL) this.initModal();
+    // drawbar organ: harmonics of the 16' pitch by Chebyshev recursion
+    this.oPh = 0; this.oLev = null; this.oMax = 0; this.perc = 0; this.percK = 0;
+    if (s.wave === WAVE.ORGAN) this.initOrgan();
+    // formant filter: three band-passes at a vowel's formants
+    this.fmt = s.filter === FILTER.FORMANT;
+    this.fs = this.fmt ? new Float64Array(15) : null; // per formant: ic1, ic2, a1, a2, a3
+    this.fk = 0.2 - 0.15 * clamp(s.reso, 0, 1);
+  }
+
+  initPluck() {
+    const s = this.s;
+    const d = 0.5 - 0.45 * clamp(s.tone, 0, 1); // loop low-pass: brighter strings lose less
+    const L = Math.max(2, SR / s.freq - d);
+    const n = Math.floor(L);
+    this.ksF = L - n;
+    this.ksD = d;
+    this.ksN = n + 2;
+    this.ks = new Float64Array(this.ksN);
+    // excitation: white noise through a one-pole low-pass (pick hardness),
+    // minus its mean so the string carries no DC
+    let x = (s.noiseSeed ^ Math.floor(s.freq * 1024) ^ 0x68e31da4) | 1;
+    const a = 0.08 + 0.92 * clamp(s.tone, 0, 1);
+    let lp = 0, sum = 0;
+    for (let i = 0; i < n; i++) {
+      x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+      lp += a * (((x >>> 8) & 0xffffff) / 8388608 - 1 - lp);
+      this.ks[i] = lp;
+      sum += lp;
+    }
+    const mean = sum / n;
+    let sq = 0;
+    for (let i = 0; i < n; i++) { this.ks[i] -= mean; sq += this.ks[i] * this.ks[i]; }
+    // the same loudness for every pick hardness
+    const g = 0.6 / Math.sqrt(sq / n + 1e-12);
+    for (let i = 0; i < n; i++) this.ks[i] *= g;
+    // loop gain: -80 dB after `decay` seconds
+    this.ksG = dexp2(-13.287712379549449 * L / Math.max(1, s.decay * SR));
+  }
+
+  initModal() {
+    const s = this.s;
+    const m = MODAL_MODELS[s.model % MODAL_MODELS.length];
+    const n = m[1].length;
+    this.mn = n;
+    this.mx = new Float64Array(n); this.my = new Float64Array(n);
+    this.mc = new Float64Array(n); this.ms = new Float64Array(n);
+    this.mk = new Float64Array(n); this.mr = m[1];
+    const hard = clamp(s.tone, 0, 1); // mallet hardness: soft mallets excite fewer partials
+    let norm = 0;
+    for (let i = 0; i < n; i++) {
+      const amp = m[2][i] * (i === 0 ? 1 : dexp2(-(1 - hard) * 4 * i));
+      this.mx[i] = amp;
+      norm += amp;
+      this.mk[i] = decayCoef(s.decay * SR * m[3][i]);
+    }
+    const g = 1 / Math.max(1, 0.6 * norm);
+    for (let i = 0; i < n; i++) this.mx[i] *= g;
+  }
+
+  initOrgan() {
+    const s = this.s;
+    const reg = ORGAN_MODELS[s.model % ORGAN_MODELS.length][1];
+    this.oLev = new Float64Array(17);
+    let norm = 0;
+    for (let b = 0; b < 9; b++) {
+      const d = reg.charCodeAt(b) - 48;
+      if (d > 0) {
+        const a = dexp2(-(8 - d) / 2); // 3 dB per drawbar step
+        this.oLev[DRAWBAR[b]] += a;
+        norm += a;
+      }
+    }
+    const g = 1 / Math.max(1, 0.5 * norm);
+    for (let h = 1; h <= 16; h++) this.oLev[h] *= g;
+    this.perc = 0.6 * clamp(s.tone, 0, 1) * g; // percussion: decaying third harmonic of 8'
+    this.percK = decayCoef(0.25 * SR);
   }
 
   control() {
@@ -128,7 +242,32 @@ export class Voice {
       this.pw = clamp(s.pw + s.pwmDepth * lfo, 0.02, 0.98);
     }
 
-    if (s.filter !== FILTER.OFF) {
+    if (this.mn > 0) {
+      for (let i = 0; i < this.mn; i++) {
+        const f = this.inc * this.mr[i];
+        const k = f < 0.49 ? this.mk[i] : 0;
+        this.mc[i] = k * dcos(TAU * f);
+        this.ms[i] = k * dsin(TAU * f);
+      }
+    }
+    if (this.oLev) {
+      // highest harmonic of the 16' pitch below 0.45 * SR
+      this.oMax = Math.min(16, Math.floor(0.9 / Math.max(this.inc, 1e-9)));
+    }
+    if (this.fmt) {
+      let v = clamp(s.tone, 0, 1);
+      if (s.wobble > 0) v += s.wobble / 8 * (0.5 - 0.5 * dcos(TAU * t / s.wobblePeriod));
+      v = clamp(v, 0, 1) * 4;
+      const j = Math.min(3, Math.floor(v)), w = v - j;
+      const shift = dexp2(0.25 * s.envMod * this.env);
+      const fs = this.fs, k = this.fk;
+      for (let f = 0; f < 3; f++) {
+        const fc = clamp((VOWELS[j][f] * (1 - w) + VOWELS[j + 1][f] * w) * shift, 50, SR * 0.45);
+        const g = dtan(PI * fc / SR);
+        const a1 = 1 / (1 + g * (g + k));
+        fs[5 * f + 2] = a1; fs[5 * f + 3] = g * a1; fs[5 * f + 4] = g * g * a1;
+      }
+    } else if (s.filter !== FILTER.OFF) {
       let oct = s.envMod * this.env;
       if (s.wobble > 0) oct += s.wobble * (0.5 - 0.5 * dcos(TAU * t / s.wobblePeriod));
       const fc = clamp(s.cutoff * dexp2(oct), 20, SR * 0.45);
@@ -183,7 +322,37 @@ export class Voice {
       const dt = this.inc;
       let y;
       if (wave === WAVE.NOISE) y = this.noise;
-      else if (wave === WAVE.METAL) {
+      else if (wave === WAVE.PLUCK) {
+        const b = this.ks, N = this.ksN, w = this.ksW;
+        const a0 = b[(w + 2) % N], a1 = b[(w + 1) % N];
+        y = a0 + this.ksF * (a1 - a0);
+        b[w] = this.ksG * ((1 - this.ksD) * y + this.ksD * this.ksPrev);
+        this.ksPrev = y;
+        this.ksW = w + 1 === N ? 0 : w + 1;
+      } else if (wave === WAVE.MODAL) {
+        const x = this.mx, z = this.my, c = this.mc, sn = this.ms;
+        y = 0;
+        for (let i = 0; i < this.mn; i++) {
+          const xi = x[i], zi = z[i];
+          y += xi;
+          x[i] = c[i] * xi - sn[i] * zi;
+          z[i] = sn[i] * xi + c[i] * zi;
+        }
+      } else if (wave === WAVE.ORGAN) {
+        const th = TAU * this.oPh;
+        const s1 = dsin(th), c2 = 2 * dcos(th), lev = this.oLev;
+        let a = 0, b = s1;
+        y = lev[1] * s1;
+        for (let h = 2; h <= this.oMax; h++) {
+          const sh = c2 * b - a;
+          y += lev[h] * sh;
+          if (h === 6 && this.perc > 0) { y += this.perc * sh; this.perc *= this.percK; }
+          a = b; b = sh;
+        }
+        let q = this.oPh + 0.5 * dt;
+        if (q >= 1) q -= 1;
+        this.oPh = q;
+      } else if (wave === WAVE.METAL) {
         const ph = this.mPh;
         y = 0;
         for (let k = 0; k < 6; k++) {
@@ -233,7 +402,20 @@ export class Voice {
       }
 
       // filter
-      if (filter !== FILTER.OFF) {
+      if (this.fmt) {
+        const fs = this.fs, k = this.fk;
+        let o = 0;
+        for (let f = 0; f < 3; f++) {
+          const j = 5 * f;
+          const v3 = y - fs[j + 1];
+          const v1 = fs[j + 2] * fs[j] + fs[j + 3] * v3;
+          const v2 = fs[j + 1] + fs[j + 3] * fs[j] + fs[j + 4] * v3;
+          fs[j] = 2 * v1 - fs[j];
+          fs[j + 1] = 2 * v2 - fs[j + 1];
+          o += FORMANT_GAIN[f] * v1;
+        }
+        y = o * k * 1.5;
+      } else if (filter !== FILTER.OFF) {
         const v3 = y - this.ic2;
         const v1 = this.a1 * this.ic1 + this.a2 * v3;
         const v2 = this.ic2 + this.a2 * this.ic1 + this.a3 * v3;

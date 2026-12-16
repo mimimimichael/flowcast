@@ -38,135 +38,242 @@ table says what each kit is modeled on.
 | trance | late-1990s trance | punch kick | white snare | big clap | bright hat | bright open | rim shot | poly bass | supersaw | pluck | string machine |
 | psy | psychedelic trance | tight kick | white snare | big clap | bright hat | bright open | zap | psy bass | acid lead | acid square | drone |
 | synthwave | 1980s film synths | boom kick | gated snare | big clap | noise hat | metal open | tom | poly bass | synth brass | poly arp | poly pad |
+| jazz club | small jazz combo | soft kick | rim shot | snap | soft hat | ride | conga low | upright bass | vibraphone | nylon guitar | tonewheel jazz |
+| gospel | church organ and choir | boom kick | analog snare | hand clap | metal hat | metal open | tambourine | organ bass | tonewheel full | wurli | choir aah |
+| funk band | 1970s funk rhythm section | punch kick | crack snare | hand clap | bright hat | bright open | conga hi | slap bass | brass section | muted guitar | clav |
+| world | hand drums and plucked strings | soft kick | tabla | snap | shaker | ride bell | bongo | fretless bass | koto | kalimba | string ensemble |
+| island | steel pan and marimba | soft kick | rim shot | snap | shaker | tambourine | conga hi | upright bass | steel drum | marimba bar | choir ooh |
+| orchestral | film orchestra | timpani | analog snare | snap | shaker | crash | high tom | pizzicato | flute | harp | string ensemble |
+| chillhop | jazzy beats with live keys | lofi kick | lofi snare | snap | soft hat | shaker | bongo | upright bass | flute | nylon guitar | wurli |
+| mallet lab | tuned percussion ensemble | tight kick | rim shot | snap | noise hat | metal open | wood block | pluck bass | glockenspiel | marimba bar | glass harp |
+| cathedral | bells, pipes and voices | soft kick | rim shot | snap | shaker | ride bell | timpani | organ bass | vox lead | tubular bell | church organ |
 
 ## Patches
 
-| patch | used as | synthesis |
-| --- | --- | --- |
-| boom kick | kick | sine, pitch env, drive |
-| punch kick | kick | sine, pitch env, drive |
-| chip kick | kick | pulse, pitch env, lp 800 Hz, 5-bit |
-| tracker kick | kick | sine, pitch env, drive, 8-bit, hold 3 |
-| hard kick | kick | sine, pitch env, lp 3000 Hz, drive |
-| soft kick | kick | tri, pitch env, lp 400 Hz |
-| deep kick | kick | sine, pitch env |
-| tight kick | kick | sine, pitch env, drive |
-| lofi kick | kick | sine, pitch env, lp 300 Hz, 7-bit, hold 4 |
-| tone kick | kick | tri, pitch env, 4-bit |
-| analog snare | snare | tri, +noise, pitch env, hp 250 Hz |
-| crack snare | snare | tri, +noise, pitch env, hp 400 Hz, drive |
-| chip snare | snare | noise, 5-bit |
-| tracker snare | snare, clap | noise, bp 1600 Hz, 8-bit, hold 3 |
-| gated snare | snare | noise, bp 1800 Hz, drive |
-| break snare | snare | tri, +noise, pitch env, hp 500 Hz, drive |
-| lofi snare | snare | noise, lp 3000 Hz, 6-bit, hold 4 |
-| white snare | snare | noise, bp 2000 Hz, drive |
-| rim shot | perc, snare | pulse, +noise, bp 1700 Hz |
-| tone snare | snare, clap | noise, 4-bit |
-| hand clap | clap | noise, 3 bursts, bp 1200 Hz |
-| big clap | clap | noise, 4 bursts, bp 1000 Hz, drive |
-| chip clap | clap | noise, 2 bursts, 5-bit |
-| snap | clap | noise, 2 bursts, hp 2000 Hz |
-| metal hat | hat | metal, hp 7500 Hz |
-| metal open | ohat | metal, hp 7000 Hz |
-| bright hat | hat | metal, +noise, hp 8000 Hz |
-| bright open | ohat | metal, +noise, hp 7500 Hz |
-| noise hat | hat | noise, hp 9000 Hz |
-| chip hat | hat, ohat | noise, hp 6000 Hz, 4-bit |
-| tracker hat | hat | noise, hp 6000 Hz, hold 2 |
-| tracker open | ohat | noise, hp 5000 Hz, 8-bit, hold 2 |
-| shaker | ohat, hat | noise, bp 7000 Hz |
-| ride | ohat | metal, hp 5000 Hz |
-| soft hat | hat | noise, bp 5000 Hz, hold 3 |
-| cowbell | perc | pulse, bp 800 Hz |
-| conga | perc | sine, pitch env |
-| tom | perc | sine, pitch env |
-| clave | perc | sine |
-| zap | perc | pulse, pitch env |
-| blip | perc | pulse, pitch env, 4-bit |
-| metal perc | perc | metal, bp 1500 Hz resonant, drive |
-| acid bass | bass | saw, lp24 280 Hz resonant, drive |
-| acid square | arp | pulse, lp24 240 Hz resonant, drive |
-| boom bass | bass | sine, pitch env, drive |
-| ladder bass | bass | saw x2, sub, lp24 220 Hz, drive |
-| reese bass | bass | saw x3, lp24 500 Hz, drive |
-| wobble bass | bass | saw x2, sub, lp24 120 Hz resonant, wobble, drive |
-| pulse bass | bass | pulse, PWM, lp 900 Hz |
-| tracker bass | bass | saw, lp 600 Hz, 8-bit, hold 2 |
-| fm bass | bass | sine, FM 1:1 |
-| sub bass | bass | sine |
-| poly bass | bass | pulse x2, sub, lp24 400 Hz |
-| ebm bass | bass | saw, lp 500 Hz, drive |
-| chip bass | bass | tri, 4-bit |
-| wave bass | bass | saw, 4-bit, hold 3 |
-| disco bass | bass | saw, sub, lp 700 Hz |
-| dub bass | bass | tri, lp 300 Hz, drive |
-| psy bass | bass | saw, lp24 260 Hz, drive |
-| sid lead | lead | pulse, PWM, vibrato |
-| mono lead | lead | saw x3, lp24 900 Hz, drive, vibrato |
-| supersaw | lead | saw x7, lp 6000 Hz |
-| square lead | lead | pulse, 4-bit, vibrato |
-| duty lead | lead | pulse, 4-bit, vibrato |
-| tracker lead | lead | saw, lp 2500 Hz, 8-bit, hold 2, vibrato |
-| fm bell |  | sine, FM 3.5:1 |
-| e-piano | lead | sine, FM 1:1 |
-| hoover | lead | saw x5, pitch env, lp 4000 Hz, vibrato |
-| rave stab | lead, arp | pulse x2, lp 2200 Hz |
-| synth brass | lead | saw x2, lp24 500 Hz |
-| whistle | lead | sine, vibrato |
-| acid lead | lead | saw, lp24 600 Hz resonant, drive |
-| poly lead | lead | pulse x2, PWM, lp24 2000 Hz |
-| pluck | arp | saw, lp 500 Hz |
-| chip arp | arp | pulse, 5-bit |
-| bell arp | arp | sine, FM 3:1 |
-| glass arp | arp | sine, FM 2:1 |
-| poly arp | arp | pulse x2, lp 1800 Hz |
-| tracker arp | arp | tri, 6-bit, hold 4 |
-| marimba | arp | sine, FM 4:1 |
-| string machine | pad | saw x3, lp 2500 Hz |
-| poly pad | pad | pulse x2, PWM, lp 1400 Hz |
-| warm pad | pad | tri x3, lp 1200 Hz |
-| glass pad | pad | sine, FM 2:1 |
-| dub chord | pad, arp | saw x2, lp 500 Hz |
-| organ |  | sine, FM 2:1 |
-| choir | pad | saw x4, bp 800 Hz |
-| chip pad | pad | pulse, PWM, 5-bit |
-| tracker pad | pad | saw, lp 800 Hz, hold 2 |
-| drone | pad | saw x3, lp24 300 Hz, wobble |
+Every patch is filed under a drum pad or an instrument category and
+carries tags (`src/library.js`). Genres, shuffle and the conductor pick
+by category, so a part keeps its job when its sound changes.
+
+| category | patches |
+| --- | --- |
+| kick | boom kick, chip kick, deep kick, hard kick, lofi kick, punch kick, soft kick, tight kick, tone kick, tracker kick |
+| snare | analog snare, break snare, chip snare, crack snare, gated snare, lofi snare, tone snare, tracker snare, white snare |
+| clap | big clap, chip clap, hand clap, snap |
+| hat | bright hat, chip hat, metal hat, noise hat, soft hat, tracker hat |
+| ohat | bright open, metal open, tracker open |
+| ride | ride, ride bell |
+| crash | crash |
+| tom | high tom, low tom, mid tom, timpani, tom |
+| perc | agogo, blip, bongo, clave, conga, conga hi, conga low, cowbell, metal perc, rim shot, shaker, tabla, tambourine, wood block, zap |
+| bass | acid bass, acid square, boom bass, chip bass, disco bass, dub bass, ebm bass, fm bass, fretless bass, ladder bass, organ bass, pluck bass, poly bass, psy bass, pulse bass, reese bass, slap bass, sub bass, talk bass, tracker bass, upright bass, wave bass, wobble bass |
+| keys | ballad organ, bell piano, church organ, clav, combo organ, dx tine, e-piano, flute organ, gospel organ, organ, tonewheel full, tonewheel jazz, wurli |
+| mallets | bell arp, church bell, fm bell, gamelan, glass arp, glass harp, glockenspiel, kalimba, marimba, marimba bar, music box, steel drum, toy piano, tubular bell, vibraphone, xylophone |
+| plucks | banjo, chip arp, dulcimer, harp, koto, muted guitar, nylon guitar, pizzicato, pluck, poly arp, sitar, steel guitar, tracker arp |
+| leads | acid lead, duty lead, flute, hoover, mono lead, ocarina, poly lead, reed lead, sid lead, square lead, supersaw, tracker lead, vox lead, whistle |
+| pads | chip pad, crystal pad, glass pad, poly pad, tracker pad, warm pad |
+| ensembles | brass section, choir, choir aah, choir ooh, string ensemble, string machine, synth brass, synth strings |
+| stabs | dub chord, horn stab, rave stab |
+| fx | drone, sweep pad, wind |
+
+| patch | category | tags | in kits as | synthesis |
+| --- | --- | --- | --- | --- |
+| boom kick | kick | warm, 80s | kick | sine, pitch env, drive |
+| punch kick | kick | gritty, 80s | kick | sine, pitch env, drive |
+| chip kick | kick | chip | kick | pulse, pitch env, lp 800 Hz, 5-bit |
+| tracker kick | kick | lofi, 90s | kick | sine, pitch env, drive, 8-bit, hold 3 |
+| hard kick | kick | gritty, modern | kick | sine, pitch env, lp 3000 Hz, drive |
+| soft kick | kick | warm, clean | kick | tri, pitch env, lp 400 Hz |
+| deep kick | kick | dark, warm | kick | sine, pitch env |
+| tight kick | kick | clean, modern | kick | sine, pitch env, drive |
+| lofi kick | kick | lofi | kick | sine, pitch env, lp 300 Hz, 7-bit, hold 4 |
+| tone kick | kick | chip | kick | tri, pitch env, 4-bit |
+| analog snare | snare | warm, 80s | snare | tri, +noise, pitch env, hp 250 Hz |
+| crack snare | snare | bright, 80s | snare | tri, +noise, pitch env, hp 400 Hz, drive |
+| chip snare | snare | chip | snare | noise, 5-bit |
+| tracker snare | snare | lofi, 90s | snare, clap | noise, bp 1600 Hz, 8-bit, hold 3 |
+| gated snare | snare | bright, 80s | snare | noise, bp 1800 Hz, drive |
+| break snare | snare | gritty, 90s | snare | tri, +noise, pitch env, hp 500 Hz, drive |
+| lofi snare | snare | lofi | snare | noise, lp 3000 Hz, 6-bit, hold 4 |
+| white snare | snare | bright, 90s | snare | noise, bp 2000 Hz, drive |
+| rim shot | perc | clean, short | perc, snare | pulse, +noise, bp 1700 Hz |
+| tone snare | snare | chip | snare, clap | noise, 4-bit |
+| hand clap | clap | warm, 80s | clap | noise, 3 bursts, bp 1200 Hz |
+| big clap | clap | bright, 90s | clap | noise, 4 bursts, bp 1000 Hz, drive |
+| chip clap | clap | chip | clap | noise, 2 bursts, 5-bit |
+| snap | clap | clean, short | clap | noise, 2 bursts, hp 2000 Hz |
+| metal hat | hat | 80s | hat | metal, hp 7500 Hz |
+| metal open | ohat | 80s | ohat | metal, hp 7000 Hz |
+| bright hat | hat | bright | hat | metal, +noise, hp 8000 Hz |
+| bright open | ohat | bright | ohat | metal, +noise, hp 7500 Hz |
+| noise hat | hat | clean | hat | noise, hp 9000 Hz |
+| chip hat | hat | chip | hat, ohat | noise, hp 6000 Hz, 4-bit |
+| tracker hat | hat | lofi | hat | noise, hp 6000 Hz, hold 2 |
+| tracker open | ohat | lofi | ohat | noise, hp 5000 Hz, 8-bit, hold 2 |
+| shaker | perc | organic, short | ohat, hat | noise, bp 7000 Hz |
+| ride | ride | bright | ohat | metal, hp 5000 Hz |
+| soft hat | hat | warm, lofi | hat | noise, bp 5000 Hz, hold 3 |
+| cowbell | perc | 80s | perc | pulse, bp 800 Hz |
+| conga | perc | organic | perc | sine, pitch env |
+| tom | tom | warm, 80s | perc | sine, pitch env |
+| clave | perc | organic, short | perc | sine |
+| zap | perc | digital | perc | pulse, pitch env |
+| blip | perc | chip | perc | pulse, pitch env, 4-bit |
+| metal perc | perc | gritty | perc | metal, bp 1500 Hz resonant, drive |
+| acid bass | bass | gritty, 80s | bass | saw, lp24 280 Hz resonant, drive |
+| acid square | bass | gritty, 80s | arp | pulse, lp24 240 Hz resonant, drive |
+| boom bass | bass | warm, 80s | bass | sine, pitch env, drive |
+| ladder bass | bass | warm, 70s | bass | saw x2, sub, lp24 220 Hz, drive |
+| reese bass | bass | dark, 90s | bass | saw x3, lp24 500 Hz, drive |
+| wobble bass | bass | gritty, modern | bass | saw x2, sub, lp24 120 Hz resonant, wobble, drive |
+| pulse bass | bass | chip | bass | pulse, PWM, lp 900 Hz |
+| tracker bass | bass | lofi, 90s | bass | saw, lp 600 Hz, 8-bit, hold 2 |
+| fm bass | bass | digital, 80s | bass | sine, FM 1:1 |
+| sub bass | bass | dark, clean | bass | sine |
+| poly bass | bass | warm, 80s | bass | pulse x2, sub, lp24 400 Hz |
+| ebm bass | bass | gritty, 80s | bass | saw, lp 500 Hz, drive |
+| chip bass | bass | chip | bass | tri, 4-bit |
+| wave bass | bass | chip | bass | saw, 4-bit, hold 3 |
+| disco bass | bass | bright, 70s | bass | saw, sub, lp 700 Hz |
+| dub bass | bass | dark, warm | bass | tri, lp 300 Hz, drive |
+| psy bass | bass | gritty, modern | bass | saw, lp24 260 Hz, drive |
+| sid lead | leads | chip | lead | pulse, PWM, vibrato |
+| mono lead | leads | warm, 70s | lead | saw x3, lp24 900 Hz, drive, vibrato |
+| supersaw | leads | bright, 90s | lead | saw x7, lp 6000 Hz |
+| square lead | leads | chip | lead | pulse, 4-bit, vibrato |
+| duty lead | leads | chip | lead | pulse, 4-bit, vibrato |
+| tracker lead | leads | lofi, 90s | lead | saw, lp 2500 Hz, 8-bit, hold 2, vibrato |
+| fm bell | mallets | digital, 80s, percussive |  | sine, FM 3.5:1 |
+| e-piano | keys | warm, 80s | lead | sine, FM 1:1 |
+| hoover | leads | gritty, 90s | lead | saw x5, pitch env, lp 4000 Hz, vibrato |
+| rave stab | stabs | bright, 90s | lead, arp | pulse x2, lp 2200 Hz |
+| synth brass | ensembles | bright, 80s | lead | saw x2, lp24 500 Hz |
+| whistle | leads | clean | lead | sine, vibrato |
+| acid lead | leads | gritty | lead | saw, lp24 600 Hz resonant, drive |
+| poly lead | leads | warm, 80s | lead | pulse x2, PWM, lp24 2000 Hz |
+| pluck | plucks | bright, modern, percussive | arp | saw, lp 500 Hz |
+| chip arp | plucks | chip, short | arp | pulse, 5-bit |
+| bell arp | mallets | digital, percussive | arp | sine, FM 3:1 |
+| glass arp | mallets | digital, clean | arp | sine, FM 2:1 |
+| poly arp | plucks | warm, 80s | arp | pulse x2, lp 1800 Hz |
+| tracker arp | plucks | lofi, 90s | arp | tri, 6-bit, hold 4 |
+| marimba | mallets | digital, percussive | arp | sine, FM 4:1 |
+| string machine | ensembles | warm, 70s, swelling | pad | saw x3, lp 2500 Hz |
+| poly pad | pads | warm, 80s | pad | pulse x2, PWM, lp 1400 Hz |
+| warm pad | pads | warm, swelling | pad | tri x3, lp 1200 Hz |
+| glass pad | pads | digital, clean | pad | sine, FM 2:1 |
+| dub chord | stabs | dark, short | pad, arp | saw x2, lp 500 Hz |
+| organ | keys | digital, 90s |  | sine, FM 2:1 |
+| choir | ensembles | 90s | pad | saw x4, bp 800 Hz |
+| chip pad | pads | chip | pad | pulse, PWM, 5-bit |
+| tracker pad | pads | lofi, 90s | pad | saw, lp 800 Hz, hold 2 |
+| drone | fx | dark, swelling | pad | saw x3, lp24 300 Hz, wobble |
+| nylon guitar | plucks | warm, organic | arp | plucked string, lp 3200 Hz |
+| steel guitar | plucks | bright, organic |  | plucked string |
+| muted guitar | plucks | organic, short | arp | plucked string, lp 2500 Hz |
+| harp | plucks | clean, organic | arp | plucked string |
+| koto | plucks | bright, organic | lead | plucked string, bp 1800 Hz |
+| pizzicato | plucks | organic, short | bass | plucked string, lp 2800 Hz |
+| banjo | plucks | bright, organic |  | plucked string, hp 300 Hz |
+| clav | keys | gritty, 70s, percussive | pad | plucked string, bp 1400 Hz, drive |
+| sitar | plucks | gritty, organic |  | plucked string, drive |
+| dulcimer | plucks | bright, organic |  | plucked string |
+| upright bass | bass | warm, organic | bass | plucked string, lp 900 Hz |
+| pluck bass | bass | gritty, percussive | bass | plucked string, lp 1400 Hz, drive |
+| fretless bass | bass | warm, organic | bass | plucked string, lp 1100 Hz |
+| marimba bar | mallets | warm, organic, percussive | arp | modal, body 0 |
+| vibraphone | mallets | clean, organic | lead | modal, body 1, vibrato |
+| glockenspiel | mallets | bright, percussive | lead | modal, body 2 |
+| xylophone | mallets | bright, short |  | modal, body 3 |
+| church bell | mallets | dark, sustained |  | modal, body 4 |
+| tubular bell | mallets | bright, sustained | arp | modal, body 5 |
+| kalimba | mallets | warm, organic | arp | modal, body 6 |
+| steel drum | mallets | bright, organic | lead | modal, body 7 |
+| music box | mallets | bright, lofi |  | modal, body 2, hp 400 Hz |
+| glass harp | mallets | clean, swelling | pad | modal, body 10 |
+| gamelan | mallets | organic, sustained |  | modal, body 11 |
+| toy piano | mallets | lofi, percussive |  | modal, body 3 |
+| low tom | tom | organic |  | modal, body 8, pitch env |
+| mid tom | tom | organic |  | modal, body 8, pitch env |
+| high tom | tom | organic | perc | modal, body 8, pitch env |
+| conga hi | perc | organic | perc | modal, body 8, pitch env |
+| conga low | perc | organic | perc | modal, body 8, pitch env |
+| bongo | perc | organic, short | perc | modal, body 8, pitch env |
+| timpani | tom | dark, organic | kick, perc | modal, body 8, pitch env |
+| tabla | perc | organic | snare | modal, body 8, pitch env |
+| wood block | perc | organic, short | perc | modal, body 9 |
+| agogo | perc | organic |  | modal, body 11 |
+| ride bell | ride | bright | ohat | modal, body 11, hp 1500 Hz |
+| crash | crash | bright | ohat | metal, +noise, hp 4500 Hz |
+| tambourine | perc | bright, short | perc, ohat | noise, 2 bursts, hp 6000 Hz |
+| tonewheel jazz | keys | warm, 70s | pad | drawbar organ, registration 0, vibrato |
+| tonewheel full | keys | gritty, 70s | lead | drawbar organ, registration 1, drive, vibrato |
+| gospel organ | keys | warm, 70s |  | drawbar organ, registration 2, vibrato |
+| ballad organ | keys | warm, 70s, sustained |  | drawbar organ, registration 3, vibrato |
+| church organ | keys | clean, sustained | pad | drawbar organ, registration 6 |
+| combo organ | keys | bright, 70s |  | drawbar organ, registration 7, lp 3500 Hz, vibrato |
+| flute organ | keys | clean |  | drawbar organ, registration 4 |
+| wurli | keys | warm, 70s | arp, pad | sine, FM 1:1, drive |
+| dx tine | keys | digital, 80s |  | sine, FM 14:1 |
+| bell piano | keys | digital, bright |  | sine, FM 3.5:1 |
+| string ensemble | ensembles | warm, swelling | pad | saw x5, lp 3500 Hz |
+| synth strings | ensembles | 80s, swelling |  | pulse x4, PWM, lp 2600 Hz |
+| brass section | ensembles | bright, 70s | lead | saw x3, lp 600 Hz |
+| horn stab | stabs | bright, 70s |  | saw x3, lp 500 Hz |
+| choir aah | ensembles | warm, swelling | pad | saw x4, formant 2000 Hz, vibrato |
+| choir ooh | ensembles | dark, swelling | pad | saw x4, formant 2000 Hz resonant, vibrato |
+| vox lead | leads | organic, modern | lead | saw x2, formant 2000 Hz resonant, wobble, vibrato |
+| talk bass | bass | gritty, modern |  | saw, sub, formant 2000 Hz resonant, wobble |
+| flute | leads | organic, clean | lead | sine, +noise, lp 3000 Hz, vibrato |
+| ocarina | leads | organic, clean |  | tri, +noise, vibrato |
+| reed lead | leads | organic, gritty |  | pulse, lp 2500 Hz, drive, vibrato |
+| slap bass | bass | bright, 80s, percussive | bass | sine, FM 1:1, drive |
+| organ bass | bass | warm, 70s | bass | drawbar organ, registration 4, lp 1200 Hz |
+| wind | fx | organic, swelling |  | noise, lp 900 Hz resonant, wobble |
+| crystal pad | pads | bright, swelling |  | modal, body 10 |
+| sweep pad | fx | dark, swelling |  | saw x3, lp24 500 Hz, wobble |
 
 ## Genres
 
 | # | genre | family | kit | bpm | scales | string |
 | --- | --- | --- | --- | --- | --- | --- |
-| 6 | deep house | house | chorus poly | 118-124 | dorian, minor | `CAYABw` |
-| 7 | tech house | house | punch box | 123-128 | minor, phrygian | `CAcABw` |
-| 8 | acid house | house | acid box | 120-128 | phrygian, minor | `CAgABg` |
-| 9 | french house | house | italo | 120-126 | dorian, mixolydian | `CAkABw` |
-| 10 | chicago house | house | boom box | 118-124 | minor, dorian | `CAoABg` |
-| 11 | minimal techno | techno | punch box | 124-130 | phrygian, minor | `CAsABg` |
-| 12 | dub techno | techno | dub space | 116-124 | minor, dorian | `CAwABg` |
-| 13 | industrial techno | techno | industrial | 130-140 | phrygian, harmonicMinor | `CA0ABw` |
-| 14 | detroit techno | techno | chorus poly | 125-132 | minor, dorian | `CA4ABw` |
-| 15 | breakbeat | breaks & bass | breaks | 128-136 | minor, dorian | `CA8ABg` |
-| 16 | drum and bass | breaks & bass | breaks | 170-176 | minor, dorian | `CBAABw` |
-| 17 | jungle | breaks & bass | breaks | 160-170 | minor, phrygian | `CBEABw` |
-| 18 | dubstep | breaks & bass | bass music | 138-142 | phrygian, minor | `CBIABg` |
-| 19 | uk garage | breaks & bass | chorus poly | 130-136 | dorian, minor | `CBMABg` |
-| 20 | trance | trance & rave | trance | 136-140 | minor, harmonicMinor | `CBQACA` |
-| 21 | psytrance | trance & rave | psy | 143-148 | phrygian, harmonicMinor | `CBUACA` |
-| 22 | hardcore | trance & rave | rave | 160-175 | minor, harmonicMinor | `CBYACA` |
-| 23 | ambient | downtempo | ambient | 60-80 | lydian, major, dorian | `CBcABg` |
-| 24 | lo-fi hip hop | downtempo | lofi tape | 76-90 | dorian, minor, mixolydian | `CBgABw` |
-| 25 | trip hop | downtempo | lofi tape | 82-94 | harmonicMinor, minor | `CBkABg` |
-| 26 | chillwave | downtempo | chorus poly | 92-108 | major, lydian | `CBoABw` |
-| 27 | synthwave | synth | synthwave | 84-110 | minor, dorian | `CBsABw` |
-| 28 | electro | synth | boom box | 120-132 | phrygian, minor | `CBwABw` |
-| 29 | italo disco | synth | italo | 114-124 | minor, dorian | `CB0ACA` |
-| 30 | ebm | synth | industrial | 116-126 | phrygian, minor | `CB4ABg` |
-| 31 | c64 | retro | sid chip | 130-160 | harmonicMinor, minor, dorian | `CB8ABg` |
-| 32 | amiga | retro | paula tracker | 110-130 | dorian, minor, mixolydian | `CCAACA` |
-| 33 | 8-bit console | retro | console 8 | 130-160 | major, mixolydian, minor | `CCEABg` |
-| 34 | handheld | retro | handheld | 120-150 | major, pentaMajor, dorian | `CCIABg` |
-| 35 | nu disco | house | italo | 110-118 | dorian, mixolydian | `CCMABw` |
-| 36 | idm | electronica | fm digital | 100-130 | lydian, dorian, phrygian | `CCQABw` |
-| 37 | big beat | electronica | acid box | 124-136 | minor, mixolydian | `CCUABg` |
+| 6 | deep house | house | chorus poly | 118-124 | dorian, minor | `CQYABw` |
+| 7 | tech house | house | punch box | 123-128 | minor, phrygian | `CQcABw` |
+| 8 | acid house | house | acid box | 120-128 | phrygian, minor | `CQgABg` |
+| 9 | french house | house | italo | 120-126 | dorian, mixolydian | `CQkABw` |
+| 10 | chicago house | house | boom box | 118-124 | minor, dorian | `CQoABg` |
+| 11 | minimal techno | techno | punch box | 124-130 | phrygian, minor | `CQsABg` |
+| 12 | dub techno | techno | dub space | 116-124 | minor, dorian | `CQwABg` |
+| 13 | industrial techno | techno | industrial | 130-140 | phrygian, harmonicMinor | `CQ0ABw` |
+| 14 | detroit techno | techno | chorus poly | 125-132 | minor, dorian | `CQ4ABw` |
+| 15 | breakbeat | breaks & bass | breaks | 128-136 | minor, dorian | `CQ8ABg` |
+| 16 | drum and bass | breaks & bass | breaks | 170-176 | minor, dorian | `CRAABw` |
+| 17 | jungle | breaks & bass | breaks | 160-170 | minor, phrygian | `CREABw` |
+| 18 | dubstep | breaks & bass | bass music | 138-142 | phrygian, minor | `CRIABg` |
+| 19 | uk garage | breaks & bass | chorus poly | 130-136 | dorian, minor | `CRMABg` |
+| 20 | trance | trance & rave | trance | 136-140 | minor, harmonicMinor | `CRQACA` |
+| 21 | psytrance | trance & rave | psy | 143-148 | phrygian, harmonicMinor | `CRUACA` |
+| 22 | hardcore | trance & rave | rave | 160-175 | minor, harmonicMinor | `CRYACA` |
+| 23 | ambient | downtempo | ambient | 60-80 | lydian, major, dorian | `CRcABg` |
+| 24 | lo-fi hip hop | downtempo | lofi tape | 76-90 | dorian, minor, mixolydian | `CRgABw` |
+| 25 | trip hop | downtempo | lofi tape | 82-94 | harmonicMinor, minor | `CRkABg` |
+| 26 | chillwave | downtempo | chorus poly | 92-108 | major, lydian | `CRoABw` |
+| 27 | synthwave | synth | synthwave | 84-110 | minor, dorian | `CRsABw` |
+| 28 | electro | synth | boom box | 120-132 | phrygian, minor | `CRwABw` |
+| 29 | italo disco | synth | italo | 114-124 | minor, dorian | `CR0ACA` |
+| 30 | ebm | synth | industrial | 116-126 | phrygian, minor | `CR4ABg` |
+| 31 | c64 | retro | sid chip | 130-160 | harmonicMinor, minor, dorian | `CR8ABg` |
+| 32 | amiga | retro | paula tracker | 110-130 | dorian, minor, mixolydian | `CSAACA` |
+| 33 | 8-bit console | retro | console 8 | 130-160 | major, mixolydian, minor | `CSEABg` |
+| 34 | handheld | retro | handheld | 120-150 | major, pentaMajor, dorian | `CSIABg` |
+| 35 | nu disco | house | italo | 110-118 | dorian, mixolydian | `CSMABw` |
+| 36 | idm | electronica | fm digital | 100-130 | lydian, dorian, phrygian | `CSQABw` |
+| 37 | big beat | electronica | acid box | 124-136 | minor, mixolydian | `CSUABg` |
+| 38 | nu jazz | organic | jazz club | 96-118 | dorian, minor | `CSYACA` |
+| 39 | gospel house | house | gospel | 120-126 | major, mixolydian | `CScACA` |
+| 40 | funk | organic | funk band | 96-112 | dorian, mixolydian | `CSgACA` |
+| 41 | organic house | house | world | 112-122 | phrygian, dorian | `CSkACA` |
+| 42 | tropical house | house | island | 100-112 | major, mixolydian | `CSoACA` |
+| 43 | cinematic | downtempo | orchestral | 70-96 | minor, harmonicMinor | `CSsABw` |
+| 44 | chillhop | downtempo | chillhop | 80-92 | dorian, minor | `CSwACA` |
+| 45 | folktronica | electronica | mallet lab | 100-124 | lydian, dorian | `CS0ACA` |
+| 46 | sacred ambient | downtempo | cathedral | 60-76 | minor, dorian | `CS4ABQ` |

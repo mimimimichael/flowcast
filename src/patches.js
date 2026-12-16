@@ -27,6 +27,7 @@ export const SOUND_KNOBS = [
   'wave', 'pw', 'pwmDepth', 'pwmRate', 'attack', 'decay', 'sustain', 'release',
   'filter', 'cutoff', 'reso', 'envMod', 'crush', 'hold',
   'unison', 'spread', 'sub', 'noise', 'drive', 'fmRatio', 'fmAmt', 'bursts', 'wobble', 'wobbleSteps', 'gain',
+  'model', 'tone',
 ];
 
 // Envelope shorthands: [attack, decay, sustain, release].
@@ -168,6 +169,88 @@ export const PATCHES = {
   'chip pad': { wave: 'pulse', pwmDepth: 0.2, pwmRate: 1, ...env(0.002, 0.3, 0.6, 0.05), filter: 'off', crush: 5, gain: 0.4 },
   'tracker pad': { wave: 'saw', ...env(1.2, 1.5, 0.8, 2), filter: 'lp', cutoff: 800, reso: 0.2, envMod: 0.6, hold: 2, gain: 1.2 },
   'drone': { wave: 'saw', unison: 3, spread: 20, ...env(2, 3, 0.9, 3), filter: 'lp24', cutoff: 300, reso: 0.4, wobble: 1.5, wobbleSteps: 64, gain: 2.5 },
+
+  // ===== appended in format 9: physical, modal, drawbar and formant engines =====
+  // `model` picks the modal body or the drawbar registration, `tone` is pick
+  // or mallet hardness, organ percussion or the vowel.
+
+  // ---- plucked strings (Karplus-Strong) -------------------------------------
+  'nylon guitar': { wave: 'pluck', tone: 0.35, ...env(0, 2.5, 1, 0.15), filter: 'lp', cutoff: 3200, reso: 0, gain: 1.51 },
+  'steel guitar': { wave: 'pluck', tone: 0.75, ...env(0, 3, 1, 0.2), filter: 'off', gain: 1.53 },
+  'muted guitar': { wave: 'pluck', tone: 0.55, ...env(0, 0.22, 1, 0.04), filter: 'lp', cutoff: 2500, reso: 0.1, gain: 4 },
+  'harp': { wave: 'pluck', tone: 0.45, ...env(0, 4, 1, 0.8), filter: 'off', gain: 1.2 },
+  'koto': { wave: 'pluck', tone: 0.85, ...env(0, 1.8, 1, 0.3), filter: 'bp', cutoff: 1800, reso: 0.15, gain: 3.8 },
+  'pizzicato': { wave: 'pluck', tone: 0.4, ...env(0, 0.35, 1, 0.08), filter: 'lp', cutoff: 2800, reso: 0, gain: 2.96 },
+  'banjo': { wave: 'pluck', tone: 0.95, ...env(0, 0.9, 1, 0.1), filter: 'hp', cutoff: 300, reso: 0.2, gain: 2.07 },
+  'clav': { wave: 'pluck', tone: 0.9, ...env(0, 0.5, 1, 0.03), filter: 'bp', cutoff: 1400, reso: 0.35, drive: 0.35, gain: 1.28 },
+  'sitar': { wave: 'pluck', tone: 0.92, ...env(0, 3, 1, 0.3), filter: 'off', drive: 0.55, gain: 0.46 },
+  'dulcimer': { wave: 'pluck', tone: 0.8, unison: 1, ...env(0, 2.5, 1, 0.4), filter: 'off', detune: 4, gain: 1.52 },
+  'upright bass': { wave: 'pluck', tone: 0.2, ...env(0, 1.2, 1, 0.08), filter: 'lp', cutoff: 900, reso: 0.1, glideTime: 0.06, gain: 2.94 },
+  'pluck bass': { wave: 'pluck', tone: 0.5, ...env(0, 0.5, 1, 0.05), filter: 'lp', cutoff: 1400, reso: 0.25, drive: 0.3, gain: 1.48 },
+  'fretless bass': { wave: 'pluck', tone: 0.3, ...env(0, 2, 1, 0.1), filter: 'lp', cutoff: 1100, reso: 0.2, gain: 2.56 },
+
+  // ---- mallets and bells (modal) -----------------------------------------------
+  'marimba bar': { wave: 'modal', model: 0, tone: 0.45, ...env(0, 0.9, 1, 0.1), filter: 'off', gain: 0.63 },
+  'vibraphone': { wave: 'modal', model: 1, tone: 0.6, ...env(0, 2.5, 1, 0.3), filter: 'off', vibDepth: 0.05, vibRate: 5.5, gain: 0.46 },
+  'glockenspiel': { wave: 'modal', model: 2, tone: 0.8, ...env(0, 1.6, 1, 0.4), filter: 'off', gain: 0.49 },
+  'xylophone': { wave: 'modal', model: 3, tone: 0.85, ...env(0, 0.5, 1, 0.08), filter: 'off', gain: 0.81 },
+  'church bell': { wave: 'modal', model: 4, tone: 0.9, ...env(0, 4, 1, 1.5), filter: 'off', gain: 0.44 },
+  'tubular bell': { wave: 'modal', model: 5, tone: 0.7, ...env(0, 3.5, 1, 1), filter: 'off', gain: 0.39 },
+  'kalimba': { wave: 'modal', model: 6, tone: 0.6, ...env(0, 1, 1, 0.2), filter: 'off', gain: 0.61 },
+  'steel drum': { wave: 'modal', model: 7, tone: 0.7, ...env(0, 1.2, 1, 0.2), filter: 'off', gain: 0.55 },
+  'music box': { wave: 'modal', model: 2, tone: 1, ...env(0, 1.2, 1, 0.5), filter: 'hp', cutoff: 400, reso: 0, gain: 0.75 },
+  'glass harp': { wave: 'modal', model: 10, tone: 0.5, ...env(0.15, 3, 1, 1.5), filter: 'off', gain: 0.72 },
+  'gamelan': { wave: 'modal', model: 11, tone: 0.7, ...env(0, 2.5, 1, 0.8), filter: 'off', gain: 0.41 },
+  'toy piano': { wave: 'modal', model: 3, tone: 1, ...env(0, 0.7, 1, 0.1), filter: 'off', detune: 12, gain: 0.72 },
+
+  // ---- tuned percussion (modal membranes, bars and plates) ----------------------
+  'low tom': { wave: 'modal', model: 8, note: 43, pitchAmt: 4, pitchDecay: 0.08, tone: 0.4, ...drum(0.6, 0.1), filter: 'off', gain: 0.77 },
+  'mid tom': { wave: 'modal', model: 8, note: 48, pitchAmt: 4, pitchDecay: 0.07, tone: 0.45, ...drum(0.5, 0.1), filter: 'off', gain: 0.84 },
+  'high tom': { wave: 'modal', model: 8, note: 53, pitchAmt: 4, pitchDecay: 0.06, tone: 0.5, ...drum(0.4, 0.08), filter: 'off', gain: 0.94 },
+  'conga hi': { wave: 'modal', model: 8, note: 64, pitchAmt: 2, pitchDecay: 0.02, tone: 0.6, ...drum(0.3), filter: 'off', gain: 1.08 },
+  'conga low': { wave: 'modal', model: 8, note: 57, pitchAmt: 2, pitchDecay: 0.02, tone: 0.55, ...drum(0.35), filter: 'off', gain: 1 },
+  'bongo': { wave: 'modal', model: 8, note: 72, pitchAmt: 3, pitchDecay: 0.015, tone: 0.7, ...drum(0.15, 0.03), filter: 'off', gain: 1.51 },
+  'timpani': { wave: 'modal', model: 8, note: 38, pitchAmt: 1, pitchDecay: 0.2, tone: 0.3, ...drum(1.6, 0.4), filter: 'off', gain: 0.48 },
+  'tabla': { wave: 'modal', model: 8, note: 62, pitchAmt: -3, pitchDecay: 0.12, tone: 0.85, ...drum(0.45), filter: 'off', gain: 0.85 },
+  'wood block': { wave: 'modal', model: 9, note: 79, tone: 0.9, ...drum(0.12, 0.02), filter: 'off', gain: 1.65 },
+  'agogo': { wave: 'modal', model: 11, note: 81, tone: 0.8, ...drum(0.3), filter: 'off', gain: 1.07 },
+  'ride bell': { wave: 'modal', model: 11, note: 86, tone: 1, ...drum(1.2, 0.3), filter: 'hp', cutoff: 1500, reso: 0, gain: 1.27 },
+  'crash': { wave: 'metal', note: 60, noise: 0.6, ...drum(1.6, 0.4), filter: 'hp', cutoff: 4500, reso: 0.1, gain: 0.88 },
+  'tambourine': { wave: 'noise', note: 126, bursts: 2, ...drum(0.14, 0.04), filter: 'hp', cutoff: 6000, reso: 0.2, gain: 4 },
+
+  // ---- keys (drawbar organ, FM pianos) ------------------------------------------
+  'tonewheel jazz': { wave: 'organ', model: 0, tone: 0.6, ...env(0.004, 0.1, 1, 0.06), filter: 'off', vibDepth: 0.08, vibRate: 6.5, gain: 0.37 },
+  'tonewheel full': { wave: 'organ', model: 1, tone: 0, ...env(0.004, 0.1, 1, 0.06), filter: 'off', vibDepth: 0.1, vibRate: 6.8, drive: 0.25, gain: 0.39 },
+  'gospel organ': { wave: 'organ', model: 2, tone: 0.5, ...env(0.004, 0.1, 1, 0.08), filter: 'off', vibDepth: 0.1, vibRate: 6, gain: 0.41 },
+  'ballad organ': { wave: 'organ', model: 3, tone: 0, ...env(0.01, 0.1, 1, 0.15), filter: 'off', vibDepth: 0.06, vibRate: 1.2, gain: 0.37 },
+  'church organ': { wave: 'organ', model: 6, tone: 0, ...env(0.05, 0.1, 1, 0.5), filter: 'off', gain: 0.53 },
+  'combo organ': { wave: 'organ', model: 7, tone: 0, ...env(0.003, 0.1, 1, 0.04), filter: 'lp', cutoff: 3500, reso: 0.1, vibDepth: 0.12, vibRate: 7, gain: 0.41 },
+  'flute organ': { wave: 'organ', model: 4, tone: 0.3, ...env(0.01, 0.1, 1, 0.1), filter: 'off', gain: 0.4 },
+  'wurli': { wave: 'sine', fmRatio: 1, fmAmt: 3, ...env(0.001, 1.5, 0.15, 0.3), filter: 'off', drive: 0.25, gain: 0.39 },
+  'dx tine': { wave: 'sine', fmRatio: 14, fmAmt: 0.6, ...env(0.001, 1.2, 0.2, 0.4), filter: 'off', gain: 0.5 },
+  'bell piano': { wave: 'sine', fmRatio: 3.5, fmAmt: 1.2, ...env(0.001, 1.5, 0.1, 0.6), filter: 'off', gain: 0.49 },
+
+  // ---- ensembles and voices -------------------------------------------------------
+  'string ensemble': { wave: 'saw', unison: 5, spread: 18, ...env(0.3, 1, 0.85, 0.8), filter: 'lp', cutoff: 3500, reso: 0.05, gain: 0.6 },
+  'synth strings': { wave: 'pulse', pw: 0.3, pwmDepth: 0.2, pwmRate: 0.8, unison: 4, spread: 14, ...env(0.25, 1, 0.8, 0.7), filter: 'lp', cutoff: 2600, reso: 0.1, gain: 0.25 },
+  'brass section': { wave: 'saw', unison: 3, spread: 8, ...env(0.06, 0.4, 0.8, 0.2), filter: 'lp', cutoff: 600, reso: 0.1, envMod: 2.5, gain: 0.64 },
+  'horn stab': { wave: 'saw', unison: 3, spread: 10, ...env(0.01, 0.25, 0.3, 0.1), filter: 'lp', cutoff: 500, reso: 0.15, envMod: 3, gain: 1.53 },
+  'choir aah': { wave: 'saw', unison: 4, spread: 14, ...env(0.4, 1, 0.9, 1), filter: 'formant', tone: 0, reso: 0.4, vibDepth: 0.08, vibRate: 5, gain: 1.27 },
+  'choir ooh': { wave: 'saw', unison: 4, spread: 12, ...env(0.5, 1, 0.9, 1.2), filter: 'formant', tone: 1, reso: 0.5, vibDepth: 0.08, vibRate: 4.5, gain: 1.22 },
+  'vox lead': { wave: 'saw', unison: 2, spread: 6, ...env(0.02, 0.4, 0.8, 0.2), filter: 'formant', tone: 0.25, reso: 0.5, wobble: 3, wobbleSteps: 16, vibDepth: 0.2, vibRate: 5.5, vibDelay: 0.15, gain: 2.21 },
+  'talk bass': { wave: 'saw', sub: 0.3, ...env(0.002, 0.3, 0.6, 0.06), filter: 'formant', tone: 0.6, reso: 0.6, wobble: 6, wobbleSteps: 4, envMod: 2, gain: 3.65 },
+
+  // ---- winds and leads ------------------------------------------------------------
+  'flute': { wave: 'sine', noise: 0.12, ...env(0.06, 0.5, 0.85, 0.15), filter: 'lp', cutoff: 3000, reso: 0, vibDepth: 0.15, vibRate: 5, vibDelay: 0.25, gain: 0.97 },
+  'ocarina': { wave: 'tri', noise: 0.06, ...env(0.03, 0.3, 0.8, 0.12), filter: 'off', vibDepth: 0.1, vibRate: 5.5, vibDelay: 0.2, gain: 0.84 },
+  'reed lead': { wave: 'pulse', pw: 0.15, ...env(0.02, 0.4, 0.8, 0.15), filter: 'lp', cutoff: 2500, reso: 0.15, drive: 0.3, vibDepth: 0.12, vibRate: 5.2, vibDelay: 0.2, gain: 0.48 },
+  'slap bass': { wave: 'sine', fmRatio: 1, fmAmt: 4, ...env(0.001, 0.3, 0.2, 0.06), filter: 'off', drive: 0.3, gain: 1.15 },
+  'organ bass': { wave: 'organ', model: 4, tone: 0.4, ...env(0.004, 0.1, 1, 0.05), filter: 'lp', cutoff: 1200, reso: 0, gain: 0.68 },
+
+  // ---- textures --------------------------------------------------------------------
+  'wind': { wave: 'noise', note: 110, ...env(1, 1, 1, 2), filter: 'lp', cutoff: 900, reso: 0.7, wobble: 3, wobbleSteps: 32, gain: 0.56 },
+  'crystal pad': { wave: 'modal', model: 10, tone: 0.7, ...env(0.6, 4, 1, 2), filter: 'off', gain: 2.46 },
+  'sweep pad': { wave: 'saw', unison: 3, spread: 16, ...env(0.8, 2, 0.8, 2), filter: 'lp24', cutoff: 500, reso: 0.45, wobble: 2.5, wobbleSteps: 64, gain: 0.73 },
 };
 
 export const PATCH_NAMES = Object.keys(PATCHES);
@@ -226,6 +309,25 @@ export const KITS = [
     'tight kick', 'white snare', 'big clap', 'bright hat', 'bright open', 'zap', 'psy bass', 'acid lead', 'acid square', 'drone'),
   kit('synthwave', '1980s film synths',
     'boom kick', 'gated snare', 'big clap', 'noise hat', 'metal open', 'tom', 'poly bass', 'synth brass', 'poly arp', 'poly pad'),
+  // appended in format 9: kits on the physical, modal and drawbar engines
+  kit('jazz club', 'small jazz combo',
+    'soft kick', 'rim shot', 'snap', 'soft hat', 'ride', 'conga low', 'upright bass', 'vibraphone', 'nylon guitar', 'tonewheel jazz'),
+  kit('gospel', 'church organ and choir',
+    'boom kick', 'analog snare', 'hand clap', 'metal hat', 'metal open', 'tambourine', 'organ bass', 'tonewheel full', 'wurli', 'choir aah'),
+  kit('funk band', '1970s funk rhythm section',
+    'punch kick', 'crack snare', 'hand clap', 'bright hat', 'bright open', 'conga hi', 'slap bass', 'brass section', 'muted guitar', 'clav'),
+  kit('world', 'hand drums and plucked strings',
+    'soft kick', 'tabla', 'snap', 'shaker', 'ride bell', 'bongo', 'fretless bass', 'koto', 'kalimba', 'string ensemble'),
+  kit('island', 'steel pan and marimba',
+    'soft kick', 'rim shot', 'snap', 'shaker', 'tambourine', 'conga hi', 'upright bass', 'steel drum', 'marimba bar', 'choir ooh'),
+  kit('orchestral', 'film orchestra',
+    'timpani', 'analog snare', 'snap', 'shaker', 'crash', 'high tom', 'pizzicato', 'flute', 'harp', 'string ensemble'),
+  kit('chillhop', 'jazzy beats with live keys',
+    'lofi kick', 'lofi snare', 'snap', 'soft hat', 'shaker', 'bongo', 'upright bass', 'flute', 'nylon guitar', 'wurli'),
+  kit('mallet lab', 'tuned percussion ensemble',
+    'tight kick', 'rim shot', 'snap', 'noise hat', 'metal open', 'wood block', 'pluck bass', 'glockenspiel', 'marimba bar', 'glass harp'),
+  kit('cathedral', 'bells, pipes and voices',
+    'soft kick', 'rim shot', 'snap', 'shaker', 'ride bell', 'timpani', 'organ bass', 'vox lead', 'tubular bell', 'church organ'),
 ];
 
 export const KIT_NAMES = KITS.map(k => k.name);

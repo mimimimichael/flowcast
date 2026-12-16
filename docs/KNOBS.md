@@ -114,6 +114,8 @@ Up to 8 channels. Defaults below are for a channel the preset does not set.
 | `patch` | custom, kit, gen, or a patch name | custom | where the sound knobs come from: the channel's own values (`custom`), the station kit's patch for the role (`kit`), a patch generated from `patchSeed` (`gen`), or a named patch. Knobs set explicitly win over the patch |
 | `patchSeed` | 0..4095 | 0 | number a `gen` patch is generated from |
 | `gain` | 0..4 | 1 | loudness trim of the patch (patches are calibrated so a swap keeps the mix) |
+| `model` | 0..15 | 0 | body of `modal`, registration of `organ` (see `wave`) |
+| `tone` | 0..1 | 0.5 | pick hardness (`pluck`), mallet hardness (`modal`), percussion (`organ`), vowel (`formant` filter) |
 
 ### Pitch
 
@@ -137,7 +139,7 @@ Up to 8 channels. Defaults below are for a channel the preset does not set.
 
 | knob | range | default | effect |
 | --- | --- | --- | --- |
-| `wave` | pulse, saw, tri, noise, sine, metal | pulse | pulse and saw are PolyBLEP band-limited, noise is the SID's 23-bit LFSR clocked at the note frequency, metal is six square waves at inharmonic ratios (analog drum machine cymbals and hats; `note` 56 gives the classic frequencies) |
+| `wave` | pulse, saw, tri, noise, sine, metal, pluck, modal, organ | pulse | pulse and saw are PolyBLEP band-limited, noise is the SID's 23-bit LFSR clocked at the note frequency, metal is six square waves at inharmonic ratios (analog drum machine cymbals and hats; `note` 56 gives the classic frequencies). pluck is a plucked string (Karplus-Strong: a noise burst in a damped delay loop; `decay` is the ring time, `tone` the pick hardness). modal is a bank of decaying partials at the ratios of a struck body picked by `model`: 0 marimba, 1 vibraphone, 2 glockenspiel, 3 xylophone, 4 bell, 5 tubular bell, 6 kalimba, 7 steel drum, 8 membrane (toms, congas), 9 wood, 10 glass, 11 plate; `tone` is mallet hardness. organ is a drawbar organ, nine bars as harmonics of the 16' pitch, registration by `model`: 0 jazz, 1 full, 2 gospel, 3 ballad, 4 flute, 5 bright, 6 church, 7 combo; `tone` is the percussion (decaying third harmonic) |
 | `unison` | 1..7 | 1 | stacked oscillators (pulse, saw, tri, sine), for chorus, string machines and supersaws |
 | `spread` | 0..100 | 0 | detune between the outer unison oscillators, in cents |
 | `sub` | 0..1 | 0 | square wave one octave below |
@@ -149,7 +151,7 @@ Up to 8 channels. Defaults below are for a channel the preset does not set.
 | `attack`, `decay`, `release` | seconds | 0.002, 0.2, 0.1 | linear attack, exponential decay and release (80 dB over the time) |
 | `sustain` | 0..1 | 0.5 | sustain level |
 | `bursts` | 0..4 | 0 | hand clap: this many 11 ms noise bursts before the envelope's tail |
-| `filter` | lp, bp, hp, off, lp24 | lp | 12 dB state variable filter; lp24 adds a second, non-resonant stage (ladder-like 24 dB) |
+| `filter` | lp, bp, hp, off, lp24, formant | lp | 12 dB state variable filter; lp24 adds a second, non-resonant stage (ladder-like 24 dB); formant is three band-passes at the formants of a vowel (choir, vox): `tone` morphs a, e, i, o, u, `wobble` moves through the vowels, `envMod` shifts the formants, `reso` narrows them |
 | `cutoff` | 20..20000 Hz | 2000 | filter cutoff |
 | `reso` | 0..1 | 0.2 | resonance |
 | `envMod` | -6..6 | 0 | octaves of cutoff sweep by the amp envelope |

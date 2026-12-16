@@ -194,6 +194,9 @@ export const CHANNEL_KNOBS = [
   ['wobble', 0, 8, 10, 0],
   ['wobbleSteps', 1, 64, 1, 4],
   ['gain', 0, 4, 100, 1],
+  // appended in format 9: physical and additive engines
+  ['model', 0, 15, 1, 0],
+  ['tone', 0, 1, 100, 0.5],
 ];
 
 export const MAX_CHANNELS = 8;

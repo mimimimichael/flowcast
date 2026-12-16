@@ -97,7 +97,7 @@ test('every knob has an audible effect', () => {
   // Knobs that only matter in combination with another setting.
   const needs = {
     note: { role: 'kick' }, rotate: { pulses: 3 }, steps: { pulses: 5 }, patchSeed: { patch: 'gen' },
-    spread: { unison: 3 }, fmAmt: { wave: 'sine' }, fmRatio: { wave: 'sine', fmAmt: 2 }, wobbleSteps: { wobble: 2 },
+    spread: { unison: 3 }, fmAmt: { wave: 'sine' }, model: { wave: 'modal' }, tone: { wave: 'pluck' }, fmRatio: { wave: 'sine', fmAmt: 2 }, wobbleSteps: { wobble: 2 },
   };
   const base = { ...DEFAULT_PARAMS, bpm: 180, sectionBars: 4, evolve: 1, variation: 0.3, swing: 0.2 };
   const sps = compileScore(base).sps;
@@ -114,6 +114,8 @@ test('every knob has an audible effect', () => {
   const globalNeeds = {
     duck: { channels: [kickCh, lead] }, duckTime: { duck: 0.5, channels: [kickCh, lead] },
     beat: { channels: [kickCh, { role: 'hat', patch: 'kit' }, lead] },
+    // kits share some patches: compare a role that differs between them
+    kit: { channels: [lead, { role: 'bass', patch: 'kit' }] },
     // the conductor layers a band: it needs channels beyond the core
     conduct: { channels: [kickCh, { role: 'hat', patch: 'kit' }, { role: 'pad', patch: 'kit' }, { role: 'arp', patch: 'kit' }, lead] },
   };
