@@ -21,7 +21,9 @@ deterministic effect. Instruments, kits and genres are just presets on top.
 > motifs with a recurring hook, and drums groove with accents, ghost notes
 > and micro-timing. Harmony comes from a curated library of progressions
 > (house, deep, trance, jazz, retro, ...) with chord scales, voice leading,
-> slash chords and pedal points.
+> slash chords and pedal points; lead phrases come from a melody library and
+> avoid parallels with the bass; drums and bass lines come from a groove
+> library per style.
 
 ## Try it
 

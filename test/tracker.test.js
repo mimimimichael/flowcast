@@ -111,7 +111,10 @@ test('every knob has an audible effect', () => {
   const ref = hashOf({ ...base, channels: [lead] });
   // The sidechain needs a kick to duck the lead.
   const kickCh = { role: 'kick', rhythm: 'four', patch: 'kit' };
-  const globalNeeds = { duck: { channels: [kickCh, lead] }, duckTime: { duck: 0.5, channels: [kickCh, lead] } };
+  const globalNeeds = {
+    duck: { channels: [kickCh, lead] }, duckTime: { duck: 0.5, channels: [kickCh, lead] },
+    beat: { channels: [kickCh, { role: 'hat', patch: 'kit' }, lead] },
+  };
   for (const def of GLOBAL_KNOBS) {
     const p = { ...base, channels: [lead], ...globalNeeds[def[0]] };
     p[def[0]] = moved(def, resolveParams(p)[def[0]]);

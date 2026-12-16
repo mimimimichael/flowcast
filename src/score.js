@@ -34,6 +34,7 @@ import { mtof, dsin, dcos, dexp2, clamp, PI } from './math.js';
 import { SCALES, PROGRESSIONS, ARPS, RHYTHMS, resolveParams } from './schema.js';
 import { paletteFor, chordScale, voiceLead } from './harmony.js';
 import { MELODY_RHYTHMS, MELODY_CONTOURS, rhythmCell } from './melody.js';
+import { GROOVES, grooveLine, BASS_STEP } from './grooves.js';
 
 export { SCALES, PROGRESSIONS, FORMS, ARPS, ROLES, RHYTHMS, DEFAULT_PARAMS, resolveParams } from './schema.js';
 
@@ -256,8 +257,25 @@ export function compileScore(params) {
   // One pattern variant: an array of rows, each null or an array of notes
   // {d: degree rel. to chord root | m: MIDI note, v: velocity, len: rows}.
   // With `motif`, bass, lead and chord stabs are built from cells instead.
+  // Groove library (`beat`): the line a drum or bass channel plays in a
+  // pattern, or null. A theme picks a groove; later pattern letters take the
+  // next ones. A busy bass (density >= 0.5) keeps its own line.
+  const grooves = p.beat !== 'off' ? GROOVES[p.beat] : null;
+  function lineFor(c, key) {
+    if (!grooves || (c.melodic && (c.role !== 'bass' || c.density >= 0.5))) return null;
+    const n = grooves.length;
+    let g;
+    if (key < 0) g = grooves[floorDiv(rand(seed, -5, key) * n, 1)];
+    else {
+      const theme = floorDiv(key, 16);
+      g = grooves[(floorDiv(rand(seed, -4, theme) * n, 1) + key - theme * 16) % n];
+    }
+    return grooveLine(g, c.role);
+  }
+
   function rawPattern(c, key) {
-    const rows = p.motif > 0 && hasMotif(c) ? motifPattern(c, key) : generate(c, key, patRows, false);
+    const line = lineFor(c, key);
+    const rows = p.motif > 0 && hasMotif(c) ? motifPattern(c, key, line) : generate(c, key, patRows, false, line);
     if (p.groove > 0 && c.role === 'snare') {
       // ghost notes: soft hits around the backbeat, part of the pattern
       for (let r = 0; r < patRows; r++) {
@@ -270,7 +288,7 @@ export function compileScore(params) {
   }
 
   // Rows of a pattern (or, with `cell`, of a motif cell) from hashes.
-  function generate(c, key, patRows, cell) {
+  function generate(c, key, patRows, cell, line = null) {
     const rows = new Array(patRows).fill(null);
     const ch = c.index * 16;
     const dens = c.density * p.density;
@@ -279,15 +297,26 @@ export function compileScore(params) {
     let walk = 0, hits = 0;
     for (let r = 0; r < patRows; r++) {
       const j = mod(r - c.rotate, c.steps);
-      const euclid = c.grid ? c.grid[j % 16] : c.pulses > 0 && (j * c.pulses) % c.steps < c.pulses;
-      const weight = r % 4 === 0 ? 1 : r % 2 === 0 ? 0.75 : 0.5;
+      const g = line ? line[r % 16] : '';
+      const euclid = line ? g !== '.' && g !== '-'
+        : c.grid ? c.grid[j % 16] : c.pulses > 0 && (j * c.pulses) % c.steps < c.pulses;
+      const weight = (r % 4 === 0 ? 1 : r % 2 === 0 ? 0.75 : 0.5) * (line ? 0.3 : 1);
       if (!euclid && !(rand(seed, ch + 1, key, r) < dens * weight)) continue;
-      const v = euclid ? (r % 16 === 0 ? 1 : 0.85) : 0.45 + 0.3 * rand(seed, ch + 2, key, r);
+      let v = euclid ? (r % 16 === 0 ? 1 : 0.85) : 0.45 + 0.3 * rand(seed, ch + 2, key, r);
+      if (euclid && line) v = g === 'X' ? 1 : g === 'o' ? 0.35 : 0.8;
       const rnd = k => rand(seed, ch + k, key, r);
       let notes;
       switch (c.role) {
         case 'bass': {
           let d = 0;
+          if (euclid && line) {
+            // a bass line from the groove library: chord member and length
+            d = g === '8' ? L : BASS_STEP[g] ?? 0;
+            let len = 1;
+            while (line[(r + len) % 16] === '-' && len < 16) len++;
+            notes = [{ d, v, len: len > 1 ? len : c.gate }];
+            break;
+          }
           if (r % 16 !== 0 && rnd(3) < c.leap) d = [4, L, 2, L - 1, -3][floorDiv(rnd(4) * 5, 1)];
           notes = [{ d, v, len: c.gate }];
           break;
@@ -345,13 +374,13 @@ export function compileScore(params) {
   // cells end open, on the fifth; the last cell answers on the root. Pattern
   // A of a theme plays the station's hook, which comes back for HOOK_THEMES
   // themes; other letters and variation rows get their own cells.
-  function motifPattern(c, key) {
+  function motifPattern(c, key, line = null) {
     if (theory && c.role === 'lead') return phrasePattern(c, key);
     const cellRows = patRows <= 32 ? patRows / 2 : 16;
     const n = patRows / cellRows;
     let mkey = key;
     if (key >= 0 && key % 16 === 0) mkey = 0x100000 + floorDiv(key / 16, HOOK_THEMES);
-    const motif = generate(c, mkey, cellRows, true);
+    const motif = generate(c, mkey, cellRows, true, line);
     const ch = c.index * 16;
     const lead = c.role === 'lead', bass = c.role === 'bass';
     const hi = c.range - floorDiv(c.range, 3);
@@ -457,11 +486,11 @@ export function compileScore(params) {
     if (b === null) return x;
     const iv = mod(base + x - b, 12);
     if (iv !== 0 && iv !== 7) return x;
-    const rows = pattern(c, ctx);
-    for (let r = ctx.row - 1; r >= 0; r--) {
-      const n = rows[r];
+    for (let back = 1; back <= STEPS_PER_BAR; back++) {
+      const pctx = context(ctx.step - back);
+      if (!active(c, pctx)) return x;
+      const n = pattern(c, pctx)[pctx.row];
       if (!n || n[0].kd === undefined || !n[0].s) continue;
-      const pctx = context(ctx.step - (ctx.row - r));
       const pb = bassAt(pctx);
       if (pb === null) return x;
       const px = base + snap(semis(n[0].kd), pctx.h.prog.chords[pctx.chord].tones.map(t => t % 12));
@@ -471,13 +500,13 @@ export function compileScore(params) {
     return x;
   }
 
-  /** Pitch of the bass note sounding at ctx (its last onset in this pattern), or null. */
+  /** Pitch of the bass note sounding at ctx (its last onset, at most a bar back), or null. */
   function bassAt(ctx) {
-    if (!active(bassCh, ctx)) return null;
-    const rows = pattern(bassCh, ctx);
-    for (let r = ctx.row; r >= 0; r--) {
-      const n = rows[r];
-      if (n) return midiOf(bassCh, n[0], r === ctx.row ? ctx : context(ctx.step - (ctx.row - r)));
+    for (let back = 0; back < STEPS_PER_BAR; back++) {
+      const bctx = back ? context(ctx.step - back) : ctx;
+      if (!active(bassCh, bctx)) return null;
+      const n = notesAt(bassCh, bctx);
+      if (n) return midiOf(bassCh, n[0], bctx);
     }
     return null;
   }

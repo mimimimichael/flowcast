@@ -201,8 +201,19 @@ const HARMONY = {
   'handheld': 'retro', 'nu disco': 'funk', 'idm': 'modal', 'big beat': 'house',
 };
 
+// Groove style per genre (see src/grooves.js).
+const BEAT = {
+  'deep house': 'house', 'tech house': 'techno', 'acid house': 'house', 'french house': 'disco',
+  'chicago house': 'house', 'minimal techno': 'techno', 'dub techno': 'techno', 'industrial techno': 'techno',
+  'detroit techno': 'techno', 'breakbeat': 'breaks', 'drum and bass': 'dnb', 'jungle': 'dnb', 'dubstep': 'dubstep',
+  'uk garage': 'garage', 'trance': 'trance', 'psytrance': 'trance', 'hardcore': 'trance', 'ambient': 'off',
+  'lo-fi hip hop': 'hiphop', 'trip hop': 'hiphop', 'chillwave': 'hiphop', 'synthwave': 'disco', 'electro': 'electro',
+  'italo disco': 'disco', 'ebm': 'techno', 'c64': 'chip', 'amiga': 'chip', '8-bit console': 'chip',
+  'handheld': 'chip', 'nu disco': 'disco', 'idm': 'breaks', 'big beat': 'breaks',
+};
+
 const genre = (name, family, kit, bpmRange, scales, style, channels) => ({
-  name, family, kit, bpmRange, scales, seed: name, harmony: HARMONY[name],
+  name, family, kit, bpmRange, scales, seed: name, harmony: HARMONY[name], beat: BEAT[name],
   bpm: Math.round((bpmRange[0] + bpmRange[1]) / 2), scale: scales[0], ...FEEL[family], ...style, channels,
 });
 
