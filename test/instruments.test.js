@@ -83,7 +83,7 @@ test('swapping a kit or a patch costs one knob in the string', () => {
     assert.deepEqual(decodeParams(encodeParams(swapped)), swapped);
     // a tweak on top of a patch is stored as just that tweak
     swapped.channels[1].cutoff = 1234;
-    assert.ok(encodeParams(swapped).length <= base + 10);
+    assert.ok(encodeParams(swapped).length <= base + 12);
     assert.deepEqual(decodeParams(encodeParams(swapped)), resolveParams(swapped));
   }
 });

@@ -123,6 +123,10 @@ export const GLOBAL_KNOBS = [
   ['space', 0, 1, 100, 0.4],
   // appended in format 8: the conductor
   ['conduct', 0, 1, 100, 1],
+  // appended in format 11: the drift field
+  ['drift', 0, 1, 100, 0.6],
+  ['driftRate', 0.25, 4, 100, 1],
+  ['swapRate', 0, 1, 100, 0.5],
 ];
 
 export const CHANNEL_KNOBS = [

@@ -5,7 +5,7 @@ import { compileScore } from '../src/score.js';
 import { PRESETS } from '../src/presets.js';
 
 const station = name => {
-  const p = resolveParams({ ...PRESETS.find(x => x.name === name), arrange: 0, variation: 0 });
+  const p = resolveParams({ ...PRESETS.find(x => x.name === name), arrange: 0, variation: 0, drift: 0 });
   p.channels = p.channels.map(c => ({ ...c, presence: 1 }));
   return p;
 };

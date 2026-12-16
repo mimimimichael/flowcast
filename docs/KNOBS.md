@@ -84,6 +84,9 @@ sound exactly as they did.
 | `mix` | raw, studio | studio | `studio`: level trims per role (measured over all genres; hats, claps and snares were far too quiet), a reverb send per role, chord voices spread across the stereo field, transient clicks on drums, per-note phase and pitch drift on synths, velocity to brightness, and a hotter master into the soft clipper. `raw`: the plain mix |
 | `space` | 0..1 | 0.4 | reverb amount (studio mix) |
 | `conduct` | 0..1 | 1 | the conductor (needs `arrange`): per arc it picks one of 8 seeded plans that best follows a tension curve (build up, breakdown, drop, sometimes an early peak), brings non-core channels in layer by layer, moves some arcs to a related key (fourth, fifth, step) with an optional lift for the last drop, and gives one lead, arp or pad a new patch for the arc. Lower values make it gentler: more of the band plays from the start, fewer key moves and swaps. 0: the plain arrangement |
+| `drift` | 0..1 | 0.6 | the drift field: change as a constant while the station keeps its identity. Every part's macros (Tone, Motion, Grit, Space) and level wander on smooth seeded random walks over overlapping cycles of 8, 21 and 55 bars; parts sit out a few bars now and then in grooves (mute jams); hats, percussion and arps thin out and come back, arps and percussion shift by a step or three for four bars at a time. With the conductor on, parts change their sound per arc: melodic parts crossfade over 16 bars, bass and drum pads swap on the arc's first beat. 0: off |
+| `driftRate` | 0.25..4 | 1 | pace of the drift: 2 moves twice as fast, 0.5 half as fast |
+| `swapRate` | 0..1 | 0.5 | how often parts change their sound per arc (with `drift` and the conductor) |
 
 ## Channel
 

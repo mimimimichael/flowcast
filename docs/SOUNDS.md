@@ -236,44 +236,44 @@ by category, so a part keeps its job when its sound changes.
 
 | # | genre | family | kit | bpm | scales | string |
 | --- | --- | --- | --- | --- | --- | --- |
-| 6 | deep house | house | chorus poly | 118-124 | dorian, minor | `CgYABw` |
-| 7 | tech house | house | punch box | 123-128 | minor, phrygian | `CgcABw` |
-| 8 | acid house | house | acid box | 120-128 | phrygian, minor | `CggABg` |
-| 9 | french house | house | italo | 120-126 | dorian, mixolydian | `CgkABw` |
-| 10 | chicago house | house | boom box | 118-124 | minor, dorian | `CgoABg` |
-| 11 | minimal techno | techno | punch box | 124-130 | phrygian, minor | `CgsABg` |
-| 12 | dub techno | techno | dub space | 116-124 | minor, dorian | `CgwABg` |
-| 13 | industrial techno | techno | industrial | 130-140 | phrygian, harmonicMinor | `Cg0ABw` |
-| 14 | detroit techno | techno | chorus poly | 125-132 | minor, dorian | `Cg4ABw` |
-| 15 | breakbeat | breaks & bass | breaks | 128-136 | minor, dorian | `Cg8ABg` |
-| 16 | drum and bass | breaks & bass | breaks | 170-176 | minor, dorian | `ChAABw` |
-| 17 | jungle | breaks & bass | breaks | 160-170 | minor, phrygian | `ChEABw` |
-| 18 | dubstep | breaks & bass | bass music | 138-142 | phrygian, minor | `ChIABg` |
-| 19 | uk garage | breaks & bass | chorus poly | 130-136 | dorian, minor | `ChMABg` |
-| 20 | trance | trance & rave | trance | 136-140 | minor, harmonicMinor | `ChQACA` |
-| 21 | psytrance | trance & rave | psy | 143-148 | phrygian, harmonicMinor | `ChUACA` |
-| 22 | hardcore | trance & rave | rave | 160-175 | minor, harmonicMinor | `ChYACA` |
-| 23 | ambient | downtempo | ambient | 60-80 | lydian, major, dorian | `ChcABg` |
-| 24 | lo-fi hip hop | downtempo | lofi tape | 76-90 | dorian, minor, mixolydian | `ChgABw` |
-| 25 | trip hop | downtempo | lofi tape | 82-94 | harmonicMinor, minor | `ChkABg` |
-| 26 | chillwave | downtempo | chorus poly | 92-108 | major, lydian | `ChoABw` |
-| 27 | synthwave | synth | synthwave | 84-110 | minor, dorian | `ChsABw` |
-| 28 | electro | synth | boom box | 120-132 | phrygian, minor | `ChwABw` |
-| 29 | italo disco | synth | italo | 114-124 | minor, dorian | `Ch0ACA` |
-| 30 | ebm | synth | industrial | 116-126 | phrygian, minor | `Ch4ABg` |
-| 31 | c64 | retro | sid chip | 130-160 | harmonicMinor, minor, dorian | `Ch8ABg` |
-| 32 | amiga | retro | paula tracker | 110-130 | dorian, minor, mixolydian | `CiAACA` |
-| 33 | 8-bit console | retro | console 8 | 130-160 | major, mixolydian, minor | `CiEABg` |
-| 34 | handheld | retro | handheld | 120-150 | major, pentaMajor, dorian | `CiIABg` |
-| 35 | nu disco | house | italo | 110-118 | dorian, mixolydian | `CiMABw` |
-| 36 | idm | electronica | fm digital | 100-130 | lydian, dorian, phrygian | `CiQABw` |
-| 37 | big beat | electronica | acid box | 124-136 | minor, mixolydian | `CiUABg` |
-| 38 | nu jazz | organic | jazz club | 96-118 | dorian, minor | `CiYACA` |
-| 39 | gospel house | house | gospel | 120-126 | major, mixolydian | `CicACA` |
-| 40 | funk | organic | funk band | 96-112 | dorian, mixolydian | `CigACA` |
-| 41 | organic house | house | world | 112-122 | phrygian, dorian | `CikACA` |
-| 42 | tropical house | house | island | 100-112 | major, mixolydian | `CioACA` |
-| 43 | cinematic | downtempo | orchestral | 70-96 | minor, harmonicMinor | `CisABw` |
-| 44 | chillhop | downtempo | chillhop | 80-92 | dorian, minor | `CiwACA` |
-| 45 | folktronica | electronica | mallet lab | 100-124 | lydian, dorian | `Ci0ACA` |
-| 46 | sacred ambient | downtempo | cathedral | 60-76 | minor, dorian | `Ci4ABQ` |
+| 6 | deep house | house | chorus poly | 118-124 | dorian, minor | `CwYABw` |
+| 7 | tech house | house | punch box | 123-128 | minor, phrygian | `CwcABw` |
+| 8 | acid house | house | acid box | 120-128 | phrygian, minor | `CwgABg` |
+| 9 | french house | house | italo | 120-126 | dorian, mixolydian | `CwkABw` |
+| 10 | chicago house | house | boom box | 118-124 | minor, dorian | `CwoABg` |
+| 11 | minimal techno | techno | punch box | 124-130 | phrygian, minor | `CwsABg` |
+| 12 | dub techno | techno | dub space | 116-124 | minor, dorian | `CwwABg` |
+| 13 | industrial techno | techno | industrial | 130-140 | phrygian, harmonicMinor | `Cw0ABw` |
+| 14 | detroit techno | techno | chorus poly | 125-132 | minor, dorian | `Cw4ABw` |
+| 15 | breakbeat | breaks & bass | breaks | 128-136 | minor, dorian | `Cw8ABg` |
+| 16 | drum and bass | breaks & bass | breaks | 170-176 | minor, dorian | `CxAABw` |
+| 17 | jungle | breaks & bass | breaks | 160-170 | minor, phrygian | `CxEABw` |
+| 18 | dubstep | breaks & bass | bass music | 138-142 | phrygian, minor | `CxIABg` |
+| 19 | uk garage | breaks & bass | chorus poly | 130-136 | dorian, minor | `CxMABg` |
+| 20 | trance | trance & rave | trance | 136-140 | minor, harmonicMinor | `CxQACA` |
+| 21 | psytrance | trance & rave | psy | 143-148 | phrygian, harmonicMinor | `CxUACA` |
+| 22 | hardcore | trance & rave | rave | 160-175 | minor, harmonicMinor | `CxYACA` |
+| 23 | ambient | downtempo | ambient | 60-80 | lydian, major, dorian | `CxcABg` |
+| 24 | lo-fi hip hop | downtempo | lofi tape | 76-90 | dorian, minor, mixolydian | `CxgABw` |
+| 25 | trip hop | downtempo | lofi tape | 82-94 | harmonicMinor, minor | `CxkABg` |
+| 26 | chillwave | downtempo | chorus poly | 92-108 | major, lydian | `CxoABw` |
+| 27 | synthwave | synth | synthwave | 84-110 | minor, dorian | `CxsABw` |
+| 28 | electro | synth | boom box | 120-132 | phrygian, minor | `CxwABw` |
+| 29 | italo disco | synth | italo | 114-124 | minor, dorian | `Cx0ACA` |
+| 30 | ebm | synth | industrial | 116-126 | phrygian, minor | `Cx4ABg` |
+| 31 | c64 | retro | sid chip | 130-160 | harmonicMinor, minor, dorian | `Cx8ABg` |
+| 32 | amiga | retro | paula tracker | 110-130 | dorian, minor, mixolydian | `CyAACA` |
+| 33 | 8-bit console | retro | console 8 | 130-160 | major, mixolydian, minor | `CyEABg` |
+| 34 | handheld | retro | handheld | 120-150 | major, pentaMajor, dorian | `CyIABg` |
+| 35 | nu disco | house | italo | 110-118 | dorian, mixolydian | `CyMABw` |
+| 36 | idm | electronica | fm digital | 100-130 | lydian, dorian, phrygian | `CyQABw` |
+| 37 | big beat | electronica | acid box | 124-136 | minor, mixolydian | `CyUABg` |
+| 38 | nu jazz | organic | jazz club | 96-118 | dorian, minor | `CyYACA` |
+| 39 | gospel house | house | gospel | 120-126 | major, mixolydian | `CycACA` |
+| 40 | funk | organic | funk band | 96-112 | dorian, mixolydian | `CygACA` |
+| 41 | organic house | house | world | 112-122 | phrygian, dorian | `CykACA` |
+| 42 | tropical house | house | island | 100-112 | major, mixolydian | `CyoACA` |
+| 43 | cinematic | downtempo | orchestral | 70-96 | minor, harmonicMinor | `CysABw` |
+| 44 | chillhop | downtempo | chillhop | 80-92 | dorian, minor | `CywACA` |
+| 45 | folktronica | electronica | mallet lab | 100-124 | lydian, dorian | `Cy0ACA` |
+| 46 | sacred ambient | downtempo | cathedral | 60-76 | minor, dorian | `Cy4ABQ` |
