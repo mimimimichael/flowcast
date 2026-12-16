@@ -36,6 +36,11 @@ function workletUrl(explicit) {
 }
 
 const ANCHOR_INTERVAL_MS = 2000;
+// Clock readings jitter (on iOS by several milliseconds). The player keeps
+// the median of the last few and corrects the playhead only when it is off
+// by more than this; the worklet crossfades into a correction.
+const ANCHOR_WINDOW = 5;
+const ANCHOR_TOLERANCE = 1200; // samples (25 ms)
 
 const toParams = p => (typeof p === 'string' ? decodeParams(p) : resolveParams(p));
 
@@ -49,6 +54,8 @@ const toParams = p => (typeof p === 'string' ? decodeParams(p) : resolveParams(p
  * @param {AudioContext} [opts.context] a context created by the caller, e.g. synchronously inside a
  *   user gesture before the engine was loaded. Must run at 48 kHz. The player takes ownership and
  *   closes it on stop(); a later start() creates a new one.
+ * @param {boolean} [opts.stream=true] render in a Worker ahead of the playhead and only play in the
+ *   worklet (glitch-free on slow devices). false: render inside the worklet.
  * @param {boolean} [opts.playbackSession=true] claim the iOS playback audio session on start().
  *   Pass false if the caller already did (see claimPlaybackSession).
  */
@@ -60,6 +67,9 @@ export function createPlayer(opts = {}) {
   let node = null;
   let timer = null;
   let releaseSession = null;
+  let worker = null; // render worker (stream mode)
+  let anchors = [];
+  let sentOffset = null;
   const listeners = new Set();
 
   function emit(type, data) {
@@ -84,7 +94,26 @@ export function createPlayer(opts = {}) {
 
   function anchor() {
     if (!node) return;
-    node.port.postMessage({ type: 'anchor', frameOffset: frameOffset() });
+    const f = frameOffset();
+    if (!worker) { node.port.postMessage({ type: 'anchor', frameOffset: f }); return; }
+    anchors.push(f);
+    if (anchors.length > ANCHOR_WINDOW) anchors.shift();
+    const m = [...anchors].sort((a, b) => a - b)[anchors.length >> 1];
+    if (sentOffset === null || Math.abs(m - sentOffset) > ANCHOR_TOLERANCE) {
+      sentOffset = sentOffset === null ? f : m;
+      node.port.postMessage({ type: 'anchor', frameOffset: sentOffset });
+    }
+  }
+
+  // The engine runs in a worker, ahead of the playhead; the worklet only
+  // plays what it sends. Falls back to rendering in the worklet.
+  function startWorker(url) {
+    if (opts.stream === false || typeof Worker !== 'function') return null;
+    try {
+      const w = new Worker(url, { type: 'module' });
+      w.postMessage({ type: 'init', params });
+      return w;
+    } catch { return null; }
   }
 
   return {
@@ -109,14 +138,23 @@ export function createPlayer(opts = {}) {
           emit('error', { error: err });
         }
       }
-      await c.audioWorklet.addModule(workletUrl(opts.workletUrl));
+      const url = workletUrl(opts.workletUrl);
+      await c.audioWorklet.addModule(url);
       await resumed;
       if (ctx !== c || node) return; // stop() (or another start()) ran meanwhile
+      worker = startWorker(url);
+      anchors = [];
+      sentOffset = null;
       node = new AudioWorkletNode(c, 'flowcast', {
         numberOfInputs: 0,
         outputChannelCount: [2],
-        processorOptions: { params, frameOffset: null },
+        processorOptions: { params, frameOffset: null, stream: !!worker },
       });
+      if (worker) {
+        const ch = new MessageChannel();
+        worker.postMessage({ type: 'port' }, [ch.port1]);
+        node.port.postMessage({ type: 'port' }, [ch.port2]);
+      }
       node.port.onmessage = e => emit(e.data.type, e.data);
       node.connect(opts.destination || c.destination);
       // The output timestamp needs a moment to become valid after resume.
@@ -130,6 +168,7 @@ export function createPlayer(opts = {}) {
       clearInterval(timer);
       timer = null;
       if (node) { node.disconnect(); node = null; }
+      if (worker) { worker.terminate(); worker = null; }
       if (ctx) { await ctx.close(); ctx = null; }
       if (releaseSession) { releaseSession(); releaseSession = null; }
       emit('stop', {});
@@ -138,7 +177,8 @@ export function createPlayer(opts = {}) {
     /** Change params (object or string) live. `rebuild` recomputes exactly what a fresh listener hears. */
     setParams(next, { rebuild = false } = {}) {
       params = toParams(next);
-      if (node) node.port.postMessage({ type: 'params', params, rebuild });
+      if (worker) worker.postMessage({ type: 'params', params, rebuild });
+      else if (node) node.port.postMessage({ type: 'params', params, rebuild });
     },
 
     /** Current song position in seconds since the station epoch. */

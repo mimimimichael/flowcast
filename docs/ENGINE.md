@@ -225,6 +225,32 @@ use the same path.
 Firefox and Safari have not been checked automatically yet; the demo's
 fingerprint panel makes that a manual side-by-side check.
 
+## Playback path
+
+The audio thread only plays. `createPlayer` starts a module Worker running
+the same core module (`src/worklet.js`) as the AudioWorklet: the worker
+keeps the engine about 340 ms ahead of the playhead and sends 1024-sample
+chunks, addressed by song position, straight to the worklet over a
+MessageChannel. Heavy moments (a new arc's plan, pattern generation, a
+rebuild of 100 ms or more after a jump or a new station) happen in the
+worker and never block the real-time thread. The worklet copies samples by
+position, so the output is bit-identical to rendering in place.
+
+- **Start and jumps**: when the worklet has nothing at or ahead of the
+  playhead it asks the worker to seek; the worker lands far enough ahead
+  that its rebuild (timed on the device) finishes before the playhead
+  arrives.
+- **Station changes**: a rebuilding change is rendered from shortly ahead of
+  the playhead and spliced in with a 256-sample crossfade.
+- **Clock corrections**: the player takes the median of the last five
+  anchors and corrects only past 25 ms; the worklet crossfades from the old
+  position to the new one.
+- **Fingerprints** skip any second with a gap or a crossfade, so they still
+  compare exact audio.
+
+`stream: false`, or a browser without module workers, renders inside the
+worklet as before (the browser test checks that path bit for bit).
+
 ## Radio sync
 
 `src/flowcast.js` maps the AudioContext's frame counter onto song position:
