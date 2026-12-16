@@ -83,6 +83,7 @@ sound exactly as they did.
 | `beat` | off, house, techno, breaks, dnb, garage, hiphop, trance, electro, disco, dubstep, chip | off | groove library: drum channels play their role's line from one of the style's one-bar grooves (accents and ghosts included), and so does a bass that is not busy with its own line (density below 0.5). A theme picks a groove, later pattern letters take related ones |
 | `mix` | raw, studio | studio | `studio`: level trims per role (measured over all genres; hats, claps and snares were far too quiet), a reverb send per role, chord voices spread across the stereo field, transient clicks on drums, per-note phase and pitch drift on synths, velocity to brightness, and a hotter master into the soft clipper. `raw`: the plain mix |
 | `space` | 0..1 | 0.4 | reverb amount (studio mix) |
+| `conduct` | 0..1 | 1 | the conductor (needs `arrange`): per arc it picks one of 8 seeded plans that best follows a tension curve (build up, breakdown, drop, sometimes an early peak), brings non-core channels in layer by layer, moves some arcs to a related key (fourth, fifth, step) with an optional lift for the last drop, and gives one lead, arp or pad a new patch for the arc. Lower values make it gentler: more of the band plays from the start, fewer key moves and swaps. 0: the plain arrangement |
 
 ## Channel
 

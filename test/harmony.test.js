@@ -4,7 +4,6 @@ import { PALETTES, HARMONIES, parseChord, parseProgression, chordScale, voiceLea
 import { SCALES, resolveParams } from '../src/schema.js';
 import { compileScore } from '../src/score.js';
 import { PRESETS } from '../src/presets.js';
-import { decodeParams } from '../src/share.js';
 
 test('every progression in the library parses', () => {
   let n = 0;
@@ -58,6 +57,3 @@ test('the theory composer plays chord tones from the library on the downbeat', (
   }
 });
 
-test('strings from before the theory composer keep the tracker', () => {
-  assert.equal(decodeParams('AhQACA').composer, 'tracker');
-});

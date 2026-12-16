@@ -77,6 +77,22 @@ has an energy (groove 0.7, breakdown 0.45, drop 1, rising to 1 through a
 build-up) that scales melodic cutoffs and accents. All of it is a function
 of the section index, so it changes nothing about statelessness.
 
+### Conductor
+
+With `conduct` on, each arc gets a plan instead of the fixed shape above.
+The conductor draws 8 candidate plans from `hash(seed, arc, candidate)`:
+where the breakdown sits, whether an early drop comes first, and the order
+in which non-core channels (everything but kick and bass) join. It scores
+each against a tension curve (rising from 0.4 to 0.9 through the grooves,
+0.35 in the breakdown, 1 in the drops), with penalties for grooves that
+change nothing and for grooves that change too much at once, and keeps
+the cheapest. On top of that the arc may move to a related key (a fourth,
+fifth or step away, every other arc), lift the last drop by a semitone or
+two in styles that like it, and give one lead, arp or pad a different patch
+from the station's kit family for the whole arc. A plan is a pure function
+of the seed and the arc index, cached per arc, so late joiners compute the
+same plan without having heard the arcs before.
+
 ### Harmony (theory composer)
 
 `src/harmony.js` holds the progression library: palettes per style, each

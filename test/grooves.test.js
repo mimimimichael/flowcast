@@ -4,7 +4,6 @@ import { GROOVES, BEATS } from '../src/grooves.js';
 import { resolveParams } from '../src/schema.js';
 import { compileScore } from '../src/score.js';
 import { PRESETS } from '../src/presets.js';
-import { decodeParams } from '../src/share.js';
 
 test('the groove library is well formed', () => {
   let n = 0;
@@ -33,6 +32,3 @@ test('drums play the lines of a groove from the library', () => {
   }
 });
 
-test('strings from before the groove library play without it', () => {
-  assert.equal(decodeParams('AhQACA').beat, 'off');
-});

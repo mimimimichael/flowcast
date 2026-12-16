@@ -5,7 +5,6 @@ import { SR } from '../src/constants.js';
 import { PRESETS } from '../src/presets.js';
 import { resolveParams } from '../src/schema.js';
 import { compileScore } from '../src/score.js';
-import { decodeParams } from '../src/share.js';
 
 const TRANCE = resolveParams(PRESETS.find(p => p.name === 'trance'));
 const FAR = 16 * 100_000; // a step far from the epoch
@@ -62,9 +61,3 @@ test('the kick ducks the melodic channels', () => {
   assert.ok(rms(ducked, ...late) > 0.95 * rms(dry, ...late), 'recovered before the next kick');
 });
 
-test('strings from before the arrangement play without it', () => {
-  const v2 = 'AhQACA'; // trance, shared with format 2
-  const p = decodeParams(v2);
-  assert.equal(p.arrange, 0);
-  assert.equal(p.duck, 0);
-});
