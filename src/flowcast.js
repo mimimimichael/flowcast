@@ -18,6 +18,7 @@ export {
 } from './schema.js';
 export { PRESETS } from './presets.js';
 export { PATCHES, PATCH_NAMES, KITS, KIT_NAMES, SOUND_KNOBS, genPatch } from './patches.js';
+export { CATALOGUE, CATEGORIES, PADS, TAGS, ROLE_CATEGORIES, patchesIn } from './library.js';
 export { encodeParams, decodeParams } from './share.js';
 export { shuffleParams, GENRES } from './shuffle.js';
 export { Clock } from './clock.js';

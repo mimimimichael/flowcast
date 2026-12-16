@@ -197,6 +197,12 @@ export const CHANNEL_KNOBS = [
   // appended in format 9: physical and additive engines
   ['model', 0, 15, 1, 0],
   ['tone', 0, 1, 100, 0.5],
+  // appended in format 10: four macros per part, on top of whatever patch
+  // plays (a patch swap keeps them): Tone, Motion, Grit, Space
+  ['bright', -1, 1, 100, 0],
+  ['motion', 0, 1, 100, 0],
+  ['grit', 0, 1, 100, 0],
+  ['wet', 0, 1, 100, 0],
 ];
 
 export const MAX_CHANNELS = 8;
