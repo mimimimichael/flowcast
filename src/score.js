@@ -57,6 +57,16 @@ const RISER_LEVEL = 0.1;
 const HOOK_THEMES = 3; // themes a hook lasts
 const STAB_MOVES = [2, -1, 3, -2, 4, 1];
 const INVERSION_MOVES = [1, -1, 2, 1, -2, -1];
+// Studio mix. Trims bring each role to a sensible level next to the kick
+// (measured over all genres: hats sat 40 dB below it, claps 27 dB), sends
+// feed the reverb, and the master is driven a little into the soft clipper.
+const TRIM = { snare: 3.2, clap: 8.9, hat: 11.2, ohat: 6, perc: 2.5, pad: 1.12, lead: 1.19, arp: 3.2 };
+const SEND = { snare: 0.25, clap: 0.3, hat: 0.1, ohat: 0.15, perc: 0.2, lead: 0.25, arp: 0.3, pad: 0.35 };
+const PAD_SPREAD = 0.25;
+const STUDIO_GAIN = 1.8;
+const DRIFT = 0.04; // semitones
+const VEL_BRIGHT = 1.2; // octaves of cutoff per unit of velocity
+const CLICK_OF = { kick: 0.35, snare: 0.25, clap: 0.15, perc: 0.15 };
 const RESPOND = 0.75; // chance a responder rests where the lead starts a note
 const PAD_CENTER = 5; // pad voicings gather around this many semitones above the channel's key note
 const GHOST = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1]; // ghost note rows of a bar
@@ -125,6 +135,9 @@ export function compileScore(params) {
       wobblePeriod: Math.max(1, Math.round(c.wobbleSteps * sps)),
     };
   });
+
+  // Mix (`mix` = studio): level trims per role, reverb sends, stereo pads, master gain.
+  const studio = p.mix === 'studio';
 
   // Voices that listen to each other (theory composer): the lead, the bass,
   // and responders (arps and chord stabs) that leave room for the lead.
@@ -662,6 +675,7 @@ export function compileScore(params) {
       slide = midiOf(c, pattern(c, pctx)[note.from][0], pctx) - midi;
     }
     let pan = c.pan;
+    if (studio && note.vx !== undefined) pan = clamp(pan + PAD_SPREAD * (note.vx - 1.5), 0, 1); // chord voices across the stereo field
     if (echoIdx > 0) pan = echoIdx % 2 ? 0.5 + c.echoSpread / 2 : 0.5 - c.echoSpread / 2;
     const a = PI * 0.5 * clamp(pan, 0, 1);
     let damp = 1, fb = 1;
@@ -674,9 +688,21 @@ export function compileScore(params) {
       if (full && ctx.kind === BREAK) fb *= BREAK_LIFT;
     }
     if (p.groove > 0 && ACCENT[c.role]) fb *= 1 - p.groove * (1 - ACCENT[c.role][ctx.i]);
+    const trim = studio ? TRIM[c.role] || 1 : 1;
+    // Studio mix: synth notes start at their own phase and drift a few cents,
+    // and louder notes are brighter (velocity to cutoff), like real voices.
+    let drift = 0, phase = 0, bright = 1;
+    if (studio) {
+      const h = rand(seed, c.index * 16 + 6, ctx.step, echoIdx, midi);
+      if (c.melodic) {
+        drift = (h - 0.5) * 2 * DRIFT;
+        phase = rand(seed, c.index * 16 + 7, ctx.step, echoIdx, midi);
+      }
+      bright = dexp2(VEL_BRIGHT * (note.v - 0.8));
+    }
     return {
       wave: c.waveId,
-      freq: mtof(midi + c.detune / 100),
+      freq: mtof(midi + c.detune / 100 + drift),
       pitchAmt: c.pitchAmt,
       pitchDecay: c.pitchDecay,
       arp: arpFor(c, note, ctx),
@@ -695,15 +721,17 @@ export function compileScore(params) {
       release: c.release,
       gate: Math.max(1, Math.round(note.len * sps)),
       filter: c.filterId,
-      cutoff: c.cutoff * damp,
+      cutoff: c.cutoff * damp * bright,
       reso: c.reso,
       envMod: c.envMod,
       crush: c.crush,
       hold: c.hold,
       velocity: note.v * fb,
-      gainL: c.level * c.gain * dcos(a),
-      gainR: c.level * c.gain * dsin(a),
+      gainL: c.level * c.gain * trim * dcos(a),
+      gainR: c.level * c.gain * trim * dsin(a),
       noiseSeed: 0,
+      phase,
+      click: studio ? CLICK_OF[c.role] || 0 : 0,
       unison: c.unison,
       spread: c.spread,
       sub: c.sub,
@@ -715,6 +743,7 @@ export function compileScore(params) {
       wobble: c.wobble,
       wobblePeriod: c.wobblePeriod,
       duck: duckLen > 0 && c.melodic ? 1 : 0,
+      send: studio ? (SEND[c.role] || 0) * p.space : 0,
     };
   }
 
@@ -729,7 +758,7 @@ export function compileScore(params) {
       attack: gate / SR, decay: 1, sustain: 1, release: 0.05, gate,
       filter: FILTER.BP, cutoff: 300, reso: 0.6, envMod: 0, crush: 0, hold: 1, velocity: 1, gainL: g, gainR: g,
       noiseSeed: hash(seed, -3, step), unison: 1, spread: 0, sub: 0, noise: 0, drive: 0, fmRatio: 1, fmAmt: 0,
-      bursts: 0, wobble: 5.5, wobblePeriod: 2 * gate, duck: 0,
+      bursts: 0, wobble: 5.5, wobblePeriod: 2 * gate, duck: 0, send: studio ? 0.4 * p.space : 0, phase: 0, click: 0,
     };
   }
 
@@ -795,6 +824,8 @@ export function compileScore(params) {
     lookback,
     duck: p.duck,
     duckLen,
+    reverb: studio && p.space > 0,
+    gain: p.master * (studio ? STUDIO_GAIN : 1),
     stepAt: n => floorDiv(n, sps),
     stepStart: s => s * sps,
     events,

@@ -81,6 +81,8 @@ sound exactly as they did.
 | `composer` | tracker, theory | theory | `tracker`: chord roots are scale degrees and every line moves in parallel with them. `theory`: chords come from a curated progression library (see `harmony`), with chord scales (leading tones, borrowed chords), voice-led pad voicings, stab riffs through inversions, slash and pedal basses and bass approach notes, and lead phrases from a melody library in key space that snap to the chords |
 | `harmony` | auto, house, deep, techno, trance, pop, dark, jazz, modal, retro, ambient, rave, funk | auto | progression palette of the theory composer; auto draws from all. Each palette has minor and major progressions, chosen by `scale` |
 | `beat` | off, house, techno, breaks, dnb, garage, hiphop, trance, electro, disco, dubstep, chip | off | groove library: drum channels play their role's line from one of the style's one-bar grooves (accents and ghosts included), and so does a bass that is not busy with its own line (density below 0.5). A theme picks a groove, later pattern letters take related ones |
+| `mix` | raw, studio | studio | `studio`: level trims per role (measured over all genres; hats, claps and snares were far too quiet), a reverb send per role, chord voices spread across the stereo field, transient clicks on drums, per-note phase and pitch drift on synths, velocity to brightness, and a hotter master into the soft clipper. `raw`: the plain mix |
+| `space` | 0..1 | 0.4 | reverb amount (studio mix) |
 
 ## Channel
 
