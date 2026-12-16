@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>flowcast</title>
 <meta name="description" content="A generative synthesizer in your browser: procedural electronic music, bit-identical for every listener, synced to the wall clock like a radio station.">
-<meta name="theme-color" content="#e4e6e8">
+<meta name="theme-color" content="#1b1a19">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="flowcast">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -116,7 +116,7 @@
   .led { width: 5px; height: 5px; border-radius: 50%; background: #2c1a16; box-shadow: inset 0 1px 1px rgba(0,0,0,.8), 0 1px 0 rgba(255,255,255,.06); display: inline-block; }
   .touch.on .led { background: var(--green); box-shadow: 0 0 4px 1px rgba(73,255,134,.8), 0 0 12px rgba(73,255,134,.4); }
   .touch:active .led { background: var(--led); box-shadow: 0 0 4px 1px rgba(255,59,36,.8); }
-  .touchrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .touchrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .controls { display: grid; gap: 18px; align-content: start; }
 
   /* polished keys on the deck */
@@ -218,6 +218,11 @@
     #dm-clock { height: 44px; }
   }
   @media (display-mode: standalone) { .install-hint { display: none; } }
+  #update { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 50;
+    font: 500 12px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .06em; color: var(--vfd); background: #050b0b;
+    text-shadow: 0 0 6px rgba(105,245,220,.6); border: 0; border-radius: 4px; padding: 15px 24px; min-height: 0; text-transform: none;
+    box-shadow: 0 0 0 3px #b9bdc2, 0 0 0 4px rgba(0,0,0,.4), 0 14px 30px rgba(0,0,0,.5); }
+  #update[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -244,13 +249,15 @@
           <span>clock</span><span id="sync">system clock (not synced)</span>
           <span>cost</span><span id="cpu">-</span>
           <span>size</span><span id="size">-</span>
+          <span>version</span><span id="version">dev (local)</span>
         </div>
         <div id="note"></div>
       </div>
       <div class="controls">
         <div class="touchrow">
           <button id="play" class="touch"><span class="led"></span>play</button>
-          <button id="shuffle" class="touch" title="Roll a random station (a new link to share)"><span class="led"></span>shuffle</button>
+          <button id="shuffle" class="touch" title="Roll a random station in any genre (a new link to share)"><span class="led"></span>shuffle</button>
+          <button id="shuffleGenre" class="touch" title="Roll a random station in the current genre"><span class="led"></span>in genre</button>
           <button id="reset" class="touch" title="Back to the station's default settings"><span class="led"></span>reset</button>
         </div>
         <label class="pick"><span class="lbl">genre</span><span class="dmsel"><canvas class="dm"></canvas><select id="preset" title="Genre or preset"></select></span></label>
@@ -302,7 +309,7 @@
 </div>
 
 <script type="module">
-import { createPlayer, DEFAULT_PARAMS, GLOBAL_KNOBS, CHANNEL_KNOBS, PRESETS, KITS, CATEGORIES, PADS, ROLE_CATEGORIES, patchesIn, Engine, compileScore, encodeParams, decodeParams, shuffleParams, resolveParams, setKit, setPatch, isEnum, SR } from '../src/flowcast.js';
+import { createPlayer, DEFAULT_PARAMS, GLOBAL_KNOBS, CHANNEL_KNOBS, PRESETS, KITS, CATEGORIES, PADS, ROLE_CATEGORIES, patchesIn, Engine, compileScore, encodeParams, decodeParams, shuffleParams, genreOf, resolveParams, setKit, setPatch, isEnum, SR } from '../src/flowcast.js';
 
 const $ = id => document.getElementById(id);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -393,11 +400,13 @@ $('preset').onchange = () => {
   apply(true);
   renderControls();
 };
-$('shuffle').onclick = () => {
-  params = shuffleParams(crypto.getRandomValues(new Uint32Array(1))[0]);
+const roll = genre => {
+  params = shuffleParams(crypto.getRandomValues(new Uint32Array(1))[0], genre);
   apply(true);
   renderControls();
 };
+$('shuffle').onclick = () => roll();
+$('shuffleGenre').onclick = () => roll(genreOf(params));
 
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); $('copy').textContent = 'Copied'; } catch { $('share').select(); }
@@ -846,7 +855,24 @@ apply(true);
 renderControls();
 tick();
 
-if ('serviceWorker' in navigator && !local) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Updates: the service worker takes over as soon as a new build is installed.
+// A page that is already open (a home screen app resumed from the background)
+// then offers a reload instead of silently running the old version. Checked on
+// every return to the app and every half hour.
+if ('serviceWorker' in navigator && !local) {
+  let hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) $('update').hidden = false;
+    hadController = true;
+  });
+  $('update').onclick = () => location.reload();
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    const check = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    setInterval(check, 30 * 60 * 1000);
+  }).catch(() => {});
+}
 </script>
+<button id="update" hidden>New version available · tap to reload</button>
 </body>
 </html>

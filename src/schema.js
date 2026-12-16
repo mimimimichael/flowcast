@@ -239,7 +239,7 @@ export function registerCount(def) {
   return isEnum(def) ? def[1].length : Math.round(def[2] * def[3]) - Math.round(def[1] * def[3]) + 1;
 }
 
-const KNOB = Object.fromEntries([...GLOBAL_KNOBS, ...CHANNEL_KNOBS].map(d => [d[0], d]));
+export const KNOB = Object.fromEntries([...GLOBAL_KNOBS, ...CHANNEL_KNOBS].map(d => [d[0], d]));
 const SOUND = new Set(SOUND_KNOBS);
 
 /** Sound knob values of a channel's patch ({} for 'custom'). */

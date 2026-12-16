@@ -41,12 +41,14 @@ Open the demo in two browsers (or on two machines) and press *Tune in*. The
 fingerprint panel shows a checksum for every second of audio; matching
 checksums mean bit-identical output.
 
-The demo is laid out like a hardware synthesizer (rotary knobs: drag up or
-right to turn up; wheel and arrow keys work too) and is tuned for iPad in
-portrait and landscape. It is also a home screen app: on iPad or iPhone open
+The demo is styled as an 80s hi-fi unit (satin and polished aluminium,
+smoked glass, blue-green dot-matrix displays, linear faders) and is tuned for
+iPad in portrait and landscape. Tap a display to pick a genre, kit or
+instrument. Tilting the device moves the reflections (iOS asks for motion
+access on the first Play); on a desktop they follow the pointer. It is also a home screen app: on iPad or iPhone open
 the live demo in Safari, tap Share, then *Add to Home Screen*. It starts
 full screen, resumes the last station you played and works offline once
-loaded (a service worker keeps the last build; see `demo/sw.js`).
+loaded (a service worker keeps the last build; see `demo/sw.js`). The display shows the running version (commit and date); when a new deploy arrives while the app is open, a "New version available" button offers a reload.
 
 Render what the station is playing right now to a WAV file:
 

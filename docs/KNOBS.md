@@ -33,12 +33,23 @@ Presets 6 to 37 are the 32 genres (deep house to big beat), each a kit plus
 a style. They are listed with their strings in [SOUNDS.md](SOUNDS.md),
 together with all kits and patches.
 
-`shuffleParams(n)` rolls a random but musical station from a number: a
-random genre, then tempo within the genre's range, key, one of the genre's
-scales, form and feel; sometimes another kit, and single channels swapped to
-another patch for their role or to a generated one. The same `n` always gives
-the same station. The demo's Shuffle button uses a random `n` and puts the
-result in the URL.
+`shuffleParams(n, genre)` rolls a random but musical station from a number:
+a random genre (or the `genre` given, an index into `PRESETS`), then tempo
+within the genre's range, key, one of the genre's scales, form and feel;
+sometimes another kit of the same family, and single channels swapped to
+another sound for their role. The same `n` always gives the same station.
+The demo's Shuffle button uses a random `n` and puts the result in the URL;
+Shuffle genre keeps the genre `genreOf(params)` finds for the current
+station.
+
+Shuffle only makes swaps that fit. A sound may not bring a style the genre
+lacks (chip, lofi or organic sounds), and by the measurements in
+`src/fit.js` it must behave like the sound it replaces: it may not choke
+(sound in under 70% of the time the old one did), add low-end mud or get
+much harsher. Each swap is level-matched to the sound it replaces.
+`npm run fit` (scripts/fit.js) renders every swappable sound solo in each
+role in a few reference genres and rewrites that table; run it after adding
+or changing patches. By hand, every combination stays possible.
 
 Presets (`src/presets.js`), patch names and kit names are append-only: a
 string refers to them by index. Until 1.0 the format may still change.
