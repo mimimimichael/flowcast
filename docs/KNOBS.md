@@ -78,7 +78,7 @@ sound exactly as they did.
 | `duckTime` | 0.05..1 | 0.25 | seconds the sidechain takes to recover after a kick |
 | `motif` | 0..1 | 1 | bass, lead and chord stabs build their patterns from short motif cells: a cell, then repeats and variations of it (sequenced, inverted, shifted), with open endings and an answer on the root; pattern A carries a hook that returns for three themes. Higher = more literal repetition; 0 = free random lines |
 | `groove` | 0..1 | 1 | accent patterns per role (offbeat hats, backbeat, downbeats), ghost notes on the snare, and micro-timing: laid-back snares and claps, pushed percussion, hat jitter |
-| `composer` | tracker, theory | theory | `tracker`: chord roots are scale degrees and every line moves in parallel with them. `theory`: chords come from a curated progression library (see `harmony`), with chord scales (leading tones, borrowed chords), voice-led pad voicings, stab riffs through inversions, slash and pedal basses and bass approach notes |
+| `composer` | tracker, theory | theory | `tracker`: chord roots are scale degrees and every line moves in parallel with them. `theory`: chords come from a curated progression library (see `harmony`), with chord scales (leading tones, borrowed chords), voice-led pad voicings, stab riffs through inversions, slash and pedal basses and bass approach notes, and lead phrases from a melody library in key space that snap to the chords |
 | `harmony` | auto, house, deep, techno, trance, pop, dark, jazz, modal, retro, ambient, rave, funk | auto | progression palette of the theory composer; auto draws from all. Each palette has minor and major progressions, chosen by `scale` |
 
 ## Channel

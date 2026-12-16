@@ -33,6 +33,7 @@ import { hash, rand, seedOf } from './prng.js';
 import { mtof, dsin, dcos, dexp2, clamp, PI } from './math.js';
 import { SCALES, PROGRESSIONS, ARPS, RHYTHMS, resolveParams } from './schema.js';
 import { paletteFor, chordScale, voiceLead } from './harmony.js';
+import { MELODY_RHYTHMS, MELODY_CONTOURS, rhythmCell } from './melody.js';
 
 export { SCALES, PROGRESSIONS, FORMS, ARPS, ROLES, RHYTHMS, DEFAULT_PARAMS, resolveParams } from './schema.js';
 
@@ -303,7 +304,8 @@ export function compileScore(params) {
           if (mode === 0) idx = hits % n;
           else if (mode === 1) idx = n - 1 - (hits % n);
           else { const m = hits % (2 * n - 2); idx = m < n ? m : 2 * n - 2 - m; }
-          notes = [{ d: tones[idx], v, len: c.gate }];
+          // theory: the chord's own tones (root, third, fifth, 7th or octave)
+          notes = [theory ? { d: 0, ct: idx, v, len: c.gate } : { d: tones[idx], v, len: c.gate }];
           break;
         }
         case 'pad': {
@@ -337,6 +339,7 @@ export function compileScore(params) {
   // A of a theme plays the station's hook, which comes back for HOOK_THEMES
   // themes; other letters and variation rows get their own cells.
   function motifPattern(c, key) {
+    if (theory && c.role === 'lead') return phrasePattern(c, key);
     const cellRows = patRows <= 32 ? patRows / 2 : 16;
     const n = patRows / cellRows;
     let mkey = key;
@@ -372,6 +375,79 @@ export function compileScore(params) {
       }
     }
     return rows;
+  }
+
+  const rhythmCounts = rows => MELODY_RHYTHMS.map((_, i) => rhythmCell(i, rows).length);
+  const RCOUNT = { 8: rhythmCounts(8), 16: rhythmCounts(16) };
+  const CLEAP = MELODY_CONTOURS.map(ct => ct.reduce((m, x, i) => (i ? Math.max(m, Math.abs(x - ct[i - 1])) : 0), 0));
+
+  // Theory lead: a phrase from the melody library. A rhythm cell close to the
+  // channel's density and a contour, in scale steps of the key; cells repeat
+  // and vary like motifPattern. Odd cells end on the 2nd or 5th (a half
+  // cadence), the last on the tonic. Notes keep key degrees (`kd`); midiOf
+  // snaps them to the chord when they play.
+  function phrasePattern(c, key) {
+    const cellRows = patRows <= 32 ? patRows / 2 : 16;
+    const n = patRows / cellRows;
+    let mkey = key;
+    if (key >= 0 && key % 16 === 0) mkey = 0x100000 + floorDiv(key / 16, HOOK_THEMES);
+    const ch = c.index * 16;
+    const pick = (k, len) => floorDiv(rand(seed, ch + k, mkey, 0) * len, 1);
+    const counts = RCOUNT[cellRows];
+    const target = clamp(Math.round(cellRows * (c.pulses / c.steps + 0.6 * c.density * p.density)), 2, cellRows);
+    const cand = counts.map((_, i) => i)
+      .sort((a, b) => Math.abs(counts[a] - target) - Math.abs(counts[b] - target) || a - b).slice(0, 6);
+    let rhythm = rhythmCell(cand[pick(1, cand.length)], cellRows);
+    if (c.grid) {
+      // a channel with a fixed rhythm grid keeps it
+      const on = [];
+      for (let r = 0; r < cellRows; r++) if (c.grid[r % 16]) on.push(r);
+      if (on.length) rhythm = on.map((r, j) => ({ r, len: Math.min(c.gate, (on[j + 1] ?? cellRows) - r) }));
+    }
+    // a contour whose biggest leap fits the channel's `leap`
+    const want = 1 + 5 * c.leap;
+    const ccand = CLEAP.map((_, i) => i).sort((a, b) => Math.abs(CLEAP[a] - want) - Math.abs(CLEAP[b] - want) || a - b).slice(0, 12);
+    const contour = MELODY_CONTOURS[ccand[pick(2, ccand.length)]];
+    const start = [0, 2, 4][pick(3, 3)];
+    const lo = -floorDiv(c.range, 3), hi = c.range - floorDiv(c.range, 3);
+    const fold = x => { while (x > hi || x < lo) x = x > hi ? 2 * hi - x : 2 * lo - x; return x; };
+    const cl = contour.length;
+    const line = rhythm.map((o, j) => fold(start + contour[j % cl] + floorDiv(j, cl) * (contour[cl - 1] - contour[0])));
+    const rows = new Array(patRows).fill(null);
+    const change = 0.2 + 0.6 * (1 - p.motif);
+    const nearest = (x, opts) => opts.reduce((b, o) => (Math.abs(o - x) < Math.abs(b - x) ? o : b));
+    for (let k = 0; k < n; k++) {
+      let shift = 0, flip = false, rot = 0;
+      if (k > 0 && rand(seed, ch + 12, mkey, k) < change) {
+        const t = floorDiv(rand(seed, ch + 13, mkey, k) * 4, 1);
+        if (t === 3) rot = 2;
+        else if (t === 2) flip = true;
+        else shift = t === 0 ? 2 : -1;
+      }
+      let last = null;
+      rhythm.forEach((o, j) => {
+        const r = mod(o.r + rot + c.rotate, cellRows);
+        const kd = fold((flip ? 2 * line[0] - line[j] : line[j]) + shift);
+        const nt = { d: 0, kd, s: r % 4 === 0 || o.len >= 4 ? 1 : 0, v: r % 4 === 0 ? 0.9 : 0.75, len: Math.max(o.len, Math.min(c.gate, 2)) };
+        rows[k * cellRows + r] = [nt];
+        if (!last || r > last.r) last = { r, nt };
+      });
+      if (last && (k === n - 1 || k % 2 === 1)) {
+        const nt = last.nt, L7 = L;
+        nt.kd = k === n - 1 ? nearest(nt.kd, [-L7, 0, L7]) : nearest(nt.kd, [1, 4, L7 + 1, 4 - L7]);
+        nt.s = 0; // a cadence note keeps its degree unless it clashes
+      }
+    }
+    return rows;
+  }
+
+  /** Nearest pitch (semitones above the key) to `x` whose pitch class is in `pcs`. */
+  function snap(x, pcs) {
+    for (let d = 0; d <= 6; d++) {
+      if (pcs.includes(mod(x - d, 12))) return x - d;
+      if (pcs.includes(mod(x + d, 12))) return x + d;
+    }
+    return x;
   }
 
   // Glide links and monophonic note cutting, applied after variation.
@@ -456,6 +532,15 @@ export function compileScore(params) {
       // a voice of the pad's voicing; `sh` moves through the inversions
       const v = h.voicing[k], n = v.length, j = note.vx + note.sh;
       return base + v[mod(j, n)] + 12 * floorDiv(j, n);
+    }
+    if (note.kd !== undefined) {
+      // a key-space melody note: strong notes on chord tones, others on the chord scale
+      const pcs = note.s ? ch.tones.map(t => t % 12) : h.cs[k];
+      return base + snap(semis(note.kd), pcs);
+    }
+    if (note.ct !== undefined) {
+      const t = ch.tones, n = t.length;
+      return base + t[note.ct % n] + 12 * floorDiv(note.ct, n) + (ch.root > 6 ? -12 : 0);
     }
     if (c.role === 'bass') {
       const nk = (k + 1) % h.prog.chords.length;
