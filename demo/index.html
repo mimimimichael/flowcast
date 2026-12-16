@@ -274,6 +274,10 @@
     #drums { grid-template-columns: repeat(2, 1fr); }
   }
   @media (display-mode: standalone) { .install-hint { display: none; } }
+  #update { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 50;
+    font: 500 12px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .06em; color: #f4f5f6; background: #141517;
+    border: 0; border-radius: 999px; padding: 14px 22px; min-height: 0; box-shadow: 0 10px 30px rgba(0,0,0,.4); text-transform: none; }
+  #update[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -304,6 +308,7 @@
             <span>clock</span><span id="sync">system clock (not synced)</span>
             <span>cost</span><span id="cpu">-</span>
             <span>size</span><span id="size">-</span>
+            <span>version</span><span id="version">dev (local)</span>
           </div>
           <div id="note"></div>
         </div>
@@ -844,7 +849,24 @@ apply(true);
 renderControls();
 tick();
 
-if ('serviceWorker' in navigator && !local) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Updates: the service worker takes over as soon as a new build is installed.
+// A page that is already open (a home screen app resumed from the background)
+// then offers a reload instead of silently running the old version. Checked on
+// every return to the app and every half hour.
+if ('serviceWorker' in navigator && !local) {
+  let hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) $('update').hidden = false;
+    hadController = true;
+  });
+  $('update').onclick = () => location.reload();
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    const check = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    setInterval(check, 30 * 60 * 1000);
+  }).catch(() => {});
+}
 </script>
+<button id="update" hidden>New version available · tap to reload</button>
 </body>
 </html>

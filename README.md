@@ -46,7 +46,7 @@ right to turn up; wheel and arrow keys work too) and is tuned for iPad in
 portrait and landscape. It is also a home screen app: on iPad or iPhone open
 the live demo in Safari, tap Share, then *Add to Home Screen*. It starts
 full screen, resumes the last station you played and works offline once
-loaded (a service worker keeps the last build; see `demo/sw.js`).
+loaded (a service worker keeps the last build; see `demo/sw.js`). The display shows the running version (commit and date); when a new deploy arrives while the app is open, a "New version available" button offers a reload.
 
 Render what the station is playing right now to a WAV file:
 

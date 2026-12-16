@@ -11,6 +11,7 @@
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
 import { marked } from 'marked';
 import { createHash } from 'node:crypto';
+import { execSync } from 'node:child_process';
 
 const root = new URL('..', import.meta.url).pathname;
 const out = root + '_site/';
@@ -30,17 +31,28 @@ const replace = (from, to) => {
 // page in its cache can never pair it with today's engine, or vice versa.
 const build = createHash('sha256').update(readFileSync(out + 'flowcast.js')).digest('hex').slice(0, 10);
 replace("from '../src/flowcast.js'", `from './flowcast.js?v=${build}'`);
-replace('<span id="build"></span>', `<span id="build">build ${build}</span>`);
+// The version on screen: commit and its date (UTC), so a reload shows at a
+// glance whether the new deploy arrived.
+const git = cmd => { try { return execSync(`git ${cmd}`, { cwd: root, encoding: 'utf8' }).trim(); } catch { return ''; } };
+const commit = (process.env.GITHUB_SHA || git('rev-parse HEAD') || 'unknown').slice(0, 7);
+const when = (git('log -1 --format=%cI') || new Date().toISOString());
+const stamp = new Date(when).toISOString().slice(0, 16).replace('T', ' ');
+const version = `${commit} · ${stamp} UTC`;
+replace('<span id="build"></span>', `<span id="build">${version}</span>`);
+replace('<span id="version">dev (local)</span>', `<span id="version">${version}</span>`);
 replace('href="../docs/ENGINE.md"', 'href="docs/"');
 replace('href="embed.html"', 'href="embed/"');
 writeFileSync(out + 'index.html', demo);
+// The service worker's cache is named after everything the app serves, so a
+// change to the page alone also counts as a new version.
+const release = createHash('sha256').update(demo).update(readFileSync(out + 'flowcast.js')).digest('hex').slice(0, 10);
 
 // Home screen app: manifest, icons and a service worker whose cache is named
 // after the build, so a new deploy replaces the offline copy.
 mkdirSync(out + 'icons', { recursive: true });
 for (const f of ['manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png']) copyFileSync(root + 'demo/' + f, out + f);
 let sw = readFileSync(root + 'demo/sw.js', 'utf8');
-for (const [from, to] of [["const VERSION = 'dev';", `const VERSION = '${build}';`], ["const SHELL = ['./',", `const SHELL = ['./', './flowcast.js?v=${build}',`]]) {
+for (const [from, to] of [["const VERSION = 'dev';", `const VERSION = '${release}';`], ["const SHELL = ['./',", `const SHELL = ['./', './flowcast.js?v=${build}',`]]) {
   if (!sw.includes(from)) throw new Error(`site: "${from}" not found in demo/sw.js`);
   sw = sw.replace(from, to);
 }
