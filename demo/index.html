@@ -36,6 +36,13 @@
   .globals label { margin-right: 14px; display: inline-block; margin-bottom: 6px; }
   .scroll { overflow-x: auto; }
   .note { color: var(--warn); min-height: 1.4em; }
+  .parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; margin-top: 8px; }
+  .part { border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
+  .part h3 { margin: 0 0 6px; font-size: 13px; font-weight: 400; color: var(--acc); }
+  .part label, #drums label { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 3px 0; }
+  .part input[type=range], #drums input[type=range] { width: 110px; accent-color: var(--acc); }
+  .part select { max-width: 170px; }
+  .off { opacity: .45; }
 </style>
 </head>
 <body>
@@ -79,12 +86,23 @@
 
   <div class="panel scroll" style="margin-top:16px"><pre id="tracker"></pre></div>
 
+  <div class="row" style="margin-top:16px">
+    <div class="panel grow">
+      <div class="k">DRUM TRACK: one kit, a pad per lane</div>
+      <table id="drums"></table>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:16px">
+    <div class="k">PARTS: an instrument per musical job, with four macros</div>
+    <div id="parts" class="parts"></div>
+  </div>
+
   <div class="panel globals" style="margin-top:16px" id="globals"></div>
-  <div class="panel scroll" style="margin-top:16px"><table id="channels"></table></div>
+  <details class="panel scroll" style="margin-top:16px"><summary class="k">all knobs (expert)</summary><table id="channels"></table></details>
 </main>
 
 <script type="module">
-import { createPlayer, DEFAULT_PARAMS, GLOBAL_KNOBS, CHANNEL_KNOBS, PRESETS, KITS, Engine, compileScore, encodeParams, decodeParams, shuffleParams, resolveParams, setKit, setPatch, isEnum, SR } from '../src/flowcast.js';
+import { createPlayer, DEFAULT_PARAMS, GLOBAL_KNOBS, CHANNEL_KNOBS, PRESETS, KITS, CATEGORIES, PADS, ROLE_CATEGORIES, patchesIn, Engine, compileScore, encodeParams, decodeParams, shuffleParams, resolveParams, setKit, setPatch, isEnum, SR } from '../src/flowcast.js';
 
 const $ = id => document.getElementById(id);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -304,7 +322,8 @@ const ORDER = ['role', 'patch', 'patchSeed', 'gain', 'on', 'rhythm', 'pulses', '
   'octave', 'note', 'detune', 'arp', 'arpDir', 'arpSpeed', 'glide', 'glideTime', 'vibDepth', 'vibRate', 'vibDelay', 'pitchAmt', 'pitchDecay',
   'wave', 'pw', 'pwmDepth', 'pwmRate', 'unison', 'spread', 'sub', 'noise', 'fmRatio', 'fmAmt',
   'attack', 'decay', 'sustain', 'release', 'bursts', 'filter', 'cutoff', 'reso', 'envMod', 'wobble', 'wobbleSteps',
-  'drive', 'crush', 'hold', 'level', 'pan', 'echo', 'echoSteps', 'echoFeedback', 'echoSpread', 'echoDamp'];
+  'model', 'tone', 'drive', 'crush', 'hold', 'level', 'pan', 'echo', 'echoSteps', 'echoFeedback', 'echoSpread', 'echoDamp',
+  'bright', 'motion', 'grit', 'wet'];
 const KNOB_ORDER = ORDER.map(name => CHANNEL_KNOBS.findIndex(d => d[0] === name));
 if (KNOB_ORDER.includes(-1) || KNOB_ORDER.length !== CHANNEL_KNOBS.length) console.warn('demo: knob table order is out of date');
 const LOADS = ['role', 'patch', 'patchSeed'];
@@ -325,7 +344,59 @@ function readControl(def, el) {
   return isEnum(def) ? el.value : Number(el.value);
 }
 
+// ---- drum track and parts ---------------------------------------------------
+const DRUM_ROLES = { kick: 1, snare: 1, clap: 1, hat: 1, ohat: 1, perc: 1 };
+const PAD_NAMES = { kick: 'kick', snare: 'snare', clap: 'clap', hat: 'closed hat', ohat: 'open hat / ride', perc: 'percussion' };
+const MACROS = [['bright', 'Tone'], ['motion', 'Motion'], ['grit', 'Grit'], ['wet', 'Space']];
+const KNOB = Object.fromEntries(CHANNEL_KNOBS.map(d => [d[0], d]));
+// An instrument picker: the categories that suit the role first, then the rest.
+function instrumentSelect(c, i) {
+  const own = ROLE_CATEGORIES[c.role] || [];
+  const cats = DRUM_ROLES[c.role] ? [...own, ...PADS.filter(x => !own.includes(x))] : [...own, ...CATEGORIES.filter(x => !own.includes(x))];
+  const opt = n => `<option value="${n}" ${n === c.patch ? 'selected' : ''}>${n}</option>`;
+  return `<select data-patch="${i}"><option value="kit" ${c.patch === 'kit' ? 'selected' : ''}>kit: ${KITS.find(k => k.name === params.kit)[c.role] || '-'}</option>` +
+    cats.map(cat => `<optgroup label="${cat}${own.includes(cat) ? '' : ' (other)'}">${patchesIn(cat).map(opt).join('')}</optgroup>`).join('') +
+    (c.patch === 'gen' || c.patch === 'custom' ? opt(c.patch) : '') + '</select>';
+}
+function slider(name, label, c, i) {
+  const [, lo, hi, div] = KNOB[name];
+  return `<label>${label} <input type="range" data-ch="${i}" data-name="${name}" min="${lo}" max="${hi}" step="${1 / div}" value="${c[name]}"></label>`;
+}
+function renderTracks() {
+  let drums = '<tr><th>pad</th><th>on</th><th>sound</th><th>rhythm</th><th>level</th><th>Tone</th><th>Space</th></tr>';
+  let parts = '';
+  params.channels.forEach((c, i) => {
+    if (DRUM_ROLES[c.role]) {
+      drums += `<tr class="${c.on ? '' : 'off'}"><td>${PAD_NAMES[c.role]}</td><td><input type="checkbox" data-on="${i}" ${c.on ? 'checked' : ''}></td>` +
+        `<td>${instrumentSelect(c, i)}</td><td>${control(KNOB.rhythm, c.rhythm, `data-ch="${i}" data-name="rhythm"`)}</td>` +
+        `<td>${slider('level', '', c, i)}</td><td>${slider('bright', '', c, i)}</td><td>${slider('wet', '', c, i)}</td></tr>`;
+    } else {
+      parts += `<div class="part ${c.on ? '' : 'off'}"><h3><input type="checkbox" data-on="${i}" ${c.on ? 'checked' : ''}> part ${i + 1}: ${c.role}</h3>` +
+        `<label>instrument ${instrumentSelect(c, i)}</label>` + slider('level', 'Level', c, i) +
+        MACROS.map(([n, l]) => slider(n, l, c, i)).join('') + '</div>';
+    }
+  });
+  $('drums').innerHTML = drums.includes('<td>') ? drums : '<tr><td class="k">no drums in this station</td></tr>';
+  $('parts').innerHTML = parts;
+  for (const root of [$('drums'), $('parts')]) {
+    root.querySelectorAll('[data-patch]').forEach(el => {
+      el.onchange = () => { params = setPatch(params, +el.dataset.patch, el.value); apply(true); renderControls(); };
+    });
+    root.querySelectorAll('[data-on]').forEach(el => {
+      el.onchange = () => { params.channels[el.dataset.on].on = el.checked; apply(true); renderControls(); };
+    });
+    root.querySelectorAll('[data-name]').forEach(el => {
+      el.oninput = () => {
+        const def = KNOB[el.dataset.name];
+        params.channels[el.dataset.ch][def[0]] = readControl(def, el);
+        apply(def[0] === 'rhythm');
+      };
+    });
+  }
+}
+
 function renderControls() {
+  renderTracks();
   const gl = $('globals');
   gl.innerHTML = `<label>seed <input type="text" id="seed" value="${params.seed.replace(/"/g, '&quot;')}"></label>` +
     GLOBAL_KNOBS.map((def, k) => `<label>${def[0]} ${control(def, params[def[0]], `data-g="${k}"`)}</label>`).join('');

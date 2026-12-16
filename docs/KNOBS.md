@@ -116,6 +116,10 @@ Up to 8 channels. Defaults below are for a channel the preset does not set.
 | `gain` | 0..4 | 1 | loudness trim of the patch (patches are calibrated so a swap keeps the mix) |
 | `model` | 0..15 | 0 | body of `modal`, registration of `organ` (see `wave`) |
 | `tone` | 0..1 | 0.5 | pick hardness (`pluck`), mallet hardness (`modal`), percussion (`organ`), vowel (`formant` filter) |
+| `bright` | -1..1 | 0 | macro **Tone**: shifts the filter cutoff by up to two octaves and the `tone` knob by 0.4. Macros sit on top of the patch, so a patch swap keeps them |
+| `motion` | 0..1 | 0 | macro **Motion**: adds vibrato (up to a quarter semitone) and a slow filter sweep (two bars, or speeds up the patch's own `wobble`) |
+| `grit` | 0..1 | 0 | macro **Grit**: adds drive into the soft clipper |
+| `wet` | 0..1 | 0 | macro **Space**: more reverb send for this part (studio mix, scaled by `space`) |
 
 ### Pitch
 
