@@ -3,6 +3,7 @@
 //   flowcast.js   dist bundle
 //   embed.js, embed.esm.js   the <flowcast-player> embed (loads flowcast.js)
 //   embed/        embed examples
+//   manifest.webmanifest, icons/, sw.js   the home screen app (PWA)
 //   docs/         README + docs/ENGINE.md + docs/KNOBS.md rendered to HTML
 //
 //   npm run build && npm run site
@@ -33,6 +34,17 @@ replace('<span id="build"></span>', `<span id="build">build ${build}</span>`);
 replace('href="../docs/ENGINE.md"', 'href="docs/"');
 replace('href="embed.html"', 'href="embed/"');
 writeFileSync(out + 'index.html', demo);
+
+// Home screen app: manifest, icons and a service worker whose cache is named
+// after the build, so a new deploy replaces the offline copy.
+mkdirSync(out + 'icons', { recursive: true });
+for (const f of ['manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png']) copyFileSync(root + 'demo/' + f, out + f);
+let sw = readFileSync(root + 'demo/sw.js', 'utf8');
+for (const [from, to] of [["const VERSION = 'dev';", `const VERSION = '${build}';`], ["const SHELL = ['./',", `const SHELL = ['./', './flowcast.js?v=${build}',`]]) {
+  if (!sw.includes(from)) throw new Error(`site: "${from}" not found in demo/sw.js`);
+  sw = sw.replace(from, to);
+}
+writeFileSync(out + 'sw.js', sw);
 
 const embedPage = readFileSync(root + 'demo/embed.html', 'utf8');
 if (!embedPage.includes('src="../dist/embed.js"')) throw new Error('site: embed script tag not found in demo/embed.html');

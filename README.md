@@ -41,6 +41,13 @@ Open the demo in two browsers (or on two machines) and press *Tune in*. The
 fingerprint panel shows a checksum for every second of audio; matching
 checksums mean bit-identical output.
 
+The demo is laid out like a hardware synthesizer (rotary knobs: drag up or
+right to turn up; wheel and arrow keys work too) and is tuned for iPad in
+portrait and landscape. It is also a home screen app: on iPad or iPhone open
+the live demo in Safari, tap Share, then *Add to Home Screen*. It starts
+full screen, resumes the last station you played and works offline once
+loaded (a service worker keeps the last build; see `demo/sw.js`).
+
 Render what the station is playing right now to a WAV file:
 
 ```sh
@@ -127,6 +134,7 @@ See [docs/ENGINE.md](docs/ENGINE.md). In short:
 | `npm run render` | offline render to WAV (optionally of a parameter string) |
 | `npm run site` | assemble the GitHub Pages site in `_site/` (after `build`) |
 | `npm run docs:sounds` | regenerate docs/SOUNDS.md from the library |
+| `node scripts/icons.js` | render the app icons in `demo/icons/` from `icon.svg` |
 
 Browser tests need Playwright with Chromium available.
 
