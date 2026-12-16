@@ -69,7 +69,7 @@ const rowsOf = (score, from, n) => Array.from({ length: n }, (_, k) => JSON.stri
 
 test('variation 0 repeats a pattern exactly, variation 1 does not', () => {
   // form A, one pattern per section: every section of a theme plays the same pattern
-  const base = { ...DEFAULT_PARAMS, form: 'A', patternBars: 2, sectionBars: 2, evolve: 4, progression: 4,
+  const base = { ...DEFAULT_PARAMS, drift: 0, form: 'A', patternBars: 2, sectionBars: 2, evolve: 4, progression: 4,
     channels: DEFAULT_PARAMS.channels.map(c => ({ ...c, presence: 1, fill: 0 })) };
   const start = 16 * 8 * 100; // theme boundary (8 bars of 16 rows per theme)
   const loop = compileScore({ ...base, variation: 0 });
@@ -99,7 +99,7 @@ test('every knob has an audible effect', () => {
     note: { role: 'kick' }, rotate: { pulses: 3 }, steps: { pulses: 5 }, patchSeed: { patch: 'gen' },
     spread: { unison: 3 }, fmAmt: { wave: 'sine' }, model: { wave: 'modal' }, tone: { wave: 'pluck' }, fmRatio: { wave: 'sine', fmAmt: 2 }, wobbleSteps: { wobble: 2 },
   };
-  const base = { ...DEFAULT_PARAMS, bpm: 180, sectionBars: 4, evolve: 1, variation: 0.3, swing: 0.2 };
+  const base = { ...DEFAULT_PARAMS, bpm: 180, sectionBars: 4, evolve: 1, variation: 0.3, swing: 0.2, drift: 0 };
   const sps = compileScore(base).sps;
   const n0 = (16 * 4 * 3000 + 16) * sps; // bars 2-4 of a section
   const frames = 3 * 16 * sps;
@@ -116,6 +116,7 @@ test('every knob has an audible effect', () => {
     beat: { channels: [kickCh, { role: 'hat', patch: 'kit' }, lead] },
     // kits share some patches: compare a role that differs between them
     kit: { channels: [lead, { role: 'bass', patch: 'kit' }] },
+    driftRate: { drift: 0.6 }, swapRate: { drift: 0.6, seed: 'swaps', channels: [lead, { role: 'pad', patch: 'kit' }, { role: 'arp', patch: 'kit' }, { role: 'bass', patch: 'kit' }, { role: 'hat', patch: 'kit' }, { role: 'perc', patch: 'kit' }, { role: 'pad', patch: 'kit', octave: 4 }] },
     // the conductor layers a band: it needs channels beyond the core
     conduct: { channels: [kickCh, { role: 'hat', patch: 'kit' }, { role: 'pad', patch: 'kit' }, { role: 'arp', patch: 'kit' }, lead] },
   };

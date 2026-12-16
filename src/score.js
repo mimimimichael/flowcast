@@ -73,7 +73,12 @@ const RESPOND = 0.75;
 // Conductor.
 const PLAN_CANDIDATES = 8;
 const KEY_MOVES = [5, -5, 7, 2, -2, 3];
-const SWAP_ROLES = { lead: 1, arp: 1, pad: 1 }; // chance a responder rests where the lead starts a note
+const SWAP_ROLES = { lead: 1, arp: 1, pad: 1 };
+// The drift field also swaps these, hard on the first beat of an arc (a DJ's
+// EQ swap) where melodic parts crossfade.
+const DRIFT_SWAP = { bass: 0.25, hat: 0.3, ohat: 0.3, perc: 0.35 };
+const XFADE_BARS = 16; // crossfade of a melodic part into its new sound
+const MUTE_ROLES = { snare: 1, clap: 1, hat: 1, ohat: 1, perc: 1, lead: 1, arp: 1, pad: 1 }; // chance a responder rests where the lead starts a note
 const PAD_CENTER = 5; // pad voicings gather around this many semitones above the channel's key note
 const GHOST = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1]; // ghost note rows of a bar
 const GHOST_VEL = 0.3;
@@ -178,12 +183,44 @@ export function compileScore(params) {
   const conduct = p.conduct > 0 && full;
   const planCache = new Map();
   const CORE = { kick: 1, bass: 1 };
+  const drift = p.drift;
+
+  // ---- the drift field (`drift`) --------------------------------------------
+  // Smooth seeded value noise: a random walk a listener can join anywhere,
+  // since its value at a step is computed from the step alone.
+  function wander(key, step, bars) {
+    const x = step * p.driftRate / (bars * STEPS_PER_BAR);
+    const i = floorDiv(x, 1), f = x - i, s = f * f * (3 - 2 * f);
+    const a = rand(seed, -20, key, i), b = rand(seed, -20, key, i + 1);
+    return 2 * (a + (b - a) * s) - 1;
+  }
+  // Three walks on cycles that never line up (8, 21 and 55 bars).
+  const drifted = (key, step) => 0.5 * wander(key, step, 8) + 0.33 * wander(key + 1, step, 21) + 0.17 * wander(key + 2, step, 55);
+  /** A part's macros and level at a step: its own setting plus the drift. */
+  function macrosAt(c, step) {
+    if (drift <= 0) return { bright: c.bright, motion: c.motion, grit: c.grit, wet: c.wet, level: 1 };
+    const k = 1000 + c.index * 16;
+    return {
+      bright: clamp(c.bright + 0.5 * drift * drifted(k, step), -1, 1),
+      motion: c.melodic ? clamp(c.motion + 0.5 * drift * (drifted(k + 3, step) + 0.2), 0, 1) : c.motion,
+      grit: clamp(c.grit + 0.3 * drift * drifted(k + 6, step), 0, 1),
+      wet: clamp(c.wet + 0.4 * drift * (drifted(k + 9, step) + 0.4), 0, 1),
+      level: dexp2(0.35 * drift * drifted(k + 12, step)), // a hand on the fader, about +-1.5 dB
+    };
+  }
+  /** Mute jam: a part sits out a few bars now and then (bar-aligned). */
+  function jamMuted(c, step) {
+    if (drift <= 0 || !MUTE_ROLES[c.role]) return false;
+    const bar = floorDiv(step, STEPS_PER_BAR) * STEPS_PER_BAR;
+    return wander(2000 + c.index, bar, 13) < -0.85 + 0.4 * drift;
+  }
+
   const LIFT = { trance: 1, pop: 1, rave: 1, retro: 1 };
 
   // Patches a melodic channel may switch to: what the kits use for its role,
   // with a release no longer than lookback allows.
   function swapRelease(c) {
-    return conduct && SWAP_ROLES[c.role] ? Math.max(c.release * 1.5, 0.3) : c.release;
+    return conduct && (SWAP_ROLES[c.role] || (drift > 0 && DRIFT_SWAP[c.role])) ? Math.max(c.release * 1.5, 0.3) : c.release;
   }
   function swapCandidates(c) {
     const out = [];
@@ -247,10 +284,22 @@ export function compileScore(params) {
     const shift = arc % 2 && kr(1) < 0.5 * p.conduct ? KEY_MOVES[floorDiv(kr(2) * KEY_MOVES.length, 1)] : 0;
     best.shift = best.kinds.map(() => shift);
     if (LIFT[p.harmony] && kr(3) < 0.35 * p.conduct) best.shift[E - 1] += kr(4) < 0.5 ? 1 : 2;
-    // a new sound for one melodic channel
     best.swap = new Map();
+    if (drift > 0) {
+      // the drift field: every part may wear another sound for this arc,
+      // melodic parts more often than the groove
+      for (const c of on) {
+        const chance = p.swapRate * p.conduct * (SWAP_ROLES[c.role] ? 0.9 : 1.6 * (DRIFT_SWAP[c.role] || 0));
+        if (!(rand(seed, -21, arc, c.index) < chance)) continue;
+        const cand = swapCandidates(c);
+        if (!cand.length) continue;
+        const name = cand[floorDiv(rand(seed, -22, arc, c.index) * cand.length, 1)];
+        best.swap.set(c.index, makeChan(setPatch(p, c.index, name).channels[c.index], c.index));
+      }
+    }
+    // a new sound for one melodic channel
     const swappable = on.filter(c => SWAP_ROLES[c.role]);
-    if (swappable.length && kr(5) < 0.5 * p.conduct) {
+    if (drift <= 0 && swappable.length && kr(5) < 0.5 * p.conduct) {
       const c = swappable[floorDiv(kr(6) * swappable.length, 1)];
       const cand = swapCandidates(c);
       if (cand.length) {
@@ -262,6 +311,11 @@ export function compileScore(params) {
     if (planCache.size >= CACHE_LIMIT) planCache.clear();
     planCache.set(arc, plan);
     return plan;
+  }
+
+  /** The channel as it sounds in an arc (its home sound or the arc's swap). */
+  function soundAt(c, arc) {
+    return conduct ? planOf(arc).swap.get(c.index) || c : c;
   }
 
   function bits(m) {
@@ -705,6 +759,7 @@ export function compileScore(params) {
       // still sits out sections by its own presence
       if (conduct && (planOf(floorDiv(ctx.section, arcLen)).layers[mod(ctx.section, arcLen)] >> c.index & 1) === 0) return false;
     }
+    if (ctx.kind === GROOVE && ctx.q < 0 && jamMuted(c, ctx.step)) return false;
     return presentIn(c, ctx.section);
   }
 
@@ -715,7 +770,18 @@ export function compileScore(params) {
       if (ctx.i % (ctx.q < 0.5 ? 4 : ctx.q < 0.75 ? 2 : 1)) return null;
       return [{ m: c.drumNote, v: 0.35 + 0.65 * ctx.q, len: c.gate }];
     }
-    const notes = pattern(c, ctx)[ctx.row];
+    let notes;
+    if (drift > 0 && (c.role === 'arp' || c.role === 'perc')) {
+      // mutation: every four bars the line may shift by a step or three
+      const w = floorDiv(ctx.step * p.driftRate, 4 * STEPS_PER_BAR);
+      const sh = rand(seed, -23, c.index, w) < 0.5 * drift ? 1 + floorDiv(rand(seed, -24, c.index, w) * 3, 1) : 0;
+      const pat = pattern(c, ctx);
+      notes = pat[mod(ctx.row - sh, pat.length)];
+    } else notes = pattern(c, ctx)[ctx.row];
+    if (notes && drift > 0 && ctx.i % 4 !== 0 && (c.role === 'hat' || c.role === 'ohat' || c.role === 'perc' || c.role === 'arp')) {
+      // mutation: thinning, waxing and waning, never on the beat
+      if (rand(seed, -25, c.index, ctx.step) < 0.4 * drift * Math.max(0, wander(3000 + c.index, ctx.step, 11))) return null;
+    }
     if (notes && theory && c.responds && leadCh && active(leadCh, ctx) && pattern(leadCh, ctx)[ctx.row] &&
         rand(seed, c.index * 16 + 5, ctx.theme * 16 + ctx.letter, ctx.row) < RESPOND) {
       return null; // call and response: answer in the lead's gaps
@@ -784,8 +850,9 @@ export function compileScore(params) {
     return arpOrder(offs, c.arpDir);
   }
 
-  function voiceSpec(c, note, ctx, echoIdx) {
-    if (conduct) c = planOf(floorDiv(ctx.section, arcLen)).swap.get(c.index) || c; // the conductor's sound swap
+  function voiceSpec(c, note, ctx, echoIdx, sound) {
+    c = sound || soundAt(c, floorDiv(ctx.section, arcLen)); // the conductor's sound swap
+    const m = macrosAt(c, ctx.step);
     const midi = midiOf(c, note, ctx);
     let slide = 0;
     if (note.from !== undefined && c.glideTime > 0) {
@@ -827,7 +894,7 @@ export function compileScore(params) {
       arpLen: c.arpLen,
       slide,
       slideLen: slide ? Math.round(c.glideTime * SR) : 0,
-      vibDepth: c.vibDepth + 0.25 * c.motion,
+      vibDepth: c.vibDepth + 0.25 * m.motion,
       vibRate: c.vibRate,
       vibDelay: Math.round(c.vibDelay * SR),
       pw: c.pw,
@@ -839,14 +906,14 @@ export function compileScore(params) {
       release: c.release,
       gate: Math.max(1, Math.round(note.len * sps)),
       filter: c.filterId,
-      cutoff: c.cutoff * damp * bright * (c.bright ? dexp2(2 * c.bright) : 1),
+      cutoff: c.cutoff * damp * bright * (m.bright ? dexp2(2 * m.bright) : 1),
       reso: c.reso,
       envMod: c.envMod,
       crush: c.crush,
       hold: c.hold,
       velocity: note.v * fb,
-      gainL: c.level * c.gain * trim * dcos(a),
-      gainR: c.level * c.gain * trim * dsin(a),
+      gainL: c.level * m.level * c.gain * trim * dcos(a),
+      gainR: c.level * m.level * c.gain * trim * dsin(a),
       noiseSeed: 0,
       phase,
       click: studio ? CLICK_OF[c.role] || 0 : 0,
@@ -854,17 +921,17 @@ export function compileScore(params) {
       spread: c.spread,
       sub: c.sub,
       noise: c.noise,
-      drive: Math.min(1, c.drive + 0.6 * c.grit),
+      drive: Math.min(1, c.drive + 0.6 * m.grit),
       fmRatio: c.fmRatio,
       fmAmt: c.fmAmt,
       bursts: c.bursts,
       // the Motion macro sweeps the filter slowly (two bars) if the patch does not
-      wobble: c.wobble + 1.5 * c.motion,
+      wobble: c.wobble + 1.5 * m.motion,
       wobblePeriod: c.wobble > 0 ? c.wobblePeriod : Math.round(32 * sps),
       model: c.model,
-      tone: Math.min(1, Math.max(0, c.tone + 0.4 * c.bright)),
+      tone: Math.min(1, Math.max(0, c.tone + 0.4 * m.bright)),
       duck: duckLen > 0 && c.melodic ? 1 : 0,
-      send: studio ? ((SEND[c.role] || 0) + 0.8 * c.wet) * p.space : 0,
+      send: studio ? ((SEND[c.role] || 0) + 0.8 * m.wet) * p.space : 0,
     };
   }
 
@@ -896,10 +963,29 @@ export function compileScore(params) {
         if (!active(c, ctx)) continue;
         const notes = notesAt(c, ctx);
         if (!notes) continue;
+        // a melodic part that changed its sound at this arc crossfades from the
+        // old one over the first bars, equal power
+        let prev = null, x = 1;
+        if (drift > 0 && conduct && SWAP_ROLES[c.role]) {
+          const arc = floorDiv(ctx.section, arcLen);
+          const into = ((ctx.section - arc * arcLen) * p.sectionBars + ctx.barInSection) * STEPS_PER_BAR + ctx.i;
+          if (into < XFADE_BARS * STEPS_PER_BAR) {
+            const was = soundAt(c, arc - 1);
+            if (was !== soundAt(c, arc)) { prev = was; x = (into + 0.5) / (XFADE_BARS * STEPS_PER_BAR); }
+          }
+        }
         for (let n = 0; n < notes.length; n++) {
           const spec = voiceSpec(c, notes[n], ctx, e);
           spec.noiseSeed = hash(seed, c.index, src, n, 9);
-          out.push({ start: start + lateOf(c, src), order: order++, spec, kick: duckLen > 0 && e === 0 && c.role === 'kick' });
+          const at = start + lateOf(c, src);
+          if (prev) {
+            const old = voiceSpec(c, notes[n], ctx, e, prev);
+            old.noiseSeed = spec.noiseSeed;
+            const go = dcos(0.5 * PI * x), gi = dsin(0.5 * PI * x);
+            old.gainL *= go; old.gainR *= go; spec.gainL *= gi; spec.gainR *= gi;
+            out.push({ start: at, order: order++, spec: old, kick: false });
+          }
+          out.push({ start: at, order: order++, spec, kick: duckLen > 0 && e === 0 && c.role === 'kick' });
         }
       }
     }

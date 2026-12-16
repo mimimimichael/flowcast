@@ -86,6 +86,10 @@
 
   <div class="panel scroll" style="margin-top:16px"><pre id="tracker"></pre></div>
 
+  <div class="panel" style="margin-top:16px">
+    <div class="k">DRIFT: change as a constant (the station keeps its identity)</div>
+    <div id="drift" class="parts"></div>
+  </div>
   <div class="row" style="margin-top:16px">
     <div class="panel grow">
       <div class="k">DRUM TRACK: one kit, a pad per lane</div>
@@ -362,7 +366,19 @@ function slider(name, label, c, i) {
   const [, lo, hi, div] = KNOB[name];
   return `<label>${label} <input type="range" data-ch="${i}" data-name="${name}" min="${lo}" max="${hi}" step="${1 / div}" value="${c[name]}"></label>`;
 }
+const DRIFT_KNOBS = [['drift', 'Drift: how much moves'], ['driftRate', 'Pace: how fast it moves'], ['swapRate', 'Swaps: new sounds per arc']];
+function renderDrift() {
+  const G = Object.fromEntries(GLOBAL_KNOBS.map(d => [d[0], d]));
+  $('drift').innerHTML = DRIFT_KNOBS.map(([n, l]) => {
+    const [, lo, hi, div] = G[n];
+    return `<label class="part">${l} <input type="range" data-drift="${n}" min="${lo}" max="${hi}" step="${1 / div}" value="${params[n]}"><output>${params[n]}</output></label>`;
+  }).join('');
+  $('drift').querySelectorAll('[data-drift]').forEach(el => {
+    el.oninput = () => { params[el.dataset.drift] = Number(el.value); el.nextElementSibling.textContent = el.value; apply(true); };
+  });
+}
 function renderTracks() {
+  renderDrift();
   let drums = '<tr><th>pad</th><th>on</th><th>sound</th><th>rhythm</th><th>level</th><th>Tone</th><th>Space</th></tr>';
   let parts = '';
   params.channels.forEach((c, i) => {

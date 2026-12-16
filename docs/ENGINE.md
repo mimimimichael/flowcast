@@ -93,6 +93,27 @@ from the station's kit family for the whole arc. A plan is a pure function
 of the seed and the arc index, cached per arc, so late joiners compute the
 same plan without having heard the arcs before.
 
+### Drift field
+
+`drift` keeps the music moving without rigid rules, the way live acts
+work: nothing is swapped all at once, everything wanders a little. Every
+moving value is a function of the step alone, so late joiners hear the
+same thing:
+
+- **Random walks**: smooth seeded value noise (smoothstep between hashed
+  points), summed over cycles of 8, 21 and 55 bars that never line up, on
+  each part's macros and level. `driftRate` scales the pace.
+- **Mute jams**: in grooves, parts other than kick and bass sit out a few
+  bars when their own 13-bar walk dips low (bar-aligned).
+- **Mutations**: hats, percussion and arps thin out off the beat as an
+  11-bar walk rises; arps and percussion shift by one to three steps for
+  four bars at a time.
+- **Sound changes per arc** (with the conductor): each part may wear another
+  patch from its role's categories for the arc (`swapRate`). Melodic parts
+  crossfade from the previous arc's sound over 16 bars (equal power, both
+  voices play); bass and drum pads swap on the arc's first beat, like a
+  DJ's EQ swap.
+
 ### Harmony (theory composer)
 
 `src/harmony.js` holds the progression library: palettes per style, each
