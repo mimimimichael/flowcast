@@ -190,8 +190,19 @@ const FEEL = {
   'electronica': { arrange: 0.9, duck: 0.3, groove: 0.8 },
 };
 
+// Chord palette per genre (see src/harmony.js).
+const HARMONY = {
+  'deep house': 'deep', 'tech house': 'techno', 'acid house': 'techno', 'french house': 'funk',
+  'chicago house': 'house', 'minimal techno': 'techno', 'dub techno': 'deep', 'industrial techno': 'dark',
+  'detroit techno': 'deep', 'breakbeat': 'house', 'drum and bass': 'deep', 'jungle': 'deep', 'dubstep': 'dark',
+  'uk garage': 'deep', 'trance': 'trance', 'psytrance': 'techno', 'hardcore': 'rave', 'ambient': 'ambient',
+  'lo-fi hip hop': 'jazz', 'trip hop': 'dark', 'chillwave': 'pop', 'synthwave': 'pop', 'electro': 'dark',
+  'italo disco': 'funk', 'ebm': 'dark', 'c64': 'retro', 'amiga': 'retro', '8-bit console': 'retro',
+  'handheld': 'retro', 'nu disco': 'funk', 'idm': 'modal', 'big beat': 'house',
+};
+
 const genre = (name, family, kit, bpmRange, scales, style, channels) => ({
-  name, family, kit, bpmRange, scales, seed: name,
+  name, family, kit, bpmRange, scales, seed: name, harmony: HARMONY[name],
   bpm: Math.round((bpmRange[0] + bpmRange[1]) / 2), scale: scales[0], ...FEEL[family], ...style, channels,
 });
 

@@ -12,6 +12,7 @@
 import { WAVE_NAMES, FILTER_NAMES } from './constants.js';
 import { PRESETS } from './presets.js';
 import { PATCHES, PATCH_NAMES, KIT_NAMES, SOUND_KNOBS, kitPatch, genPatch } from './patches.js';
+import { HARMONIES } from './harmony.js';
 
 export const SCALES = {
   major: [0, 2, 4, 5, 7, 9, 11],
@@ -111,6 +112,9 @@ export const GLOBAL_KNOBS = [
   // appended in format 4: motifs and groove
   ['motif', 0, 1, 100, 1],
   ['groove', 0, 1, 100, 1],
+  // appended in format 5: theory composer and harmony library
+  ['composer', ['tracker', 'theory'], 'theory'],
+  ['harmony', HARMONIES, 'auto'],
 ];
 
 export const CHANNEL_KNOBS = [

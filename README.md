@@ -19,7 +19,9 @@ deterministic effect. Instruments, kits and genres are just presets on top.
 > themselves into grooves, breakdowns, build-ups and drops, and the kick can
 > pump the rest of the mix through a sidechain. Melodies are built from
 > motifs with a recurring hook, and drums groove with accents, ghost notes
-> and micro-timing.
+> and micro-timing. Harmony comes from a curated library of progressions
+> (house, deep, trance, jazz, retro, ...) with chord scales, voice leading,
+> slash chords and pedal points.
 
 ## Try it
 

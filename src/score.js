@@ -32,6 +32,7 @@ import { SR, STEPS_PER_BAR, WAVE, FILTER, WAVE_NAMES, FILTER_NAMES } from './con
 import { hash, rand, seedOf } from './prng.js';
 import { mtof, dsin, dcos, dexp2, clamp, PI } from './math.js';
 import { SCALES, PROGRESSIONS, ARPS, RHYTHMS, resolveParams } from './schema.js';
+import { paletteFor, chordScale, voiceLead } from './harmony.js';
 
 export { SCALES, PROGRESSIONS, FORMS, ARPS, ROLES, RHYTHMS, DEFAULT_PARAMS, resolveParams } from './schema.js';
 
@@ -53,6 +54,8 @@ const RISER_LEVEL = 0.1;
 // Motifs and groove.
 const HOOK_THEMES = 3; // themes a hook lasts
 const STAB_MOVES = [2, -1, 3, -2, 4, 1];
+const INVERSION_MOVES = [1, -1, 2, 1, -2, -1];
+const PAD_CENTER = 5; // pad voicings gather around this many semitones above the channel's key note
 const GHOST = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1]; // ghost note rows of a bar
 const GHOST_VEL = 0.3;
 // Accent per row of a bar (index 0 = downbeat), by role. Missing roles: flat.
@@ -146,6 +149,46 @@ export function compileScore(params) {
     return hash(seed, -2, arc, k) < 0x60000000 ? DROP : GROOVE;
   }
 
+  // Theory composer: progressions from the harmony library, chord scales,
+  // voice-led pad voicings (see harmony.js), one set per theme.
+  const theory = p.composer === 'theory';
+  const palette = theory ? paletteFor(p.harmony, p.scale) : null;
+  const harmCache = new Map();
+
+  function harmonyOf(theme) {
+    let h = harmCache.get(theme);
+    if (h) return h;
+    const prog = p.progression >= 0
+      ? palette[p.progression % palette.length]
+      : palette[floorDiv(hash(seed, -1, theme) * palette.length, 4294967296)];
+    h = {
+      prog,
+      voicing: voiceLead(prog.chords, PAD_CENTER, 4),
+      cs: prog.chords.map(ch => chordScale(scale, ch.tones)),
+    };
+    if (harmCache.size >= CACHE_LIMIT) harmCache.clear();
+    harmCache.set(theme, h);
+    return h;
+  }
+
+  // Chord at a bar of a section: index, and rows left until the next chord.
+  function chordAt(h, barInSection, i) {
+    const prog = h.prog;
+    const barPos = barInSection % (prog.units * p.chordBars);
+    let k = 0;
+    while ((prog.chords[k].at + prog.chords[k].dur) * p.chordBars <= barPos) k++;
+    const end = (prog.chords[k].at + prog.chords[k].dur) * p.chordBars;
+    return { chord: k, left: (end - barPos) * STEPS_PER_BAR - i };
+  }
+
+  /** Semitones above the key of degree d of a chord scale, counted from the chord root. */
+  function csDegree(cs, root, d) {
+    const n = cs.length;
+    const idx = cs.indexOf(root % 12) + d;
+    const o = floorDiv(idx, n);
+    return cs[idx - o * n] + 12 * o + (root % 12 > 6 ? -12 : 0); // roots nearest the tonic
+  }
+
   /** Semitones above the tonic of a scale degree (any integer). */
   function semis(deg) {
     const o = floorDiv(deg, L);
@@ -158,9 +201,16 @@ export function compileScore(params) {
     const barInSection = bar - section * p.sectionBars;
     const theme = p.evolve ? floorDiv(section, p.evolve) : 0;
     const slot = floorDiv(barInSection, p.patternBars);
-    const prog = p.progression >= 0
-      ? PROGRESSIONS[p.progression]
-      : PROGRESSIONS[floorDiv(hash(seed, -1, theme) * PROGRESSIONS.length, 4294967296)];
+    let h = null, chord, left = 0;
+    if (theory) {
+      h = harmonyOf(theme);
+      ({ chord, left } = chordAt(h, barInSection, step - bar * STEPS_PER_BAR));
+    } else {
+      const prog = p.progression >= 0
+        ? PROGRESSIONS[p.progression]
+        : PROGRESSIONS[floorDiv(hash(seed, -1, theme) * PROGRESSIONS.length, 4294967296)];
+      chord = prog[floorDiv(barInSection, p.chordBars) % prog.length];
+    }
     return {
       step,
       bar,
@@ -172,7 +222,9 @@ export function compileScore(params) {
       letter: formIdx[slot % formIdx.length],
       row: step - (section * p.sectionBars + slot * p.patternBars) * STEPS_PER_BAR,
       last: barInSection === p.sectionBars - 1,
-      chord: prog[floorDiv(barInSection, p.chordBars) % prog.length],
+      chord,
+      h,
+      left,
       ...arrangement(section, barInSection, step - bar * STEPS_PER_BAR),
     };
   }
@@ -256,6 +308,12 @@ export function compileScore(params) {
         }
         case 'pad': {
           // a stab riff moves the whole chord along the scale
+          if (theory && c.arp === 'off') {
+            // voices of the voice-led chord; a stab riff moves through its inversions
+            const sh = cell && rnd(3) < 0.4 + 0.6 * c.leap ? INVERSION_MOVES[floorDiv(rnd(4) * INVERSION_MOVES.length, 1)] : 0;
+            notes = [0, 1, 2, 3].map(vx => ({ d: 0, vx, sh, v, len: c.gate }));
+            break;
+          }
           const sh = cell && rnd(3) < 0.4 + 0.6 * c.leap ? STAB_MOVES[floorDiv(rnd(4) * STAB_MOVES.length, 1)] : 0;
           notes = c.arp !== 'off' ? [{ d: 0, v, len: c.gate }] : [0, 2, 4].map(d => ({ d: d + sh, v, len: c.gate }));
           break;
@@ -302,7 +360,9 @@ export function compileScore(params) {
         const src = motif[r];
         if (!src) continue;
         const at = k * cellRows + mod(r + rot, cellRows);
-        rows[at] = src.map(nt => ({ d: (flip ? -nt.d : nt.d) + shift, v: nt.v, len: nt.len }));
+        rows[at] = src.map(nt => (nt.vx !== undefined
+          ? { d: 0, vx: nt.vx, sh: nt.sh + shift, v: nt.v, len: nt.len }
+          : { d: (flip ? -nt.d : nt.d) + shift, v: nt.v, len: nt.len }));
         if (at > last) last = at;
       }
       if (lead && last >= 0 && (k === n - 1 || k % 2 === 1)) {
@@ -388,12 +448,41 @@ export function compileScore(params) {
   }
 
   function midiOf(c, note, ctx) {
-    return note.m !== undefined ? note.m : 12 * (c.octave + 1) + p.key + semis(ctx.chord + note.d);
+    if (note.m !== undefined) return note.m;
+    const base = 12 * (c.octave + 1) + p.key;
+    if (!theory) return base + semis(ctx.chord + note.d);
+    const h = ctx.h, k = ctx.chord, ch = h.prog.chords[k];
+    if (note.vx !== undefined) {
+      // a voice of the pad's voicing; `sh` moves through the inversions
+      const v = h.voicing[k], n = v.length, j = note.vx + note.sh;
+      return base + v[mod(j, n)] + 12 * floorDiv(j, n);
+    }
+    if (c.role === 'bass') {
+      const nk = (k + 1) % h.prog.chords.length;
+      if (ctx.left <= 2 && nk !== k && ctx.i % 4 !== 0 && rand(seed, c.index * 16 + 3, ctx.theme * 16 + ctx.letter, ctx.row) < 0.7) {
+        // approach the next chord's bass note: a semitone below or a step above
+        const nb = h.prog.pedal ? 0 : h.prog.chords[nk].bass;
+        const target = nb > 6 ? nb - 12 : nb;
+        return base + (rand(seed, c.index * 16 + 4, ctx.theme * 16 + ctx.letter, ctx.row) < 0.5 ? target - 1 : csDegree(h.cs[nk], nb, 1));
+      }
+      if (note.d === 0) {
+        const b = h.prog.pedal ? 0 : ch.bass;
+        return base + (b > 6 ? b - 12 : b);
+      }
+    }
+    return base + csDegree(h.cs[k], ch.root, note.d);
   }
 
   function arpFor(c, note, ctx) {
     if (c.arp === 'off') return null;
     if (c.fixedArp) return c.fixedArp;
+    if (theory && note.m === undefined) {
+      // the chord's own tones above the note (7ths and 9ths included)
+      const pc = mod(midiOf(c, note, ctx) - p.key, 12);
+      const tones = ctx.h.prog.chords[ctx.chord].tones.map(t => mod(t - pc, 12)).sort((a, b) => a - b);
+      const offs = [0, ...tones.filter(t => t > 0)].slice(0, c.arp === 'chord' ? 3 : 4);
+      return arpOrder(offs, c.arpDir);
+    }
     const ks = c.arp === 'chord' ? [0, 2, 4] : [0, 2, 4, 6];
     let offs;
     if (note.m !== undefined) offs = c.arp === 'chord' ? [0, 4, 7] : [0, 4, 7, 10];

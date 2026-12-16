@@ -1,0 +1,63 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { PALETTES, HARMONIES, parseChord, parseProgression, chordScale, voiceLead, paletteFor } from '../src/harmony.js';
+import { SCALES, resolveParams } from '../src/schema.js';
+import { compileScore } from '../src/score.js';
+import { PRESETS } from '../src/presets.js';
+import { decodeParams } from '../src/share.js';
+
+test('every progression in the library parses', () => {
+  let n = 0;
+  for (const name of Object.keys(PALETTES)) {
+    for (const mode of PALETTES[name]) for (const s of mode) { assert.ok(parseProgression(s).chords.length > 0, s); n++; }
+  }
+  assert.ok(n >= 150, `${n} progressions`);
+  for (const h of HARMONIES) for (const sc of Object.keys(SCALES)) assert.ok(paletteFor(h, sc).length > 0, `${h} ${sc}`);
+});
+
+test('chord symbols mean what they say', () => {
+  assert.deepEqual(parseChord('V7').tones, [7, 11, 14, 17]);
+  assert.deepEqual(parseChord('iv7').tones, [5, 8, 12, 15]);
+  assert.deepEqual(parseChord('bVImaj7').tones, [8, 12, 15, 19]);
+  assert.deepEqual(parseChord('iiø7').tones, [2, 5, 8, 12]);
+  assert.equal(parseChord('i7/7').bass, 10);
+  assert.equal(parseChord('V/3').bass, 11);
+  assert.equal(parseChord('i:2').dur, 2);
+});
+
+test('chord scales bend the station scale to the chord', () => {
+  const minor = SCALES.minor, major = SCALES.major;
+  const cs = s => chordScale(s.scale, parseChord(s.chord).tones).join(',');
+  assert.equal(cs({ scale: minor, chord: 'V7' }), '0,2,3,5,7,8,11'); // harmonic minor: leading tone
+  assert.equal(cs({ scale: minor, chord: 'IV' }), '0,2,3,5,7,9,10'); // dorian IV
+  assert.equal(cs({ scale: major, chord: 'bVII' }), '0,2,4,5,7,9,10'); // mixolydian
+  assert.equal(cs({ scale: major, chord: 'II7' }), '0,2,4,6,7,9,11'); // lydian: secondary dominant
+  assert.equal(cs({ scale: minor, chord: 'bII' }), '0,1,3,5,7,8,10'); // phrygian
+});
+
+test('voice leading keeps common tones and moves the rest by small steps', () => {
+  const { chords } = parseProgression('i7 iv7 bVIImaj7 bIIImaj7');
+  const v = voiceLead(chords, 5, 4);
+  for (let k = 1; k < v.length; k++) {
+    const moved = v[k].reduce((s, x) => s + Math.min(...v[k - 1].map(y => Math.abs(x - y))), 0);
+    assert.ok(moved <= 4, `chord ${k} moves ${moved} semitones: ${v[k - 1]} -> ${v[k]}`);
+  }
+});
+
+test('the theory composer plays chord tones from the library on the downbeat', () => {
+  const p = resolveParams({ ...PRESETS.find(x => x.name === 'deep house'), arrange: 0 });
+  p.channels = p.channels.map(c => ({ ...c, presence: 1 }));
+  const score = compileScore(p);
+  const pad = p.channels.findIndex(c => c.role === 'pad' && c.gate >= 8);
+  for (let bar = 4000; bar < 4032; bar++) {
+    const ctx = score.context(bar * 16);
+    const tones = ctx.h.prog.chords[ctx.chord].tones.map(t => (t + p.key) % 12);
+    const cell = score.cells(bar * 16)[pad];
+    if (!Array.isArray(cell)) continue;
+    for (const n of cell) assert.ok(tones.includes(n.midi % 12), `bar ${bar}: ${n.midi} not in chord`);
+  }
+});
+
+test('strings from before the theory composer keep the tracker', () => {
+  assert.equal(decodeParams('AhQACA').composer, 'tracker');
+});

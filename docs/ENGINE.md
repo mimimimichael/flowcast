@@ -63,6 +63,28 @@ has an energy (groove 0.7, breakdown 0.45, drop 1, rising to 1 through a
 build-up) that scales melodic cutoffs and accents. All of it is a function
 of the section index, so it changes nothing about statelessness.
 
+### Harmony (theory composer)
+
+`src/harmony.js` holds the progression library: palettes per style, each
+with minor and major progressions written as roman numerals relative to the
+key (`i7 bVImaj7 iv7 v7`, `iiø7 V7 i7:2`, `!i bII i bII` with a tonic pedal).
+A theme picks one from its palette by hash. For every chord the engine
+derives
+
+- a **chord scale**: the station's scale with chord tones that are not in
+  it taking the place of a semitone neighbour (the leading tone of a minor
+  V, the major third of a dorian IV). Melodic lines move on it, so nothing
+  clashes with the chord;
+- a **voicing** for pads, chosen across the whole progression so that common
+  tones stay and other voices move by the smallest steps (`voiceLead`).
+  Stab riffs move through inversions of that voicing instead of shifting
+  the chord.
+
+The bass plays the chord's bass note (slash chords, pedal points) and, in
+the last two rows before a chord change, may approach the next bass note a
+semitone below or a scale step above. All of this is computed per theme
+and cached; it is still a pure function of (seed, theme, step).
+
 ### Motifs and groove
 
 With `motif`, a pattern of a bass, lead or chord-stab channel is a phrase of
