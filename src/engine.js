@@ -7,7 +7,8 @@
 //   - voices are summed in a canonical order (start sample, then event order),
 //   - there is no state outside voices (no feedback effects on the bus);
 //     the sidechain gain is a pure function of the time since the last kick,
-//     and the kicks are events of the score,
+//     and the kicks are events of the score; the reverb restarts on a fixed
+//     grid (see reverb.js), so tuning in replays at most two segments,
 //   - all math is deterministic (see math.js).
 // Tuning in at position n rebuilds the voices that are sounding at n by
 // fast-forwarding them from their start.
@@ -16,6 +17,7 @@ import { SR } from './constants.js';
 import { compileScore, DUCK_ATTACK } from './score.js';
 import { Voice } from './voice.js';
 import { softclip } from './math.js';
+import { Reverb, SEGMENT } from './reverb.js';
 
 export class Engine {
   constructor(params) {
@@ -29,6 +31,8 @@ export class Engine {
     this.DL = new Float64Array(128); // ducked bus (sidechained to the kick)
     this.DR = new Float64Array(128);
     this.kicks = []; // start samples of recent kicks, ascending
+    this.S = new Float64Array(128); // reverb send
+    this.reverb = new Reverb();
     this.setParams(params);
   }
 
@@ -53,8 +57,20 @@ export class Engine {
     if (e.kick) this.kicks.push(e.start);
   }
 
-  /** Drop all state and reconstruct what is sounding at position n. */
+  /**
+   * Drop all state and reconstruct what is sounding at position n. With a
+   * reverb, that starts at the grid line before the previous one and plays
+   * forward silently, so the reverb holds exactly what it would hold.
+   */
   rebuild(n) {
+    if (!this.score.reverb) return this._rebuild(n);
+    const start = (Math.floor(n / SEGMENT) - 1) * SEGMENT;
+    this._rebuild(start);
+    this.reverb.reset();
+    for (let pos = start; pos < n; pos += 128) this._mix(pos, Math.min(128, n - pos));
+  }
+
+  _rebuild(n) {
     const score = this.score;
     this.voices = [];
     this.pending = [];
@@ -83,11 +99,23 @@ export class Engine {
    */
   render(outL, outR, n0, frames) {
     if (this.cursor !== n0) this.rebuild(n0);
+    this._mix(n0, frames);
+    const L = this.L, R = this.R;
+    const gain = this.score.gain;
+    for (let i = 0; i < frames; i++) {
+      outL[i] = softclip(L[i] * gain);
+      if (outR) outR[i] = softclip(R[i] * gain);
+    }
+  }
+
+  // Mix [n0, n0 + frames) into this.L / this.R (before the master stage).
+  _mix(n0, frames) {
     if (this.L.length < frames) {
       this.L = new Float64Array(frames);
       this.R = new Float64Array(frames);
       this.DL = new Float64Array(frames);
       this.DR = new Float64Array(frames);
+      this.S = new Float64Array(frames);
     }
     const L = this.L, R = this.R, DL = this.DL, DR = this.DR;
     L.fill(0, 0, frames);
@@ -99,6 +127,8 @@ export class Engine {
       DL.fill(0, 0, frames);
       DR.fill(0, 0, frames);
     }
+    const S = score.reverb ? this.S : null;
+    if (S) S.fill(0, 0, frames);
 
     while (score.stepStart(this.nextStep) < end) {
       const from = this.pending.length;
@@ -122,16 +152,12 @@ export class Engine {
       const v = voices[k];
       const from = v.start > n0 ? v.start - n0 : 0;
       const duck = ducking && v.s.duck;
-      if (v.render(duck ? DL : L, duck ? DR : R, from, frames)) voices[alive++] = v;
+      if (v.render(duck ? DL : L, duck ? DR : R, from, frames, true, S)) voices[alive++] = v;
     }
     voices.length = alive;
 
-    const gain = score.params.master;
     if (ducking) this._duck(n0, frames);
-    for (let i = 0; i < frames; i++) {
-      outL[i] = softclip(L[i] * gain);
-      if (outR) outR[i] = softclip(R[i] * gain);
-    }
+    if (S) this.reverb.process(S, L, R, n0, 0, frames);
     this.cursor = end;
   }
 

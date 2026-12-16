@@ -13,6 +13,7 @@ const CONTROL_RATE = 16; // samples between modulation updates
 const VIB_FADE = 0.15 * SR; // vibrato fade-in after its delay
 const BURST = Math.round(0.011 * SR); // clap burst spacing
 const SQRT2 = 1.4142135623730951;
+const CLICK = 144; // samples (3 ms) of transient
 // Partials of the metal oscillator: six square waves at the inharmonic
 // ratios of a classic analog drum machine's cymbal and hi-hat circuit.
 const METAL = [1, 1.4826, 1.8003, 2.5459, 2.6303, 3.8968];
@@ -59,7 +60,7 @@ export class Voice {
 
     this.penv = 1;
     this.penvK = decayCoef(s.pitchDecay * SR);
-    this.phase = 0;
+    this.phase = s.phase; // 0 for drums; a per-note start phase for synths (studio mix)
     this.inc = 0;
     this.pw = s.pw;
 
@@ -86,7 +87,7 @@ export class Voice {
       this.uPh = new Float64Array(n);
       this.uMul = new Float64Array(n);
       for (let u = 0; u < n; u++) {
-        this.uPh[u] = (u * 0.6180339887498949) % 1;
+        this.uPh[u] = (u * 0.6180339887498949 + s.phase) % 1;
         this.uMul[u] = dexp2(s.spread * (2 * u / (n - 1) - 1) / 1200);
       }
       this.uGain = 1 / Math.sqrt(n);
@@ -100,6 +101,8 @@ export class Voice {
     this.xs = (s.noiseSeed ^ 0x5bd1e995) | 1; // xorshift32 state for white noise
     this.drive = s.drive > 0 ? 1 + 9 * s.drive : 0;
     this.burstEnd = s.bursts * BURST;
+    this.click = s.click; // transient: a short noise tick at the start (studio mix)
+    this.cs = (s.noiseSeed ^ 0x2545f491) | 1;
     this.lp24 = s.filter === FILTER.LP24;
     this.ic3 = 0; this.ic4 = 0;
     this.b1 = 0; this.b2 = 0; this.b3 = 0;
@@ -144,15 +147,17 @@ export class Voice {
 
   /**
    * Add this voice into L/R between block indices [from, to).
-   * `out` false: advance state only (used to fast-forward).
+   * `out` false: advance state only (used to fast-forward). `S`, if given,
+   * receives the voice's reverb send (mono).
    * Returns false once the voice has ended.
    */
-  render(L, R, from, to, out = true) {
+  render(L, R, from, to, out = true, S = null) {
     const s = this.s;
     const wave = s.wave;
     const filter = s.filter;
     const gl = s.gainL * s.velocity;
     const gr = s.gainR * s.velocity;
+    const gs = S && s.send > 0 ? s.send * 0.5 * (gl + gr) : 0;
     const life = this.end - this.start;
 
     for (let i = from; i < to; i++) {
@@ -246,6 +251,13 @@ export class Voice {
       }
       if (this.drive > 0) y = softclip(y * this.drive);
       if (t < this.burstEnd) y *= 1 - (t % BURST) / BURST;
+      if (t < CLICK && this.click > 0) {
+        let x = this.cs;
+        x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+        this.cs = x;
+        const k = 1 - t / CLICK;
+        y += this.click * k * k * (((x >>> 8) & 0xffffff) / 8388608 - 1);
+      }
 
       // lo-fi: sample-and-hold and bit reduction
       if (this.hold > 1) {
@@ -258,6 +270,7 @@ export class Voice {
       if (out) {
         L[i] += y * gl;
         R[i] += y * gr;
+        if (gs) S[i] += y * gs;
       }
       this.t = t + 1;
     }

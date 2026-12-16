@@ -23,7 +23,8 @@ deterministic effect. Instruments, kits and genres are just presets on top.
 > (house, deep, trance, jazz, retro, ...) with chord scales, voice leading,
 > slash chords and pedal points; lead phrases come from a melody library and
 > avoid parallels with the bass; drums and bass lines come from a groove
-> library per style.
+> library per style. A studio mix balances the roles, adds a deterministic
+> reverb, stereo width, drum transients and per-note analog drift.
 
 ## Try it
 

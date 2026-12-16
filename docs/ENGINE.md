@@ -45,10 +45,24 @@ What makes it hold:
    score events. The engine sums melodic voices into a second bus, scales it
    by that gain and adds it to the first. Tuning in looks back far enough
    (`lookback` covers `duckTime`) to find the last kick.
+   The studio mix adds a reverb, which has feedback; see *Reverb* below for
+   how it stays deterministic.
 7. **Deterministic math** (`src/math.js`). ECMAScript only guarantees correct
    rounding for basic arithmetic and `Math.sqrt`. `sin`, `cos`, `tan`, `exp2`
    and `mtof` are implemented with polynomials. A test fails if the audio path
    uses any other `Math` function or the `**` operator.
+
+### Reverb
+
+A reverb's output depends on everything it heard, so `src/reverb.js`
+restarts it from silence on a fixed grid of 32768 samples (0.68 s) and
+crossfades two overlapping instances (equal power, with the engine's own
+`dsin`/`dcos`): the one started at the last grid line fades in while the
+one started a segment earlier fades out. The output at `n` then depends
+only on the send signal since the grid line before the previous one. Its
+tail (RT60 about 0.8 s) is 50 dB down by the time an instance is at full
+weight, so the restarts are inaudible. Tuning in rebuilds at that earlier
+grid line and renders forward silently, at most two segments.
 
 ### Arrangement
 

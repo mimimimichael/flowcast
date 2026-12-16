@@ -118,6 +118,9 @@ export const GLOBAL_KNOBS = [
   ['harmony', HARMONIES, 'auto'],
   // appended in format 6: groove library
   ['beat', BEATS, 'off'],
+  // appended in format 7: studio mix and reverb
+  ['mix', ['raw', 'studio'], 'studio'],
+  ['space', 0, 1, 100, 0.4],
 ];
 
 export const CHANNEL_KNOBS = [
