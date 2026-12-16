@@ -79,7 +79,7 @@ test('variation 0 repeats a pattern exactly, variation 1 does not', () => {
 });
 
 test('euclidean rhythm places pulses evenly', () => {
-  const p = { ...DEFAULT_PARAMS, channels: [{ role: 'kick', pulses: 3, steps: 8, rotate: 1, density: 0, presence: 1 }] };
+  const p = { ...DEFAULT_PARAMS, conduct: 0, channels: [{ role: 'kick', pulses: 3, steps: 8, rotate: 1, density: 0, presence: 1 }] };
   const s = compileScore(p);
   const hits = [];
   for (let r = 0; r < 16; r++) if (s.cells(16 * 40 + r)[0]) hits.push(r);
@@ -114,6 +114,8 @@ test('every knob has an audible effect', () => {
   const globalNeeds = {
     duck: { channels: [kickCh, lead] }, duckTime: { duck: 0.5, channels: [kickCh, lead] },
     beat: { channels: [kickCh, { role: 'hat', patch: 'kit' }, lead] },
+    // the conductor layers a band: it needs channels beyond the core
+    conduct: { channels: [kickCh, { role: 'hat', patch: 'kit' }, { role: 'pad', patch: 'kit' }, { role: 'arp', patch: 'kit' }, lead] },
   };
   for (const def of GLOBAL_KNOBS) {
     const p = { ...base, channels: [lead], ...globalNeeds[def[0]] };

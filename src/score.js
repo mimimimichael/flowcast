@@ -31,7 +31,8 @@
 import { SR, STEPS_PER_BAR, WAVE, FILTER, WAVE_NAMES, FILTER_NAMES } from './constants.js';
 import { hash, rand, seedOf } from './prng.js';
 import { mtof, dsin, dcos, dexp2, clamp, PI } from './math.js';
-import { SCALES, PROGRESSIONS, ARPS, RHYTHMS, resolveParams } from './schema.js';
+import { SCALES, PROGRESSIONS, ARPS, RHYTHMS, resolveParams, setPatch } from './schema.js';
+import { KITS, PATCHES } from './patches.js';
 import { paletteFor, chordScale, voiceLead } from './harmony.js';
 import { MELODY_RHYTHMS, MELODY_CONTOURS, rhythmCell } from './melody.js';
 import { GROOVES, grooveLine, BASS_STEP } from './grooves.js';
@@ -67,7 +68,11 @@ const STUDIO_GAIN = 1.8;
 const DRIFT = 0.04; // semitones
 const VEL_BRIGHT = 1.2; // octaves of cutoff per unit of velocity
 const CLICK_OF = { kick: 0.35, snare: 0.25, clap: 0.15, perc: 0.15 };
-const RESPOND = 0.75; // chance a responder rests where the lead starts a note
+const RESPOND = 0.75;
+// Conductor.
+const PLAN_CANDIDATES = 8;
+const KEY_MOVES = [5, -5, 7, 2, -2, 3];
+const SWAP_ROLES = { lead: 1, arp: 1, pad: 1 }; // chance a responder rests where the lead starts a note
 const PAD_CENTER = 5; // pad voicings gather around this many semitones above the channel's key note
 const GHOST = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1]; // ghost note rows of a bar
 const GHOST_VEL = 0.3;
@@ -119,7 +124,9 @@ export function compileScore(params) {
   const patRows = p.patternBars * STEPS_PER_BAR;
   const cache = new Map();
 
-  const chans = p.channels.map((c, i) => {
+  const chans = p.channels.map(makeChan);
+
+  function makeChan(c, i) {
     const fixedArp = Array.isArray(ARPS[c.arp]) ? arpOrder(ARPS[c.arp], c.arpDir) : null;
     return {
       ...c,
@@ -134,7 +141,7 @@ export function compileScore(params) {
       grid: RHYTHMS[c.rhythm] ? [...RHYTHMS[c.rhythm]].map(ch => ch === 'x') : null,
       wobblePeriod: Math.max(1, Math.round(c.wobbleSteps * sps)),
     };
-  });
+  }
 
   // Mix (`mix` = studio): level trims per role, reverb sends, stereo pads, master gain.
   const studio = p.mix === 'studio';
@@ -158,12 +165,116 @@ export function compileScore(params) {
   const breakMute = chans.some(c => c.on && c.presence > 0 && !BREAK_MUTE[c.role]) ? BREAK_MUTE : { kick: 1 };
   const duckLen = p.duck > 0 ? Math.round(p.duckTime * SR) : 0;
 
-  const lookback = Math.max(sps, ...chans.map(c => Math.ceil(c.maxRows * sps) + Math.round(c.release * SR)),
+  // ---- the conductor (`conduct`) ------------------------------------------
+  // Plans each arc as a whole, the way a producer arranges a track: which
+  // sections are grooves, the breakdown and drops; which channels play in
+  // each groove, layered in one by one towards the breakdown; a key for the
+  // arc (and sometimes a lift for the last drop); and sometimes a new sound
+  // for one melodic channel. It draws several candidate plans from the seed
+  // and keeps the one whose energy follows a tension curve best while
+  // changing something, but not too much, from section to section. A plan
+  // is a pure function of (seed, arc), so it is computed, never replayed.
+  const conduct = p.conduct > 0 && full;
+  const planCache = new Map();
+  const CORE = { kick: 1, bass: 1 };
+  const LIFT = { trance: 1, pop: 1, rave: 1, retro: 1 };
+
+  // Patches a melodic channel may switch to: what the kits use for its role,
+  // with a release no longer than lookback allows.
+  function swapRelease(c) {
+    return conduct && SWAP_ROLES[c.role] ? Math.max(c.release * 1.5, 0.3) : c.release;
+  }
+  function swapCandidates(c) {
+    const out = new Set();
+    for (const k of KITS) {
+      const name = k[c.role];
+      const pv = PATCHES[name];
+      if (!pv || name === c.patch) continue;
+      if ((pv.release ?? 0.1) > swapRelease(c)) continue;
+      if (c.gate <= 2 && (pv.attack ?? 0.002) > 0.05) continue; // stabs stay snappy
+      out.add(name);
+    }
+    return [...out].sort();
+  }
+
+  function planOf(arc) {
+    let plan = planCache.get(arc);
+    if (plan) return plan;
+    const E = arcLen;
+    const on = chans.filter(c => c.on && c.presence > 0);
+    let best = null, bestCost = Infinity;
+    for (let j = 0; j < PLAN_CANDIDATES; j++) {
+      const r = x => rand(seed, -6, arc, j, x);
+      const b = E >= 5 && r(1) < 0.4 ? E - 3 : E - 2; // breakdown
+      const kinds = [];
+      for (let k = 0; k < E; k++) kinds.push(k < b ? GROOVE : k === b ? BREAK : DROP);
+      if (b >= 4 && r(2) < 0.5) kinds[floorDiv(b, 2)] = DROP; // an early peak
+      // layering: core channels, then the rest in a seeded order
+      const rest = on.filter(c => !CORE[c.role]).map(c => c.index)
+        .sort((x, y) => rand(seed, -7, arc, j, x) - rand(seed, -7, arc, j, y));
+      // a gentler conductor starts with more of the band already playing
+      const start = Math.min(rest.length, 1 + floorDiv(r(3) * 2, 1) + floorDiv((1 - p.conduct) * rest.length, 1));
+      const layers = [];
+      let mask = 0;
+      for (const c of on) if (CORE[c.role]) mask |= 1 << c.index;
+      for (let k = 0; k < E; k++) {
+        const g = kinds.slice(0, k + 1).filter(x => x === GROOVE).length - 1;
+        const n = Math.min(rest.length, start + floorDiv(g * (rest.length - start + 1), Math.max(1, b - 1)));
+        let m = mask;
+        for (let x = 0; x < n; x++) m |= 1 << rest[x];
+        layers.push(m);
+      }
+      // cost: distance from the tension curve, plus sameness and overload
+      let cost = 0;
+      const total = on.length || 1;
+      for (let k = 0; k < E; k++) {
+        const energy = kinds[k] === BREAK ? 0.35 : kinds[k] === DROP ? 1 : bits(layers[k]) / total;
+        const target = k < b ? 0.4 + 0.5 * k / Math.max(1, b - 1) : k === b ? 0.35 : 1;
+        cost += (energy - target) * (energy - target);
+        if (k > 0 && kinds[k] === GROOVE && kinds[k - 1] === GROOVE) {
+          const changes = bits(layers[k] ^ layers[k - 1]);
+          if (changes === 0) cost += 0.15;
+          if (changes > 2) cost += 0.1 * (changes - 2);
+        }
+      }
+      if (cost < bestCost) { bestCost = cost; best = { kinds, layers, b }; }
+    }
+    // key: the arc may sit a fourth or fifth or a step away from home; a
+    // lift for the last drop in styles that like it
+    const kr = x => rand(seed, -8, arc, x);
+    const shift = arc % 2 && kr(1) < 0.5 * p.conduct ? KEY_MOVES[floorDiv(kr(2) * KEY_MOVES.length, 1)] : 0;
+    best.shift = best.kinds.map(() => shift);
+    if (LIFT[p.harmony] && kr(3) < 0.35 * p.conduct) best.shift[E - 1] += kr(4) < 0.5 ? 1 : 2;
+    // a new sound for one melodic channel
+    best.swap = new Map();
+    const swappable = on.filter(c => SWAP_ROLES[c.role]);
+    if (swappable.length && kr(5) < 0.5 * p.conduct) {
+      const c = swappable[floorDiv(kr(6) * swappable.length, 1)];
+      const cand = swapCandidates(c);
+      if (cand.length) {
+        const name = cand[floorDiv(kr(7) * cand.length, 1)];
+        best.swap.set(c.index, makeChan(setPatch(p, c.index, name).channels[c.index], c.index));
+      }
+    }
+    plan = best;
+    if (planCache.size >= CACHE_LIMIT) planCache.clear();
+    planCache.set(arc, plan);
+    return plan;
+  }
+
+  function bits(m) {
+    let n = 0;
+    for (; m; m &= m - 1) n++;
+    return n;
+  }
+
+  const lookback = Math.max(sps, ...chans.map(c => Math.ceil(c.maxRows * sps) + Math.round(swapRelease(c) * SR)),
     full ? tailRows * sps + Math.round(0.05 * SR) : 0, duckLen + DUCK_ATTACK) + 2 * sps;
 
   /** Section kind: groove, breakdown or drop. */
   function kind(section) {
     if (A <= 0) return GROOVE;
+    if (conduct) return planOf(floorDiv(section, arcLen)).kinds[mod(section, arcLen)];
     const arc = floorDiv(section, arcLen), k = section - arc * arcLen;
     if (k === arcLen - 1) return DROP;
     if (k === arcLen - 2) return BREAK;
@@ -221,7 +332,7 @@ export function compileScore(params) {
     const bar = floorDiv(step, STEPS_PER_BAR);
     const section = floorDiv(bar, p.sectionBars);
     const barInSection = bar - section * p.sectionBars;
-    const theme = p.evolve ? floorDiv(section, p.evolve) : 0;
+    const theme = conduct ? floorDiv(section, arcLen) : p.evolve ? floorDiv(section, p.evolve) : 0;
     const slot = floorDiv(barInSection, p.patternBars);
     let h = null, chord, left = 0;
     if (theory) {
@@ -248,6 +359,7 @@ export function compileScore(params) {
       h,
       left,
       ...arrangement(section, barInSection, step - bar * STEPS_PER_BAR),
+      shift: conduct ? planOf(floorDiv(section, arcLen)).shift[mod(section, arcLen)] : 0,
     };
   }
 
@@ -587,6 +699,9 @@ export function compileScore(params) {
       if (ctx.q >= 0 && TAIL_BACK[c.role]) return presentIn(c, ctx.section);
       if (ctx.kind === BREAK) return !breakMute[c.role] && c.presence > 0;
       if (ctx.kind === DROP) return c.presence > 0;
+      // the conductor brings channels in layer by layer; once in, a channel
+      // still sits out sections by its own presence
+      if (conduct && (planOf(floorDiv(ctx.section, arcLen)).layers[mod(ctx.section, arcLen)] >> c.index & 1) === 0) return false;
     }
     return presentIn(c, ctx.section);
   }
@@ -612,7 +727,7 @@ export function compileScore(params) {
 
   function midiOf(c, note, ctx) {
     if (note.m !== undefined) return note.m;
-    const base = 12 * (c.octave + 1) + p.key;
+    const base = 12 * (c.octave + 1) + p.key + ctx.shift;
     if (!theory) return base + semis(ctx.chord + note.d);
     const h = ctx.h, k = ctx.chord, ch = h.prog.chords[k];
     if (note.vx !== undefined) {
@@ -652,7 +767,7 @@ export function compileScore(params) {
     if (c.fixedArp) return c.fixedArp;
     if (theory && note.m === undefined) {
       // the chord's own tones above the note (7ths and 9ths included)
-      const pc = mod(midiOf(c, note, ctx) - p.key, 12);
+      const pc = mod(midiOf(c, note, ctx) - p.key - ctx.shift, 12);
       const tones = ctx.h.prog.chords[ctx.chord].tones.map(t => mod(t - pc, 12)).sort((a, b) => a - b);
       const offs = [0, ...tones.filter(t => t > 0)].slice(0, c.arp === 'chord' ? 3 : 4);
       return arpOrder(offs, c.arpDir);
@@ -668,6 +783,7 @@ export function compileScore(params) {
   }
 
   function voiceSpec(c, note, ctx, echoIdx) {
+    if (conduct) c = planOf(floorDiv(ctx.section, arcLen)).swap.get(c.index) || c; // the conductor's sound swap
     const midi = midiOf(c, note, ctx);
     let slide = 0;
     if (note.from !== undefined && c.glideTime > 0) {
@@ -822,6 +938,7 @@ export function compileScore(params) {
     seed,
     sps,
     lookback,
+    arcLen,
     duck: p.duck,
     duckLen,
     reverb: studio && p.space > 0,

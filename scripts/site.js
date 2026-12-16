@@ -9,6 +9,7 @@
 
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
 import { marked } from 'marked';
+import { createHash } from 'node:crypto';
 
 const root = new URL('..', import.meta.url).pathname;
 const out = root + '_site/';
@@ -24,7 +25,11 @@ const replace = (from, to) => {
   if (!demo.includes(from)) throw new Error(`site: "${from}" not found in demo/index.html`);
   demo = demo.replace(from, to);
 };
-replace("from '../src/flowcast.js'", "from './flowcast.js'");
+// A content hash in the module URL: a phone that still holds yesterday's
+// page in its cache can never pair it with today's engine, or vice versa.
+const build = createHash('sha256').update(readFileSync(out + 'flowcast.js')).digest('hex').slice(0, 10);
+replace("from '../src/flowcast.js'", `from './flowcast.js?v=${build}'`);
+replace('<span id="build"></span>', `<span id="build">build ${build}</span>`);
 replace('href="../docs/ENGINE.md"', 'href="docs/"');
 replace('href="embed.html"', 'href="embed/"');
 writeFileSync(out + 'index.html', demo);

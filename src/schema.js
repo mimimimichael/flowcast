@@ -121,6 +121,8 @@ export const GLOBAL_KNOBS = [
   // appended in format 7: studio mix and reverb
   ['mix', ['raw', 'studio'], 'studio'],
   ['space', 0, 1, 100, 0.4],
+  // appended in format 8: the conductor
+  ['conduct', 0, 1, 100, 1],
 ];
 
 export const CHANNEL_KNOBS = [
