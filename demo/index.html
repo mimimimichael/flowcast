@@ -312,8 +312,9 @@
         <h2>Transport</h2>
         <div class="transport">
           <button id="play" class="hot"><span class="led"></span>Tune in</button>
-          <button id="shuffle" class="light" title="Roll a random station (a new link to share)">Shuffle</button>
-          <button id="reset" title="Back to the station's default settings">Reset</button>
+          <button id="shuffle" class="light" title="Roll a random station in any genre (a new link to share)">Shuffle</button>
+          <button id="shuffleGenre" class="light" title="Roll a random station in the current genre">Shuffle genre</button>
+          <button id="reset" style="grid-column:1/-1" title="Back to the station's default settings">Reset</button>
           <label class="pick" style="grid-column:1/-1"><span>Genre</span><select id="preset" title="Genre or preset"></select></label>
           <label class="pick" style="grid-column:1/-1"><span>Kit</span><select id="kit" title="Kit: swaps the instruments of every channel set to patch 'kit'"></select></label>
         </div>
@@ -373,7 +374,7 @@
 </div>
 
 <script type="module">
-import { createPlayer, DEFAULT_PARAMS, GLOBAL_KNOBS, CHANNEL_KNOBS, PRESETS, KITS, CATEGORIES, PADS, ROLE_CATEGORIES, patchesIn, Engine, compileScore, encodeParams, decodeParams, shuffleParams, resolveParams, setKit, setPatch, isEnum, SR } from '../src/flowcast.js';
+import { createPlayer, DEFAULT_PARAMS, GLOBAL_KNOBS, CHANNEL_KNOBS, PRESETS, KITS, CATEGORIES, PADS, ROLE_CATEGORIES, patchesIn, Engine, compileScore, encodeParams, decodeParams, shuffleParams, genreOf, resolveParams, setKit, setPatch, isEnum, SR } from '../src/flowcast.js';
 
 const $ = id => document.getElementById(id);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -464,11 +465,13 @@ $('preset').onchange = () => {
   apply(true);
   renderControls();
 };
-$('shuffle').onclick = () => {
-  params = shuffleParams(crypto.getRandomValues(new Uint32Array(1))[0]);
+const roll = genre => {
+  params = shuffleParams(crypto.getRandomValues(new Uint32Array(1))[0], genre);
   apply(true);
   renderControls();
 };
+$('shuffle').onclick = () => roll();
+$('shuffleGenre').onclick = () => roll(genreOf(params));
 
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); $('copy').textContent = 'Copied'; } catch { $('share').select(); }

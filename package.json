@@ -13,7 +13,8 @@
     "serve": "node scripts/serve.js",
     "render": "node scripts/render.js",
     "site": "node scripts/site.js",
-    "docs:sounds": "node scripts/sounds.js"
+    "docs:sounds": "node scripts/sounds.js",
+    "fit": "node scripts/fit.js"
   },
   "license": "UNLICENSED",
   "private": true,

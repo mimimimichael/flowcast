@@ -5,7 +5,10 @@ import { SR } from '../src/constants.js';
 import { PRESETS } from '../src/presets.js';
 import { resolveParams } from '../src/schema.js';
 import { encodeParams, decodeParams } from '../src/share.js';
-import { shuffleParams } from '../src/shuffle.js';
+import { shuffleParams, genreOf, fits, GENRES } from '../src/shuffle.js';
+import { FIT } from '../src/fit.js';
+import { KITS, kitPatch } from '../src/patches.js';
+import { CATALOGUE, ROLE_CATEGORIES, patchesIn } from '../src/library.js';
 
 const N0 = 555_555_555 * 1000 + 777;
 
@@ -41,6 +44,40 @@ test('shuffle is deterministic, valid and audible', () => {
     assert.deepEqual(decodeParams(encodeParams(p)), p);
     const { peak, rms } = loudness(p);
     assert.ok(peak > 0.05 && peak <= 1 && rms > 0.005, `shuffle ${n}: peak ${peak} rms ${rms}`);
+  }
+});
+
+test('shuffle in a genre stays in it, and genreOf finds a genre', () => {
+  for (const g of GENRES) assert.equal(genreOf(resolveParams(PRESETS[g])), g, PRESETS[g].name);
+  for (let n = 0; n < 40; n++) {
+    const g = GENRES[n % GENRES.length];
+    const p = shuffleParams(n * 7919 + 3, g);
+    assert.equal(p.harmony, resolveParams(PRESETS[g]).harmony);
+    assert.ok(p.bpm >= PRESETS[g].bpmRange[0] && p.bpm <= PRESETS[g].bpmRange[1], PRESETS[g].name);
+    assert.equal(genreOf(shuffleParams(n + 1, genreOf(p))), genreOf(p));
+  }
+});
+
+test('shuffle only makes swaps that fit', () => {
+  const sound = (c, kit) => (c.patch === 'kit' ? kitPatch(kit, c.role) : c.patch);
+  for (let n = 0; n < 200; n++) {
+    const s = n * 104729 + 1;
+    const p = shuffleParams(s);
+    const g = resolveParams(PRESETS[genreOf(p)]);
+    const palette = new Set(g.channels.flatMap(c => CATALOGUE[sound(c, g.kit)]?.tags || []));
+    p.channels.forEach((c, ch) => {
+      assert.notEqual(c.patch, 'gen', 'no generated patches');
+      const old = sound(g.channels[ch], g.kit), now = sound(c, p.kit);
+      if (old !== now) assert.ok(fits(c.role, old, now, palette), `${s}: ${c.role} ${old} -> ${now}`);
+    });
+  }
+});
+
+test('the fit table covers every sound shuffle can pick (npm run fit)', () => {
+  for (const role in ROLE_CATEGORIES) {
+    const names = new Set(ROLE_CATEGORIES[role].flatMap(c => patchesIn(c)));
+    for (const k of KITS) if (k[role]) names.add(k[role]);
+    for (const name of names) assert.ok(FIT[role]?.[name], `${role} ${name}`);
   }
 });
 
