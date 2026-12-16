@@ -48,7 +48,9 @@ function paramsFor(m, o) {
     const name = String(o.genre).trim().toLowerCase();
     const preset = m.PRESETS.find(x => x.name === name);
     if (!preset) throw new Error(`flowcast: unknown genre "${o.genre}"`);
-    p = m.resolveParams(preset);
+    // with shuffle too: a shuffled station in that genre
+    p = o.shuffle != null && o.shuffle !== '' ? m.shuffleParams(Number(o.shuffle) >>> 0, m.PRESETS.indexOf(preset))
+      : m.resolveParams(preset);
   } else if (o.shuffle != null && o.shuffle !== '') p = m.shuffleParams(Number(o.shuffle) >>> 0);
   else p = m.DEFAULT_PARAMS;
   if (o.seed != null && o.seed !== '') p = m.resolveParams({ ...p, seed: String(o.seed) });
