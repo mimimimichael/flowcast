@@ -58,3 +58,35 @@ test('conduct 0 leaves the arrangement as it was', () => {
   for (let r = 0; r < 4096; r++) if (JSON.stringify(on.cells(r * 7)) !== JSON.stringify(a.cells(r * 7))) differ++;
   assert.ok(differ > 100, `${differ} rows differ`);
 });
+
+test('the tempo moves between arcs and late joiners still land on the sample', () => {
+  const p = { ...preset('deep house'), tempoDrift: 1 };
+  const score = compileScore(p);
+  const block = score.arcLen * p.sectionBars * 16;
+  const tempos = new Set();
+  for (let a = 0; a < 16; a++) tempos.add(score.spsAt(a * block));
+  assert.ok(tempos.size >= 3, `${tempos.size} tempos in a cycle`);
+  // step <-> sample mapping is consistent everywhere, also across cycles
+  for (const s of [0, 1, block - 1, block, 7 * block + 5, 16 * block - 1, 16 * block, 123456789]) {
+    const n = score.stepStart(s);
+    assert.equal(score.stepAt(n), s);
+    assert.equal(score.stepAt(n - 1), s - 1);
+    assert.equal(score.stepStart(s + 1) - n, score.spsAt(s));
+  }
+  // join around a tempo change
+  const edge = 40 * 16 + 3; // an arc boundary with a new tempo
+  let a = edge;
+  while (score.spsAt(a * block) === score.spsAt(a * block - 1)) a++;
+  const n0 = score.stepStart(a * block) - SR;
+  const total = 3 * SR;
+  const ref = renderRange(p, n0, total);
+  for (const join of [5, SR - 1, SR + 2, 2 * SR]) {
+    const late = renderRange(p, n0 + join, total - join);
+    assert.equal(firstDiff(ref.L.subarray(join), late.L), -1, `L join +${join}`);
+  }
+});
+
+test('tempoDrift 0 keeps a fixed grid', () => {
+  const s = compileScore({ ...preset('techno'), tempoDrift: 0 });
+  for (const step of [0, 17, 99999, 123456789]) assert.equal(s.stepStart(step), step * s.sps);
+});

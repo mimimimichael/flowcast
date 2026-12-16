@@ -114,6 +114,16 @@ same thing:
   voices play); bass and drum pads swap on the arc's first beat, like a
   DJ's EQ swap.
 
+### Tempo map
+
+With `tempoDrift` each arc may run a few BPM off the home tempo. Rows stay
+a whole number of samples, so an arc's row length is `round(SR * 15 /
+bpm)`. The per-arc tempos repeat every 16 arcs, which makes the step to
+sample mapping a closed form: whole cycles times the cycle's length plus a
+prefix sum of the arcs before it in the cycle. `stepStart` and `stepAt` are
+exact inverses, so late joiners and the engine's rebuild find the same step
+for every sample. With `tempoDrift` 0 the map is exactly `step * sps`.
+
 ### Harmony (theory composer)
 
 `src/harmony.js` holds the progression library: palettes per style, each
