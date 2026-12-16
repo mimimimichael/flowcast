@@ -1,7 +1,7 @@
 // Compact, shareable parameter strings.
 //
 // A string is base64url of:
-//   version (1 byte, currently 5)
+//   version (1 byte, currently 6)
 //   preset index                       varint
 //   seed: length + 1, then UTF-8 bytes varint (0 = the preset's seed)
 //   channel count                      varint
@@ -20,8 +20,8 @@
 // Strings of older versions still decode: their knob ids use the shorter
 // knob lists of their format, and knobs added later are switched off
 // (arrange and duck before version 3, motif and groove before version 4,
-// the theory composer before version 5), so they sound exactly as when they
-// were shared.
+// the theory composer before version 5, the groove library before version
+// 6), so they sound exactly as when they were shared.
 //
 //   encodeParams(params) -> 'AgAAB...'
 //   decodeParams(str)    -> resolved params, bit-identical sound
@@ -29,8 +29,8 @@
 import { GLOBAL_KNOBS, CHANNEL_KNOBS, MAX_CHANNELS, resolveParams, reloadChannel, toRegister, fromRegister, registerCount } from './schema.js';
 import { PRESETS } from './presets.js';
 
-const VERSION = 5;
-const LAYOUT = { 1: [14, 46], 2: [15, CHANNEL_KNOBS.length], 3: [18, CHANNEL_KNOBS.length], 4: [20, CHANNEL_KNOBS.length], 5: [GLOBAL_KNOBS.length, CHANNEL_KNOBS.length] };
+const VERSION = 6;
+const LAYOUT = { 1: [14, 46], 2: [15, CHANNEL_KNOBS.length], 3: [18, CHANNEL_KNOBS.length], 4: [20, CHANNEL_KNOBS.length], 5: [22, CHANNEL_KNOBS.length], 6: [GLOBAL_KNOBS.length, CHANNEL_KNOBS.length] };
 const G = GLOBAL_KNOBS.length;
 const C = CHANNEL_KNOBS.length;
 const BLANK = resolveParams({ channels: [{}] }).channels[0];
@@ -155,6 +155,7 @@ export function decodeParams(str) {
   if (version < 3) p.arrange = p.duck = 0;
   if (version < 4) p.motif = p.groove = 0;
   if (version < 5) p.composer = 'tracker';
+  if (version < 6) p.beat = 'off';
   const seedLen = varint();
   if (seedLen > 0) {
     if (pos + seedLen - 1 > bytes.length) throw new Error('flowcast: truncated parameter string');

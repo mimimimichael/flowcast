@@ -99,6 +99,14 @@ to the nearest chord tone, the others to the chord scale. So a line keeps
 its shape over the progression instead of moving in parallel with the
 chord root. Arps play the chord's own tones (7ths and 9ths included).
 
+### Grooves
+
+`src/grooves.js` holds one-bar grooves per style: a line per role (`X`
+accent, `x` hit, `o` ghost for drums; chord members `0` `3` `5` `7` `8`
+with `-` holds for the bass). With `beat` set, a theme picks a groove by
+hash and pattern letters after A take the next ones. Channel density still
+adds a few extra hits on top (at 30 %).
+
 ### Voices that listen (theory composer)
 
 - **Outer-voice counterpoint.** A strong lead note that would form parallel
