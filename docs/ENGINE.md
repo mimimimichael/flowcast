@@ -99,6 +99,17 @@ to the nearest chord tone, the others to the chord scale. So a line keeps
 its shape over the progression instead of moving in parallel with the
 chord root. Arps play the chord's own tones (7ths and 9ths included).
 
+### Voices that listen (theory composer)
+
+- **Outer-voice counterpoint.** A strong lead note that would form parallel
+  fifths or octaves with the bass (the same perfect interval as the
+  previous strong lead note over its bass, with both voices moving) moves to
+  another chord tone. The bass is looked up from its own pattern, so this
+  stays a pure function of the step.
+- **Call and response.** Arps and chord stabs mostly rest on rows where the
+  lead starts a note, so their rhythms interlock with the melody instead of
+  doubling it.
+
 ### Motifs and groove
 
 With `motif`, a pattern of a bass, lead or chord-stab channel is a phrase of
