@@ -68,8 +68,8 @@ sound exactly as they did.
 | `sectionBars` | 1..64 | 8 | section length |
 | `evolve` | 0..64 | 4 | sections per theme (new progression and patterns); 0 = one theme forever |
 | `variation` | 0..1 | 0.1 | chance per row to differ from the theme's pattern each time it plays |
-| `progression` | -1..7 | -1 | chord progression; -1 = picked per theme |
-| `chordBars` | 1..8 | 1 | bars per chord |
+| `progression` | -1..7 | -1 | chord progression; -1 = picked per theme. With the theory composer an index into the `harmony` palette (wrapping) |
+| `chordBars` | 1..8 | 1 | bars per chord (theory composer: per unit; a chord written `:2` lasts two) |
 | `density` | 0..2 | 1 | multiplies every channel's `density` |
 | `master` | 0..2 | 0.9 | output gain into the soft clipper |
 | `kit` | boom box, punch box, acid box, ... (see SOUNDS.md) | boom box | instruments for every channel whose `patch` is `kit` |
@@ -78,6 +78,8 @@ sound exactly as they did.
 | `duckTime` | 0.05..1 | 0.25 | seconds the sidechain takes to recover after a kick |
 | `motif` | 0..1 | 1 | bass, lead and chord stabs build their patterns from short motif cells: a cell, then repeats and variations of it (sequenced, inverted, shifted), with open endings and an answer on the root; pattern A carries a hook that returns for three themes. Higher = more literal repetition; 0 = free random lines |
 | `groove` | 0..1 | 1 | accent patterns per role (offbeat hats, backbeat, downbeats), ghost notes on the snare, and micro-timing: laid-back snares and claps, pushed percussion, hat jitter |
+| `composer` | tracker, theory | theory | `tracker`: chord roots are scale degrees and every line moves in parallel with them. `theory`: chords come from a curated progression library (see `harmony`), with chord scales (leading tones, borrowed chords), voice-led pad voicings, stab riffs through inversions, slash and pedal basses and bass approach notes |
+| `harmony` | auto, house, deep, techno, trance, pop, dark, jazz, modal, retro, ambient, rave, funk | auto | progression palette of the theory composer; auto draws from all. Each palette has minor and major progressions, chosen by `scale` |
 
 ## Channel
 
