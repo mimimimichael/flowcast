@@ -10,7 +10,8 @@
 
 import { rand } from './prng.js';
 import { PRESETS } from './presets.js';
-import { KITS, KIT_NAMES, KIT_ROLES } from './patches.js';
+import { KIT_NAMES } from './patches.js';
+import { ROLE_CATEGORIES, patchesIn } from './library.js';
 import { FORMS, resolveParams, setKit, setPatch } from './schema.js';
 
 const SYL = ['ka', 'lo', 'mi', 'ra', 'ze', 'tu', 'no', 'vi', 'sa', 'de', 'ko', 'ny', 'ba', 'fe', 'gu', 'xi'];
@@ -18,16 +19,10 @@ const SYL = ['ka', 'lo', 'mi', 'ra', 'ze', 'tu', 'no', 'vi', 'sa', 'de', 'ko', '
 /** Indices of the genre presets. */
 export const GENRES = PRESETS.map((p, i) => (p.family ? i : -1)).filter(i => i >= 0);
 
-// Patches that kits use for each role, as candidates for swaps.
-const GROUP = { clap: 'snare', ohat: 'hat' };
+// Patches that suit each role, from the library catalogue: a bass swaps to
+// another bass, chords to keys, plucks, mallets or ensembles.
 const CANDIDATES = {};
-for (const k of KITS) {
-  for (const r of KIT_ROLES) {
-    const g = GROUP[r] || r;
-    (CANDIDATES[g] = CANDIDATES[g] || new Set()).add(k[r]);
-  }
-}
-for (const g in CANDIDATES) CANDIDATES[g] = [...CANDIDATES[g]].sort();
+for (const role in ROLE_CATEGORIES) CANDIDATES[role] = ROLE_CATEGORIES[role].flatMap(c => patchesIn(c));
 
 export function shuffleParams(n) {
   let k = 0;
@@ -50,8 +45,8 @@ export function shuffleParams(n) {
   if (chance(0.25)) p = setKit(p, pick(KIT_NAMES));
   p.channels.forEach((c, ch) => {
     const roll = r();
-    if (roll < 0.15) p = setPatch(p, ch, pick(CANDIDATES[GROUP[c.role] || c.role] || CANDIDATES.lead));
-    else if (roll < 0.27) p = setPatch(p, ch, 'gen', { patchSeed: Math.floor(r() * 4096) });
+    if (roll < 0.3) p = setPatch(p, ch, pick(CANDIDATES[c.role] || CANDIDATES.lead));
+    else if (roll < 0.38) p = setPatch(p, ch, 'gen', { patchSeed: Math.floor(r() * 4096) });
     const o = p.channels[ch];
     o.density = Math.min(1, o.density * range(0.7, 1.3));
     if (o.role === 'lead') o.leap = range(0.1, 0.45);

@@ -188,6 +188,7 @@ const FEEL = {
   'synth': { arrange: 0.8, duck: 0.35, groove: 0.6, space: 0.5 },
   'retro': { arrange: 0.7, duck: 0.15, groove: 0.3, space: 0.25 },
   'electronica': { arrange: 0.9, duck: 0.3, groove: 0.8, space: 0.5 },
+  'organic': { arrange: 0.6, duck: 0.15, groove: 1, space: 0.55 },
 };
 
 // Chord palette per genre (see src/harmony.js).
@@ -199,6 +200,8 @@ const HARMONY = {
   'lo-fi hip hop': 'jazz', 'trip hop': 'dark', 'chillwave': 'pop', 'synthwave': 'pop', 'electro': 'dark',
   'italo disco': 'funk', 'ebm': 'dark', 'c64': 'retro', 'amiga': 'retro', '8-bit console': 'retro',
   'handheld': 'retro', 'nu disco': 'funk', 'idm': 'modal', 'big beat': 'house',
+  'nu jazz': 'jazz', 'gospel house': 'pop', 'funk': 'funk', 'organic house': 'deep', 'tropical house': 'pop',
+  'cinematic': 'dark', 'chillhop': 'jazz', 'folktronica': 'modal', 'sacred ambient': 'ambient',
 };
 
 // Groove style per genre (see src/grooves.js).
@@ -210,6 +213,8 @@ const BEAT = {
   'lo-fi hip hop': 'hiphop', 'trip hop': 'hiphop', 'chillwave': 'hiphop', 'synthwave': 'disco', 'electro': 'electro',
   'italo disco': 'disco', 'ebm': 'techno', 'c64': 'chip', 'amiga': 'chip', '8-bit console': 'chip',
   'handheld': 'chip', 'nu disco': 'disco', 'idm': 'breaks', 'big beat': 'breaks',
+  'nu jazz': 'breaks', 'gospel house': 'house', 'funk': 'disco', 'organic house': 'house', 'tropical house': 'house',
+  'cinematic': 'off', 'chillhop': 'hiphop', 'folktronica': 'breaks', 'sacred ambient': 'off',
 };
 
 const genre = (name, family, kit, bpmRange, scales, style, channels) => ({
@@ -392,4 +397,57 @@ PRESETS.push(
     [kick({ rhythm: 'breakKick', density: 0.05 }), snare({ patch: 'white snare', density: 0.06, level: 0.35 }), hat({ rhythm: 'eighths', density: 0.25 }),
       ohat({ presence: 0.5 }), bass({ pulses: 0, density: 0.6, glide: 0.3, leap: 0.4 }),
       lead({ patch: 'hoover', octave: 4, gate: 4, pulses: 2, steps: 16, presence: 0.5, level: 0.09 })]),
+
+  // ---- appended in format 9: live-sounding instruments ----
+  genre('nu jazz', 'organic', 'jazz club', [96, 118], ['dorian', 'minor'],
+    { key: 2, swing: 0.18, patternBars: 2, form: 'AABA', sectionBars: 8, evolve: 4, variation: 0.12, chordBars: 2 },
+    [kick({ rhythm: 'breakKick', density: 0.05, level: 0.7 }), snare({ density: 0.06, level: 0.3 }), hat({ rhythm: 'eighths', density: 0.2, level: 0.1 }),
+      ohat({ rhythm: 'eighths', level: 0.08, presence: 0.8 }), bass({ pulses: 5, steps: 8, gate: 1.5, leap: 0.45, glide: 0 }),
+      lead({ gate: 2, pulses: 4, steps: 8, echo: 1, presence: 0.7 }), arp({ arp: 'chord7', pulses: 3, steps: 8, gate: 2, level: 0.08 }),
+      stab({ pulses: 2, gate: 4, level: 0.09 })]),
+  genre('gospel house', 'house', 'gospel', [120, 126], ['major', 'mixolydian'],
+    { key: 7, swing: 0.08, patternBars: 2, form: 'AABA', sectionBars: 16, evolve: 2, variation: 0.08, chordBars: 2 },
+    [kick(), clap(), hat({ density: 0.3 }), ohat(), perc({ rhythm: 'offbeat', presence: 0.7 }),
+      bass({ rhythm: 'syncopated', leap: 0.35 }), stab({ patch: 'kit', pulses: 5, rotate: 1, gate: 1, level: 0.1 }),
+      pad({ level: 0.07, presence: 0.7 })]),
+  genre('funk', 'organic', 'funk band', [96, 112], ['dorian', 'mixolydian'],
+    { key: 4, swing: 0.12, patternBars: 1, form: 'AABA', sectionBars: 8, evolve: 4, variation: 0.1, chordBars: 2 },
+    [kick({ rhythm: 'breakKick', density: 0.04 }), snare({ density: 0.08 }), hat({ rhythm: 'sixteenths', density: 0.1, level: 0.09 }),
+      perc({ rhythm: 'tresillo', presence: 0.6 }), bass({ rhythm: 'syncopated', pulses: 7, leap: 0.55, glide: 0, gate: 0.5 }),
+      lead({ gate: 1, pulses: 3, steps: 8, presence: 0.5, echo: 0 }), arp({ pulses: 6, steps: 16, gate: 0.5, level: 0.09 }),
+      stab({ pulses: 4, steps: 16, rotate: 2, gate: 0.5, level: 0.1 })]),
+  genre('organic house', 'house', 'world', [112, 122], ['phrygian', 'dorian'],
+    { key: 9, swing: 0.06, patternBars: 2, form: 'AABA', sectionBars: 16, evolve: 2, variation: 0.08, chordBars: 4, progression: 4 },
+    [kick({ level: 0.8 }), perc({ patch: 'tabla', rhythm: 'syncopated', presence: 0.9 }), hat({ density: 0.3 }), ohat({ presence: 0.6 }),
+      bass({ pulses: 3, steps: 8, rotate: 1, gate: 2 }), lead({ gate: 3, pulses: 3, steps: 16, presence: 0.6, echo: 3, echoSteps: 6 }),
+      arp({ pulses: 5, steps: 16, level: 0.09, echo: 2, echoSteps: 3 }), pad({ level: 0.06 })]),
+  genre('tropical house', 'house', 'island', [100, 112], ['major', 'mixolydian'],
+    { key: 5, swing: 0.04, patternBars: 2, form: 'AABB', sectionBars: 8, evolve: 4, variation: 0.06, chordBars: 2 },
+    [kick({ level: 0.8 }), snare({ rhythm: 'backbeat', level: 0.25 }), hat({ density: 0.2 }), perc({ rhythm: 'tresillo', presence: 0.8 }),
+      bass({ rhythm: 'eighths', density: 0.05, leap: 0.2, glide: 0 }), lead({ gate: 1, pulses: 5, steps: 8, presence: 0.7, echo: 2 }),
+      arp({ pulses: 4, steps: 8, gate: 1, level: 0.09 }), pad({ level: 0.06, presence: 0.6 })]),
+  genre('cinematic', 'downtempo', 'orchestral', [70, 96], ['minor', 'harmonicMinor'],
+    { key: 2, patternBars: 4, form: 'ABAC', sectionBars: 16, evolve: 2, variation: 0.08, chordBars: 4, progression: 2 },
+    [kick({ rhythm: 'euclid', pulses: 2, steps: 16, level: 0.7, presence: 0.6 }), perc({ rhythm: 'euclid', pulses: 3, steps: 16, presence: 0.5 }),
+      ohat({ rhythm: 'euclid', pulses: 1, steps: 16, presence: 0.3 }), bass({ pulses: 4, steps: 8, gate: 1, leap: 0.2, glide: 0 }),
+      lead({ gate: 6, pulses: 2, steps: 16, presence: 0.7, echo: 0 }), arp({ arp: 'chord', pulses: 8, gate: 1, level: 0.08 }),
+      pad({ level: 0.09, presence: 1 })]),
+  genre('chillhop', 'downtempo', 'chillhop', [80, 92], ['dorian', 'minor'],
+    { key: 10, swing: 0.28, patternBars: 2, form: 'AB', sectionBars: 8, evolve: 4, variation: 0.06, chordBars: 2 },
+    [kick({ rhythm: 'garageKick', density: 0.04 }), snare({ density: 0.03 }), hat({ rhythm: 'eighths', density: 0.12, level: 0.1 }),
+      perc({ rhythm: 'syncopated', presence: 0.5 }), bass({ pulses: 3, steps: 16, gate: 3, leap: 0.3 }),
+      stab({ pulses: 2, gate: 4, level: 0.12 }), arp({ pulses: 3, steps: 8, density: 0.1, level: 0.08, presence: 0.6 }),
+      lead({ gate: 3, pulses: 3, steps: 16, presence: 0.5, echo: 2, echoSteps: 6 })]),
+  genre('folktronica', 'electronica', 'mallet lab', [100, 124], ['lydian', 'dorian'],
+    { key: 0, ticks: 4, patternBars: 1, form: 'ABAC', sectionBars: 8, evolve: 2, variation: 0.2, chordBars: 2 },
+    [kick({ rhythm: 'euclid', pulses: 3, steps: 8, density: 0.03 }), snare({ rhythm: 'euclid', pulses: 2, steps: 16, rotate: 4 }),
+      hat({ rhythm: 'euclid', pulses: 5, steps: 16, density: 0.1 }), perc({ rhythm: 'euclid', pulses: 5, steps: 12, presence: 0.8 }),
+      bass({ pulses: 5, steps: 16, leap: 0.35 }), lead({ gate: 1, pulses: 5, steps: 16, presence: 0.6 }),
+      arp({ pulses: 7, steps: 16, arp: 'chord', gate: 1, level: 0.08 }), pad({ level: 0.07 })]),
+  genre('sacred ambient', 'downtempo', 'cathedral', [60, 76], ['minor', 'dorian'],
+    { key: 4, patternBars: 4, form: 'AB', sectionBars: 16, evolve: 2, variation: 0.1, chordBars: 4 },
+    [bass({ pulses: 1, steps: 16, gate: 12, level: 0.35, density: 0, glide: 0 }), pad({ gate: 16, level: 0.08 }),
+      arp({ pulses: 2, steps: 16, density: 0.05, gate: 4, level: 0.08, echo: 3, echoSteps: 6, echoFeedback: 0.5 }),
+      lead({ octave: 4, pulses: 2, steps: 16, density: 0.03, gate: 8, presence: 0.5, echo: 2, echoSteps: 6 }),
+      perc({ rhythm: 'euclid', pulses: 1, steps: 16, presence: 0.4, level: 0.1 })]),
 );

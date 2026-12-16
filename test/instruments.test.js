@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { CATALOGUE, PADS, CATEGORIES, TAGS, ROLE_CATEGORIES, patchesIn } from '../src/library.js';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -43,7 +44,15 @@ test('the library is consistent', () => {
   assert.equal(new Set(KIT_NAMES).size, KITS.length);
   for (const kit of KITS) for (const r of KIT_ROLES) assert.ok(PATCHES[kit[r]], `${kit.name}.${r} = ${kit[r]}`);
   for (const r of KIT_ROLES) assert.ok(ROLES.includes(r), r);
-  assert.equal(GENRES.length, 32);
+  assert.equal(GENRES.length, 41);
+  // every patch is catalogued, in a known category with known tags
+  for (const name of PATCH_NAMES) {
+    const e = CATALOGUE[name];
+    assert.ok(e, `${name} is not in the catalogue`);
+    assert.ok(PADS.includes(e.category) || CATEGORIES.includes(e.category), `${name}: ${e.category}`);
+    for (const t of e.tags) assert.ok(TAGS.includes(t), `${name}: tag ${t}`);
+  }
+  for (const r of KIT_ROLES) assert.ok(ROLE_CATEGORIES[r].every(c => patchesIn(c).length > 0), r);
   for (const i of GENRES) {
     const g = PRESETS[i];
     assert.ok(KIT_NAMES.includes(g.kit), `${g.name}: kit ${g.kit}`);
@@ -120,4 +129,22 @@ test('golden genre renders', () => {
 test('docs/SOUNDS.md is up to date (npm run docs:sounds)', async () => {
   const { SOUNDS_MD } = await import('../scripts/sounds.js');
   assert.equal(readFileSync(new URL('../docs/SOUNDS.md', import.meta.url), 'utf8'), SOUNDS_MD);
+});
+
+test('late joiners match on the physical, modal, drawbar and formant engines', () => {
+  const p = resolveParams({ seed: 'engines', bpm: 150, channels: [
+    { role: 'arp', patch: 'nylon guitar', pulses: 8, density: 0.3 }, { role: 'lead', patch: 'vibraphone', pulses: 5, gate: 3 },
+    { role: 'pad', patch: 'tonewheel jazz', pulses: 3, gate: 4 }, { role: 'pad', patch: 'choir aah', gate: 16 },
+    { role: 'perc', patch: 'conga hi', rhythm: 'tresillo' }, { role: 'bass', patch: 'upright bass', pulses: 5, steps: 8 },
+  ] });
+  const total = 4 * SR;
+  const ref = renderRange(p, N0, total);
+  for (const join of [1, 4099, SR + 77, 3 * SR - 5]) {
+    const late = renderRange(p, N0 + join, total - join);
+    assert.equal(firstDiff(ref.L.subarray(join), late.L), -1, `L join +${join}`);
+    assert.equal(firstDiff(ref.R.subarray(join), late.R), -1, `R join +${join}`);
+  }
+  let peak = 0;
+  for (const v of ref.L) { assert.ok(Number.isFinite(v)); peak = Math.max(peak, Math.abs(v)); }
+  assert.ok(peak > 0.05, `peak ${peak}`);
 });

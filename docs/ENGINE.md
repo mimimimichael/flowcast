@@ -243,7 +243,8 @@ All knobs, their ranges and their effects: [KNOBS.md](KNOBS.md).
 
 ## Instruments
 
-A voice has one oscillator (pulse, saw, tri, sine, noise or metal) with
+A voice has one generator (pulse, saw, tri, sine, noise, metal, plucked
+string, modal body or drawbar organ) with
 optional extras, all started from fixed states and clocked from the note
 start like everything else:
 
@@ -253,6 +254,22 @@ start like everything else:
   seeded per note, crossfaded into the oscillator.
 - **FM**: sine carrier phase-modulated by a sine at `fmRatio`, index
   `fmAmt` times the amp envelope.
+- **plucked string** (`pluck`): Karplus-Strong. A noise burst, low-passed by
+  `tone` and normalized to a fixed loudness, circulates in a delay line of
+  one period (linear interpolation for the fraction) with a one-pole loop
+  low-pass; the loop gain makes it ring for `decay` seconds. The noise comes
+  from a xorshift seeded by the note, so a late joiner rebuilds the same
+  string.
+- **modal** (`modal`): up to seven partials of a struck body (bars, bells,
+  plates, membranes) as rotating phasors, each with its own decay; `model`
+  picks the body, `tone` how hard the mallet excites the upper partials.
+  The rotations are updated at control rate, so pitch envelopes (toms)
+  and vibrato work.
+- **drawbar organ** (`organ`): nine drawbars summed as harmonics of the 16'
+  pitch, computed with the Chebyshev recursion from one sine and cosine per
+  sample; `tone` adds a decaying percussion on the third harmonic.
+- **formant filter** (`filter: 'formant'`): three parallel band-passes at
+  the formants of a vowel, morphing a-e-i-o-u by `tone` and `wobble`.
 - **metal**: six naive square waves at the inharmonic ratios of the classic
   analog cymbal circuit; meant to go through the high-pass filter.
 - **lp24**: the state variable filter plus a second Butterworth stage, so
