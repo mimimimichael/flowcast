@@ -51,8 +51,8 @@ test('the kick ducks the melodic channels', () => {
       { role: 'pad', pulses: 1, density: 0, level: 0.1, gate: 16, attack: 0, sustain: 1, decay: 1, filter: 'off', wave: 'saw' },
     ],
   });
-  const sps = compileScore(p).sps;
-  const n0 = FAR * sps;
+  const score = compileScore(p), sps = score.spsAt(FAR);
+  const n0 = score.stepStart(FAR);
   const rms = (q, from, to) => { let s = 0; for (let i = from; i < to; i++) s += q.L[i] * q.L[i]; return Math.sqrt(s / (to - from)); };
   const ducked = renderRange(p, n0, 4 * sps);
   const dry = renderRange({ ...p, duck: 0 }, n0, 4 * sps);

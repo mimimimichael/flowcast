@@ -87,6 +87,7 @@ sound exactly as they did.
 | `drift` | 0..1 | 0.6 | the drift field: change as a constant while the station keeps its identity. Every part's macros (Tone, Motion, Grit, Space) and level wander on smooth seeded random walks over overlapping cycles of 8, 21 and 55 bars; parts sit out a few bars now and then in grooves (mute jams); hats, percussion and arps thin out and come back, arps and percussion shift by a step or three for four bars at a time. With the conductor on, parts change their sound per arc: melodic parts crossfade over 16 bars, bass and drum pads swap on the arc's first beat. 0: off |
 | `driftRate` | 0.25..4 | 1 | pace of the drift: 2 moves twice as fast, 0.5 half as fast |
 | `swapRate` | 0..1 | 0.5 | how often parts change their sound per arc (with `drift` and the conductor) |
+| `tempoDrift` | 0..1 | 0.4 | the tempo moves between arcs: each arc sits up to 8 BPM (times this) off `bpm`, on a smooth seeded walk that repeats every 16 arcs. Changes land on the first beat of an arc. 0: fixed tempo |
 
 ## Channel
 
