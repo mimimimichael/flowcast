@@ -505,22 +505,24 @@ function apply(rebuild = false) {
   $('station').textContent = !tuned ? 'main station'
     : presetIdx >= 0 ? `${PRESETS[presetIdx].family || 'classic'} · ${PRESETS[presetIdx].name}` : `own frequency · ${params.bpm} bpm · ${KEYS[params.key]} ${params.scale}`;
   lastStep = null;
-  clearTimeout(benchTimer);
-  benchTimer = setTimeout(bench, 500);
+  // the cost meter renders on the main thread: only for a new station, and
+  // briefly, so it never janks the UI while knobs move
+  if (rebuild) { clearTimeout(benchTimer); benchTimer = setTimeout(bench, 1500); }
   showSize();
 }
 
-// ---- cost: render two seconds on the main thread and time it ---------------
+// ---- cost: render half a second on the main thread and time it ---------------
 let benchTimer = null;
 function bench() {
   const e = new Engine(params);
-  const frames = 2 * SR, block = 128;
+  const frames = SR / 2, block = 128;
+  e.render(new Float32Array(block), new Float32Array(block), Math.floor(player.position() * SR) - block, block); // warm up (rebuild)
   const L = new Float32Array(block), R = new Float32Array(block);
   const n0 = Math.floor(player.position() * SR);
   const t0 = performance.now();
   for (let i = 0; i < frames; i += block) e.render(L, R, n0 + i, block);
   const ms = performance.now() - t0;
-  const x = 2000 / ms;
+  const x = 500 / ms;
   $('cpu').textContent = `${x.toFixed(0)}x realtime, about ${(100 / x).toFixed(1)}% of one core`;
 }
 
@@ -585,15 +587,17 @@ function scope(an) {
     if (!player.node) { idleScope(); return; }
     an.getFloatTimeDomainData(buf);
     g.clearRect(0, 0, cv.width, cv.height);
-    g.strokeStyle = '#5ff2d0';
-    g.lineWidth = 2;
-    g.shadowColor = 'rgba(95,242,208,.8)';
-    g.shadowBlur = 6;
+    // glow without shadowBlur (slow on iPad): a wide faint stroke under a thin one
     g.beginPath();
-    for (let i = 0; i < buf.length; i++) {
+    for (let i = 0; i < buf.length; i += 4) {
       const x = i / buf.length * cv.width, y = (0.5 - buf[i] * 0.45) * cv.height;
       i ? g.lineTo(x, y) : g.moveTo(x, y);
     }
+    g.strokeStyle = 'rgba(95,242,208,.25)';
+    g.lineWidth = 6;
+    g.stroke();
+    g.strokeStyle = '#5ff2d0';
+    g.lineWidth = 2;
     g.stroke();
     requestAnimationFrame(draw);
   })();
