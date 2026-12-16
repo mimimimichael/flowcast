@@ -72,6 +72,8 @@ const CLICK_OF = { kick: 0.35, snare: 0.25, clap: 0.15, perc: 0.15 };
 const RESPOND = 0.75;
 // Conductor.
 const PLAN_CANDIDATES = 8;
+const TEMPO_CYCLE = 16; // arcs before the tempo map repeats
+const TEMPO_SPAN = 8; // BPM an arc may sit off the home tempo at tempoDrift 1
 const KEY_MOVES = [5, -5, 7, 2, -2, 3];
 const SWAP_ROLES = { lead: 1, arp: 1, pad: 1 };
 // The drift field also swaps these, hard on the first beat of an arc (a DJ's
@@ -121,8 +123,7 @@ function arpOrder(offs, dir) {
 export function compileScore(params) {
   const p = resolveParams(params);
   const seed = seedOf(p.seed);
-  const sps = Math.round(SR * 15 / p.bpm); // samples per row (16th), integer
-  const swingSamples = Math.round(p.swing * sps);
+  const sps = Math.round(SR * 15 / p.bpm); // samples per row (16th) at the home tempo, integer
   const tick = sps / p.ticks;
   const scale = SCALES[p.scale];
   const L = scale.length;
@@ -163,6 +164,40 @@ export function compileScore(params) {
   const A = p.arrange;
   const full = A >= 0.5;
   const arcLen = Math.max(p.evolve, Math.ceil(64 / p.sectionBars), 2); // sections, 64 bars or more
+
+  // ---- tempo map (`tempoDrift`) ----------------------------------------------
+  // Each arc may sit a few BPM off the home tempo. The offsets repeat every
+  // TEMPO_CYCLE arcs, so the sample position of any step is a closed form:
+  // whole cycles plus a prefix sum inside the cycle. Rows stay integer
+  // samples; with tempoDrift 0 this is exactly step * sps.
+  const blockSteps = arcLen * p.sectionBars * STEPS_PER_BAR;
+  const tempoSps = [], tempoAt = [0];
+  {
+    const pts = [0, 1, 2, 3].map(j => 2 * rand(seed, -30, j) - 1);
+    for (let k = 0; k < TEMPO_CYCLE; k++) {
+      const j = floorDiv(k, 4), f = (k - 4 * j) / 4, s = f * f * (3 - 2 * f);
+      const w = pts[j] + (pts[(j + 1) % 4] - pts[j]) * s;
+      const bpm = clamp(p.bpm + Math.round(TEMPO_SPAN * p.tempoDrift * w), 40, 240);
+      tempoSps.push(p.tempoDrift > 0 ? Math.round(SR * 15 / bpm) : sps);
+      tempoAt.push(tempoAt[k] + blockSteps * tempoSps[k]);
+    }
+  }
+  const tempoCycle = tempoAt[TEMPO_CYCLE];
+  const spsMax = Math.max(...tempoSps);
+  /** Samples per row at a step. */
+  const spsAt = step => tempoSps[mod(floorDiv(step, blockSteps), TEMPO_CYCLE)];
+  /** First sample of a step. */
+  function stepStart(s) {
+    const a = floorDiv(s, blockSteps), k = mod(a, TEMPO_CYCLE);
+    return floorDiv(a, TEMPO_CYCLE) * tempoCycle + tempoAt[k] + (s - a * blockSteps) * tempoSps[k];
+  }
+  /** The step a sample falls in. */
+  function stepAt(n) {
+    const c = floorDiv(n, tempoCycle), r = n - c * tempoCycle;
+    let k = 0;
+    while (k < TEMPO_CYCLE - 1 && tempoAt[k + 1] <= r) k++;
+    return (c * TEMPO_CYCLE + k) * blockSteps + floorDiv(r - tempoAt[k], tempoSps[k]);
+  }
   const tailBars = Math.max(1, Math.min(4, floorDiv(p.sectionBars, 2)));
   const tailRows = tailBars * STEPS_PER_BAR;
   const roll = chans.find(c => c.on && c.role === 'snare') || chans.find(c => c.on && c.role === 'clap') || null;
@@ -324,8 +359,8 @@ export function compileScore(params) {
     return n;
   }
 
-  const lookback = Math.max(sps, ...chans.map(c => Math.ceil(c.maxRows * sps) + Math.round(swapRelease(c) * SR)),
-    full ? tailRows * sps + Math.round(0.05 * SR) : 0, duckLen + DUCK_ATTACK) + 2 * sps;
+  const lookback = Math.max(spsMax, ...chans.map(c => Math.ceil(c.maxRows * spsMax) + Math.round(swapRelease(c) * SR)),
+    full ? tailRows * spsMax + Math.round(0.05 * SR) : 0, duckLen + DUCK_ATTACK) + 2 * spsMax;
 
   /** Section kind: groove, breakdown or drop. */
   function kind(section) {
@@ -904,7 +939,7 @@ export function compileScore(params) {
       decay: c.decay,
       sustain: c.sustain,
       release: c.release,
-      gate: Math.max(1, Math.round(note.len * sps)),
+      gate: Math.max(1, Math.round(note.len * spsAt(ctx.step))),
       filter: c.filterId,
       cutoff: c.cutoff * damp * bright * (m.bright ? dexp2(2 * m.bright) : 1),
       reso: c.reso,
@@ -938,7 +973,7 @@ export function compileScore(params) {
   // A noise sweep over the build-up: band-pass rising five and a half
   // octaves and fading in until the gap before the drop.
   function riserSpec(step) {
-    const gate = (tailRows - GAP) * sps;
+    const gate = (tailRows - GAP) * spsAt(step);
     const g = RISER_LEVEL * A * 0.7071067811865476;
     return {
       wave: WAVE.NOISE, freq: SR, pitchAmt: 0, pitchDecay: 0.05, arp: null, arpLen: 16, slide: 0, slideLen: 0,
@@ -952,7 +987,7 @@ export function compileScore(params) {
 
   /** Push all events that start in `step` into `out`, in canonical order. */
   function events(step, out) {
-    const start = step * sps + (step & 1 ? swingSamples : 0);
+    const start = stepStart(step) + (step & 1 ? Math.round(p.swing * spsAt(step)) : 0);
     const from = out.length;
     let order = 0;
     for (const c of chans) {
@@ -1034,8 +1069,9 @@ export function compileScore(params) {
     duckLen,
     reverb: studio && p.space > 0,
     gain: p.master * (studio ? STUDIO_GAIN : 1),
-    stepAt: n => floorDiv(n, sps),
-    stepStart: s => s * sps,
+    stepAt,
+    stepStart,
+    spsAt,
     events,
     context,
     cells,

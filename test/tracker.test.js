@@ -99,7 +99,7 @@ test('every knob has an audible effect', () => {
     note: { role: 'kick' }, rotate: { pulses: 3 }, steps: { pulses: 5 }, patchSeed: { patch: 'gen' },
     spread: { unison: 3 }, fmAmt: { wave: 'sine' }, model: { wave: 'modal' }, tone: { wave: 'pluck' }, fmRatio: { wave: 'sine', fmAmt: 2 }, wobbleSteps: { wobble: 2 },
   };
-  const base = { ...DEFAULT_PARAMS, bpm: 180, sectionBars: 4, evolve: 1, variation: 0.3, swing: 0.2, drift: 0 };
+  const base = { ...DEFAULT_PARAMS, bpm: 180, sectionBars: 4, evolve: 1, variation: 0.3, swing: 0.2, drift: 0, tempoDrift: 0 };
   const sps = compileScore(base).sps;
   const n0 = (16 * 4 * 3000 + 16) * sps; // bars 2-4 of a section
   const frames = 3 * 16 * sps;

@@ -127,6 +127,8 @@ export const GLOBAL_KNOBS = [
   ['drift', 0, 1, 100, 0.6],
   ['driftRate', 0.25, 4, 100, 1],
   ['swapRate', 0, 1, 100, 0.5],
+  // appended in format 12: tempo moves between arcs
+  ['tempoDrift', 0, 1, 100, 0.4],
 ];
 
 export const CHANNEL_KNOBS = [

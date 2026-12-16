@@ -49,7 +49,9 @@ export class Engine {
     }
     this.pending = [];
     this.pendingHead = 0;
-    this.nextStep = Math.ceil(this.cursor / this.score.sps);
+    let s = this.score.stepAt(this.cursor);
+    if (this.score.stepStart(s) < this.cursor) s++;
+    this.nextStep = s; // first step that starts at or after the cursor
     this.kicks = this.kicks.filter(k => k < this.cursor);
   }
 

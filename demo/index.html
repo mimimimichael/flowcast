@@ -366,7 +366,7 @@ function slider(name, label, c, i) {
   const [, lo, hi, div] = KNOB[name];
   return `<label>${label} <input type="range" data-ch="${i}" data-name="${name}" min="${lo}" max="${hi}" step="${1 / div}" value="${c[name]}"></label>`;
 }
-const DRIFT_KNOBS = [['drift', 'Drift: how much moves'], ['driftRate', 'Pace: how fast it moves'], ['swapRate', 'Swaps: new sounds per arc']];
+const DRIFT_KNOBS = [['drift', 'Drift: how much moves'], ['driftRate', 'Pace: how fast it moves'], ['swapRate', 'Swaps: new sounds per arc'], ['tempoDrift', 'Tempo: how far it may move']];
 function renderDrift() {
   const G = Object.fromEntries(GLOBAL_KNOBS.map(d => [d[0], d]));
   $('drift').innerHTML = DRIFT_KNOBS.map(([n, l]) => {
