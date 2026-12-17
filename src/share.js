@@ -30,11 +30,11 @@
 import { GLOBAL_KNOBS, CHANNEL_KNOBS, MAX_CHANNELS, resolveParams, reloadChannel, toRegister, fromRegister, registerCount } from './schema.js';
 import { PRESETS } from './presets.js';
 
-const VERSION = 12;
+const VERSION = 13;
 // [global knobs, channel knobs] per format; knobs are append-only
 const C8 = CHANNEL_KNOBS.length - 6; // channel knobs up to format 8
 const C9 = CHANNEL_KNOBS.length - 4; // format 9
-const LAYOUT = { 1: [14, 46], 2: [15, C8], 3: [18, C8], 4: [20, C8], 5: [22, C8], 6: [23, C8], 7: [25, C8], 8: [26, C8], 9: [26, C9], 10: [26, CHANNEL_KNOBS.length], 11: [29, CHANNEL_KNOBS.length], 12: [GLOBAL_KNOBS.length, CHANNEL_KNOBS.length] };
+const LAYOUT = { 1: [14, 46], 2: [15, C8], 3: [18, C8], 4: [20, C8], 5: [22, C8], 6: [23, C8], 7: [25, C8], 8: [26, C8], 9: [26, C9], 10: [26, CHANNEL_KNOBS.length], 11: [29, CHANNEL_KNOBS.length], 12: [30, CHANNEL_KNOBS.length], 13: [GLOBAL_KNOBS.length, CHANNEL_KNOBS.length] };
 const G = GLOBAL_KNOBS.length;
 const C = CHANNEL_KNOBS.length;
 const BLANK = resolveParams({ channels: [{}] }).channels[0];

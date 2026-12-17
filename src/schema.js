@@ -129,6 +129,8 @@ export const GLOBAL_KNOBS = [
   ['swapRate', 0, 1, 100, 0.5],
   // appended in format 12: tempo moves between arcs
   ['tempoDrift', 0, 1, 100, 0.4],
+  // appended in format 13: the phrase grammar
+  ['phrase', BOOL, true],
 ];
 
 export const CHANNEL_KNOBS = [

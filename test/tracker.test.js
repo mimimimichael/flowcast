@@ -133,3 +133,29 @@ test('every knob has an audible effect', () => {
     assert.notEqual(hashOf({ ...base, channels: [c] }), before, `${def[0]} = ${c[def[0]]} has no effect`);
   }
 });
+
+test('phrase grammar: material repeats on the phrase, variation only turns around', () => {
+  const base = { ...DEFAULT_PARAMS, drift: 0, tempoDrift: 0, form: 'A', patternBars: 1, sectionBars: 16, evolve: 4, progression: 4, variation: 0.3,
+    channels: DEFAULT_PARAMS.channels.map(c => ({ ...c, presence: 1, fill: 0 })) };
+  const s = compileScore(base);
+  const start = 16 * 16 * 4 * 50; // theme boundary
+  // bars 0-2 of a phrase play the theme's pattern, the same as 8 bars later
+  assert.deepEqual(rowsOf(s, start, 48), rowsOf(s, start + 128, 48));
+  // the 4th bar turns around the same way in both halves of the section
+  assert.deepEqual(rowsOf(s, start + 48, 16), rowsOf(s, start + 128 + 48, 16));
+  // without the phrase grammar every pass rolls its own variation
+  const free = compileScore({ ...base, phrase: false });
+  assert.notDeepEqual(rowsOf(free, start, 48), rowsOf(free, start + 128, 48));
+});
+
+test('phrase grammar: the critic finds repetition and changes on the grid', async () => {
+  const { stations, scoreMetrics } = await import('../scripts/critic.js');
+  const list = stations(10);
+  const m = list.map(p => scoreMetrics(p, 2));
+  const avg = k => m.reduce((s, x) => s + x[k], 0) / m.length;
+  assert.ok(avg('rep8') >= 0.7, `rep8 ${avg('rep8')}`);
+  // only build-ups change off the 4-bar grid: the kick leaves for their last bar
+  assert.ok(avg('offGrid4') <= 0.1, `offGrid4 ${avg('offGrid4')}`);
+  const free = list.map(p => scoreMetrics({ ...p, phrase: false }, 2));
+  assert.ok(free.reduce((s, x) => s + x.rep8, 0) / free.length < avg('rep8') - 0.2, 'the grammar is what repeats');
+});
