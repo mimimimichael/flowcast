@@ -78,7 +78,7 @@ sound exactly as they did.
 | `form` | A, AB, AABA, AABB, ABAC, AAAB, ABCD, ABAB | AABA | pattern letter per slot in a section |
 | `sectionBars` | 1..64 | 8 | section length |
 | `evolve` | 0..64 | 4 | sections per theme (new progression and patterns); 0 = one theme forever |
-| `variation` | 0..1 | 0.1 | chance per row to differ from the theme's pattern each time it plays |
+| `variation` | 0..1 | 0.1 | chance per row to differ from the theme's pattern each time it plays; with `phrase` on, only in the 4th and 8th bar of a phrase (three times as likely there) |
 | `progression` | -1..7 | -1 | chord progression; -1 = picked per theme. With the theory composer an index into the `harmony` palette (wrapping) |
 | `chordBars` | 1..8 | 1 | bars per chord (theory composer: per unit; a chord written `:2` lasts two) |
 | `density` | 0..2 | 1 | multiplies every channel's `density` |
@@ -99,6 +99,7 @@ sound exactly as they did.
 | `driftRate` | 0.25..4 | 1 | pace of the drift: 2 moves twice as fast, 0.5 half as fast |
 | `swapRate` | 0..1 | 0.5 | how often parts change their sound per arc (with `drift` and the conductor) |
 | `tempoDrift` | 0..1 | 0.4 | the tempo moves between arcs: each arc sits up to 8 BPM (times this) off `bpm`, on a smooth seeded walk that repeats every 16 arcs. Changes land on the first beat of an arc. 0: fixed tempo |
+| `phrase` | off, on | on | the phrase grammar: loops repeat bar-exact inside 8-bar phrases; `variation` only turns the 4th and 8th bar of a phrase around (the same way every time); mute jams, arp and percussion shifts and thinning change only on phrase lines; one of lead, arps and stab riffs leads per section while the others step back. Off: every pass rolls its own variation and the drift field changes on any bar |
 
 ## Channel
 

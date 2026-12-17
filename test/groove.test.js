@@ -33,7 +33,7 @@ test('events of a step stay in time order with micro-timing', () => {
 });
 
 test('the lead plays a hook that comes back in the next theme', () => {
-  const p = resolveParams({ ...PRESETS.find(x => x.name === 'trance'), variation: 0, arrange: 0 });
+  const p = resolveParams({ ...PRESETS.find(x => x.name === 'trance'), variation: 0, arrange: 0, drift: 0 });
   p.channels = p.channels.map(c => ({ ...c, presence: 1 }));
   const score = compileScore(p);
   const lead = p.channels.findIndex(c => c.role === 'lead');

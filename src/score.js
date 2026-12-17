@@ -70,6 +70,9 @@ const DRIFT = 0.04; // semitones
 const VEL_BRIGHT = 1.2; // octaves of cutoff per unit of velocity
 const CLICK_OF = { kick: 0.35, snare: 0.25, clap: 0.15, perc: 0.15 };
 const RESPOND = 0.75;
+const PHRASE_BARS = 8;
+const BACK_VEL = 0.6; // background melodic parts while another one leads
+const BACK_DAMP = 0.7;
 // Conductor.
 const PLAN_CANDIDATES = 8;
 const TEMPO_CYCLE = 16; // arcs before the tempo map repeats
@@ -219,6 +222,10 @@ export function compileScore(params) {
   const planCache = new Map();
   const CORE = { kick: 1, bass: 1 };
   const drift = p.drift;
+  // Phrase grammar (`phrase`): material repeats exactly inside a phrase of
+  // PHRASE_BARS bars; variation is placed (turnarounds on the 4th and 8th
+  // bar), and every change of the drift field lands on a phrase line.
+  const phrase = !!p.phrase;
 
   // ---- the drift field (`drift`) --------------------------------------------
   // Smooth seeded value noise: a random walk a listener can join anywhere,
@@ -246,8 +253,10 @@ export function compileScore(params) {
   /** Mute jam: a part sits out a few bars now and then (bar-aligned). */
   function jamMuted(c, step) {
     if (drift <= 0 || !MUTE_ROLES[c.role]) return false;
-    const bar = floorDiv(step, STEPS_PER_BAR) * STEPS_PER_BAR;
-    return wander(2000 + c.index, bar, 13) < -0.85 + 0.4 * drift;
+    // phrase grammar: a part sits out whole phrases, never a stray bar
+    const unit = phrase ? PHRASE_BARS : 1;
+    const bar = floorDiv(step, unit * STEPS_PER_BAR) * unit * STEPS_PER_BAR;
+    return wander(2000 + c.index, bar, phrase ? 13 * PHRASE_BARS / 4 : 13) < -0.85 + 0.4 * drift;
   }
 
   const LIFT = { trance: 1, pop: 1, rave: 1, retro: 1 };
@@ -760,11 +769,25 @@ export function compileScore(params) {
   function pattern(c, ctx) {
     const base = ctx.theme * 16 + ctx.letter;
     const inst = ctx.section * 64 + ctx.slot;
-    const ck = p.variation > 0 ? `${c.index}:${base}:${inst}` : `${c.index}:${base}`;
+    // bar of the phrase this pattern starts on (phrases run on the absolute bar grid)
+    const at = mod(ctx.section * p.sectionBars + ctx.slot * p.patternBars, PHRASE_BARS);
+    const ck = p.variation > 0 ? phrase ? `${c.index}:${base}:p${at}` : `${c.index}:${base}:${inst}` : `${c.index}:${base}`;
     let rows = cache.get(ck);
     if (rows) return rows;
     rows = rawPattern(c, base);
-    if (p.variation > 0) {
+    if (p.variation > 0 && phrase) {
+      // placed variation: only the 4th and 8th bar of a phrase turn around,
+      // the same way every time the phrase comes back
+      for (let r = 0; r < patRows; r++) {
+        const bar = at + floorDiv(r, STEPS_PER_BAR);
+        if (bar % 4 !== 3) continue;
+        const k = 0x200000 + base * 2 + (bar % PHRASE_BARS === PHRASE_BARS - 1 ? 1 : 0);
+        if (!(rand(seed, c.index * 16 + 8, k, r % STEPS_PER_BAR) < Math.min(1, 3 * p.variation))) continue;
+        let alt = cache.get(`alt:${c.index}:${k}`);
+        if (!alt) { alt = rawPattern(c, -1 - k); cache.set(`alt:${c.index}:${k}`, alt); }
+        rows[r] = alt[r];
+      }
+    } else if (p.variation > 0) {
       const alt = rawPattern(c, -1 - inst);
       for (let r = 0; r < patRows; r++) {
         if (rand(seed, c.index * 16 + 8, inst, r) < p.variation) rows[r] = alt[r];
@@ -774,6 +797,26 @@ export function compileScore(params) {
     if (cache.size >= CACHE_LIMIT) cache.clear();
     cache.set(ck, rows);
     return rows;
+  }
+
+  // One foreground melodic part per section (lead, arp or stab riff); the
+  // others step back, a little softer and darker. -1: nobody competes.
+  const FORE = { lead: 1, arp: 1, pad: 1 };
+  const foreCache = new Map();
+  function foreground(section) {
+    let f = foreCache.get(section);
+    if (f !== undefined) return f;
+    const arc = floorDiv(section, arcLen);
+    const cand = chans.filter(c => c.on && FORE[c.role] && (c.role !== 'pad' || c.responds) && c.presence > 0 &&
+      presentIn(c, section) && (!conduct || (planOf(arc).layers[mod(section, arcLen)] >> c.index & 1) || kind(section) !== GROOVE));
+    f = -1;
+    if (cand.length > 1) {
+      const lead = cand.find(c => c === leadCh);
+      f = lead && rand(seed, -26, section) < 0.6 ? lead.index : cand[floorDiv(rand(seed, -27, section) * cand.length, 1)].index;
+    }
+    if (foreCache.size >= CACHE_LIMIT) foreCache.clear();
+    foreCache.set(section, f);
+    return f;
   }
 
   function presentIn(c, section) {
@@ -808,14 +851,19 @@ export function compileScore(params) {
     let notes;
     if (drift > 0 && (c.role === 'arp' || c.role === 'perc')) {
       // mutation: every four bars the line may shift by a step or three
-      const w = floorDiv(ctx.step * p.driftRate, 4 * STEPS_PER_BAR);
+      const w = phrase ? floorDiv(ctx.step, PHRASE_BARS * STEPS_PER_BAR) : floorDiv(ctx.step * p.driftRate, 4 * STEPS_PER_BAR);
       const sh = rand(seed, -23, c.index, w) < 0.5 * drift ? 1 + floorDiv(rand(seed, -24, c.index, w) * 3, 1) : 0;
       const pat = pattern(c, ctx);
       notes = pat[mod(ctx.row - sh, pat.length)];
     } else notes = pattern(c, ctx)[ctx.row];
     if (notes && drift > 0 && ctx.i % 4 !== 0 && (c.role === 'hat' || c.role === 'ohat' || c.role === 'perc' || c.role === 'arp')) {
       // mutation: thinning, waxing and waning, never on the beat
-      if (rand(seed, -25, c.index, ctx.step) < 0.4 * drift * Math.max(0, wander(3000 + c.index, ctx.step, 11))) return null;
+      if (phrase) {
+        // the same bar shape for a whole phrase, its amount set at the phrase line
+        const ph = floorDiv(ctx.step, PHRASE_BARS * STEPS_PER_BAR);
+        const at = ph * PHRASE_BARS * STEPS_PER_BAR;
+        if (rand(seed, -25, c.index, ph * STEPS_PER_BAR + ctx.i) < 0.4 * drift * Math.max(0, wander(3000 + c.index, at, 11))) return null;
+      } else if (rand(seed, -25, c.index, ctx.step) < 0.4 * drift * Math.max(0, wander(3000 + c.index, ctx.step, 11))) return null;
     }
     if (notes && theory && c.responds && leadCh && active(leadCh, ctx) && pattern(leadCh, ctx)[ctx.row] &&
         rand(seed, c.index * 16 + 5, ctx.theme * 16 + ctx.letter, ctx.row) < RESPOND) {
@@ -908,6 +956,10 @@ export function compileScore(params) {
       if (full && ctx.kind === BREAK) fb *= BREAK_LIFT;
     }
     if (p.groove > 0 && ACCENT[c.role]) fb *= 1 - p.groove * (1 - ACCENT[c.role][ctx.i]);
+    if (phrase && FORE[c.role] && !(c.role === 'pad' && !c.responds)) {
+      const f = foreground(ctx.section);
+      if (f >= 0 && f !== c.index) { fb *= BACK_VEL; damp *= BACK_DAMP; } // backs off while another part leads
+    }
     const trim = studio ? TRIM[c.role] || 1 : 1;
     // Studio mix: synth notes start at their own phase and drift a few cents,
     // and louder notes are brighter (velocity to cutoff), like real voices.
@@ -1054,7 +1106,7 @@ export function compileScore(params) {
       if (!c.on || !active(c, ctx)) return 'off';
       const notes = notesAt(c, ctx);
       return notes && notes.map(n => ({
-        midi: midiOf(c, n, ctx), vel: n.v, glide: n.from !== undefined, arp: c.arp !== 'off',
+        midi: midiOf(c, n, ctx), vel: n.v, len: n.len, glide: n.from !== undefined, arp: c.arp !== 'off',
       }));
     });
   }

@@ -114,6 +114,29 @@ same thing:
   voices play); bass and drum pads swap on the arc's first beat, like a
   DJ's EQ swap.
 
+### Phrase grammar
+
+`phrase` (on by default) makes the stream behave like produced music, where
+loops repeat bar-exact and every change waits for a phrase line. Phrases are
+8 bars on the absolute bar grid.
+
+- **Placed variation**: `variation` no longer re-rolls rows each time a
+  pattern plays. Only the 4th and 8th bar of a phrase turn around, from a
+  variant pattern keyed by the theme, the pattern letter and the bar's place
+  in the phrase, so a turnaround is the same each time the phrase comes
+  back. The chance per row is three times `variation`, inside those bars.
+- **Changes on phrase lines**: mute jams sit out whole phrases, arp and
+  percussion shifts hold for a phrase, and the thinning of hats, percussion
+  and arps keeps one shape per phrase.
+- **One foreground part**: per section one of the lead, the arps and the
+  stab riffs leads (the lead in about 60% of sections); the others play
+  softer (velocity times 0.6) and darker (cutoff times 0.7).
+
+With `phrase` off the engine behaves as before. `npm run critic`
+(`scripts/critic.js`) measures the effect over 40 shuffled stations: the
+share of melodic bars that equal the bar 8 bars earlier went from 0.39 to
+0.78, and changes off the 4-bar grid from 20% to none outside build-ups.
+
 ### Tempo map
 
 With `tempoDrift` each arc may run a few BPM off the home tempo. Rows stay

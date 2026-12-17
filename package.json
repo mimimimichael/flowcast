@@ -14,7 +14,8 @@
     "render": "node scripts/render.js",
     "site": "node scripts/site.js",
     "docs:sounds": "node scripts/sounds.js",
-    "fit": "node scripts/fit.js"
+    "fit": "node scripts/fit.js",
+    "critic": "node scripts/critic.js"
   },
   "license": "UNLICENSED",
   "private": true,
