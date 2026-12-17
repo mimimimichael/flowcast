@@ -46,10 +46,14 @@ Shuffle only makes swaps that fit. A sound may not bring a style the genre
 lacks (chip, lofi or organic sounds), and by the measurements in
 `src/fit.js` it must behave like the sound it replaces: it may not choke
 (sound in under 70% of the time the old one did), add low-end mud or get
-much harsher. Each swap is level-matched to the sound it replaces.
-`npm run fit` (scripts/fit.js) renders every swappable sound solo in each
-role in a few reference genres and rewrites that table; run it after adding
-or changing patches. By hand, every combination stays possible.
+much harsher. Each swap is level-matched to the sound it replaces. Melodic
+sounds are measured at several note lengths, because a slow pad sounds full
+on long chords and hardly at all on short stabs: the checks and the level
+match use the channel's own `gate`. `npm run fit` (scripts/fit.js) renders
+every swappable sound solo in each role in a few reference genres and
+rewrites that table; run it after adding or changing patches. The
+conductor's sound swaps (`src/match.js`) follow the same rules. By hand,
+every combination stays possible.
 
 Presets (`src/presets.js`), patch names and kit names are append-only: a
 string refers to them by index. Until 1.0 the format may still change.
