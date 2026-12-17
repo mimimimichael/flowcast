@@ -37,7 +37,9 @@ What makes it hold:
 5. **Canonical mixing** (`src/engine.js`). Floating-point addition is not
    associative, so voices are always summed in the same order: by start
    sample, then by event order within the step.
-6. **No bus state.** The master stage is a memoryless soft clipper. Effects
+6. **No bus state.** The master stage is a memoryless soft clipper (with
+   `polish`, a compressor and limiter whose gains depend on a finite window;
+   see *Master bus* below). Effects
    with feedback (reverb, filtered delay on the bus) are deliberately absent;
    they would make the output depend on when listening started. The
    sidechain is not such an effect: its gain at sample `n` is a pure function
@@ -51,6 +53,30 @@ What makes it hold:
    rounding for basic arithmetic and `Math.sqrt`. `sin`, `cos`, `tan`, `exp2`
    and `mtof` are implemented with polynomials. A test fails if the audio path
    uses any other `Math` function or the `**` operator.
+
+### Master bus (polish)
+
+With `polish` on (studio mix), the master stage is a glue compressor and a
+peak limiter in `src/bus.js` before the soft clipper. A compressor's gain
+depends on what it heard, so every gain here is a pure function of a finite
+window of the mix. The engine mixes in chunks of 128 samples on the song
+grid, one chunk ahead of what it plays, and the bus keeps each chunk's mean
+square and peak. The gain of chunk k comes from chunks k+1 back to
+k+1-`HISTORY` (about 1.3 s): an RMS detector averaged over 21 ms (so
+transients pass) with a 2:1 ratio, and a limiter that keeps this chunk's and
+the next chunk's peaks under -1 dBFS. The gain ramps across each chunk from
+the previous chunk's value; both ends are safe for the chunk's peaks, so the
+ramp is too. Tuning in mixes `HISTORY` chunks silently first, so a late
+joiner computes exactly the gains a long-time listener hears; this adds
+about 30 ms to a tune-in.
+
+Inside each voice (voice-local state, so tuning in stays exact), polish adds
+a 12 dB/oct high-pass per role (only kick and bass keep the low end), a cut
+at 320 Hz on pads, bass, leads and arps, a presence lift from 3 kHz on the
+parts that carry the tune and on hats, and width: hats, percussion and arps
+move a little in the stereo field per row, pads spread wider, and pads,
+arps, open hats and percussion reach one side 6 to 11 ms later (the side
+alternates per row).
 
 ### Reverb
 

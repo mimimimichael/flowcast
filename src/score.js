@@ -65,6 +65,15 @@ const INVERSION_MOVES = [1, -1, 2, 1, -2, -1];
 const TRIM = { snare: 3.2, clap: 8.9, hat: 11.2, ohat: 6, perc: 2.5, pad: 1.12, lead: 1.19, arp: 3.2 };
 const SEND = { snare: 0.25, clap: 0.3, hat: 0.1, ohat: 0.15, perc: 0.2, lead: 0.25, arp: 0.3, pad: 0.35 };
 const PAD_SPREAD = 0.25;
+// Polish (studio mix): high-pass corners per role, so only kick and bass own
+// the low end; a presence lift on the parts that carry the tune; and width,
+// small pan moves per hit on the parts that repeat fast.
+const EQ_HP = { bass: 35, snare: 100, clap: 140, perc: 160, hat: 350, ohat: 300, lead: 180, arp: 220, pad: 160 };
+const EQ_PRES = { lead: 0.8, arp: 0.5, pad: 0.3, snare: 0.3, clap: 0.3, hat: 0.5, ohat: 0.4, perc: 0.3 };
+const WIDTH = { hat: 0.12, ohat: 0.18, perc: 0.28, arp: 0.22 };
+const EQ_MUD = { pad: 0.5, bass: 0.3, lead: 0.25, arp: 0.25, snare: 0.2 };
+const HAAS = { pad: 0.011, arp: 0.009, ohat: 0.006, perc: 0.007 }; // seconds; the side alternates per row
+const POLISH_PAD_SPREAD = 0.4;
 const STUDIO_GAIN = 1.8;
 const DRIFT = 0.04; // semitones
 const VEL_BRIGHT = 1.2; // octaves of cutoff per unit of velocity
@@ -155,6 +164,7 @@ export function compileScore(params) {
 
   // Mix (`mix` = studio): level trims per role, reverb sends, stereo pads, master gain.
   const studio = p.mix === 'studio';
+  const polish = studio && !!p.polish;
 
   // Voices that listen to each other (theory composer): the lead, the bass,
   // and responders (arps and chord stabs) that leave room for the lead.
@@ -943,7 +953,8 @@ export function compileScore(params) {
       slide = midiOf(c, pattern(c, pctx)[note.from][0], pctx) - midi;
     }
     let pan = c.pan;
-    if (studio && note.vx !== undefined) pan = clamp(pan + PAD_SPREAD * (note.vx - 1.5), 0, 1); // chord voices across the stereo field
+    if (studio && note.vx !== undefined) pan = clamp(pan + (polish ? POLISH_PAD_SPREAD : PAD_SPREAD) * (note.vx - 1.5), 0, 1); // chord voices across the stereo field
+    if (polish && WIDTH[c.role]) pan = clamp(pan + WIDTH[c.role] * (2 * rand(seed, c.index * 16 + 13, ctx.step & 15) - 1), 0, 1); // a fixed pan per row of the bar
     if (echoIdx > 0) pan = echoIdx % 2 ? 0.5 + c.echoSpread / 2 : 0.5 - c.echoSpread / 2;
     const a = PI * 0.5 * clamp(pan, 0, 1);
     let damp = 1, fb = 1;
@@ -1019,6 +1030,10 @@ export function compileScore(params) {
       tone: Math.min(1, Math.max(0, c.tone + 0.4 * m.bright)),
       duck: duckLen > 0 && c.melodic ? 1 : 0,
       send: studio ? ((SEND[c.role] || 0) + 0.8 * m.wet) * p.space : 0,
+      eqHp: polish ? EQ_HP[c.role] || 0 : 0,
+      eqPres: polish ? EQ_PRES[c.role] || 0 : 0,
+      eqMud: polish ? EQ_MUD[c.role] || 0 : 0,
+      haas: polish && HAAS[c.role] && echoIdx === 0 ? Math.round(HAAS[c.role] * SR) * ((ctx.step + (note.vx || 0)) & 1 ? 1 : -1) : 0,
     };
   }
 
@@ -1033,7 +1048,7 @@ export function compileScore(params) {
       attack: gate / SR, decay: 1, sustain: 1, release: 0.05, gate,
       filter: FILTER.BP, cutoff: 300, reso: 0.6, envMod: 0, crush: 0, hold: 1, velocity: 1, gainL: g, gainR: g,
       noiseSeed: hash(seed, -3, step), model: 0, tone: 0.5, unison: 1, spread: 0, sub: 0, noise: 0, drive: 0, fmRatio: 1, fmAmt: 0,
-      bursts: 0, wobble: 5.5, wobblePeriod: 2 * gate, duck: 0, send: studio ? 0.4 * p.space : 0, phase: 0, click: 0,
+      bursts: 0, wobble: 5.5, wobblePeriod: 2 * gate, duck: 0, send: studio ? 0.4 * p.space : 0, phase: 0, click: 0, eqHp: polish ? 200 : 0, eqPres: 0, eqMud: 0, haas: 0,
     };
   }
 
@@ -1120,6 +1135,7 @@ export function compileScore(params) {
     duck: p.duck,
     duckLen,
     reverb: studio && p.space > 0,
+    bus: polish,
     gain: p.master * (studio ? STUDIO_GAIN : 1),
     stepAt,
     stepStart,

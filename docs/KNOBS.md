@@ -100,6 +100,7 @@ sound exactly as they did.
 | `swapRate` | 0..1 | 0.5 | how often parts change their sound per arc (with `drift` and the conductor) |
 | `tempoDrift` | 0..1 | 0.4 | the tempo moves between arcs: each arc sits up to 8 BPM (times this) off `bpm`, on a smooth seeded walk that repeats every 16 arcs. Changes land on the first beat of an arc. 0: fixed tempo |
 | `phrase` | off, on | on | the phrase grammar: loops repeat bar-exact inside 8-bar phrases; `variation` only turns the 4th and 8th bar of a phrase around (the same way every time); mute jams, arp and percussion shifts and thinning change only on phrase lines; one of lead, arps and stab riffs leads per section while the others step back. Off: every pass rolls its own variation and the drift field changes on any bar |
+| `polish` | off, on | on | mastering for the studio mix: per-role high-pass, a mud cut at 320 Hz, a presence lift, stereo width (pan moves per row, wider pads, short one-sided delays), and a glue compressor and peak limiter on the bus (about -11 LUFS). Deterministic: tuning in mixes 1.3 s of history silently. Off: the plain studio mix into the soft clipper |
 
 ## Channel
 

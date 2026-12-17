@@ -12,11 +12,13 @@
 //   clash      share of steps with a minor second between two parts where
 //              one of the notes is not a chord tone
 // Audio metrics (--audio, renders 90 s per station):
-//   lufs       integrated loudness (BS.1770 K-weighting, gated)
-//   lowMid     share of energy at 60-250 Hz
+//   lufs       integrated loudness (BS.1770 K-weighting, gated); lufsSpread
+//              is the 10th to 90th percentile range over the stations
+//   crest      peak over RMS in dB
+//   mud        share of energy at 200-500 Hz
 //   presence   share of energy at 2-8 kHz
-//   corr       left/right correlation (1 = mono)
-//   kickBass   kick RMS minus bass RMS in dB (solo renders)
+//   corrHigh   left/right correlation above 300 Hz (1 = mono)
+//   kickBass   kick RMS minus bass RMS in dB (solo renders, without polish)
 //
 // knob=value pairs override every station's knobs, e.g. phrase=0 to hear
 // the engine without the phrase grammar.
@@ -175,23 +177,33 @@ function fft(re, im) {
   }
 }
 
-/** Share of energy per band: [sub <60, lowMid 60-250, mid 250-2k, presence 2-8k, air >8k]. */
-export function bands(L, R) {
-  const N = 8192, edges = [60, 250, 2000, 8000];
-  const e = [0, 0, 0, 0, 0];
+/**
+ * Spectrum summary of a stereo signal: share of energy per band [sub <60,
+ * low 60-200, mud 200-500, mid 500-2k, presence 2-8k, air >8k], and the
+ * left/right correlation above 300 Hz (the low end is mono on purpose).
+ */
+export function spectrum(L, R) {
+  const N = 8192, edges = [60, 200, 500, 2000, 8000];
+  const e = [0, 0, 0, 0, 0, 0];
+  let lr = 0, ll = 0, rr = 0;
   for (let i = 0; i + N <= L.length; i += 2 * N) {
-    const re = new Float64Array(N), im = new Float64Array(N);
-    for (let j = 0; j < N; j++) re[j] = 0.5 * (L[i + j] + R[i + j]) * (0.5 - 0.5 * Math.cos(2 * Math.PI * j / N));
-    fft(re, im);
+    const lre = new Float64Array(N), lim = new Float64Array(N), rre = new Float64Array(N), rim = new Float64Array(N);
+    for (let j = 0; j < N; j++) {
+      const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * j / N);
+      lre[j] = L[i + j] * w; rre[j] = R[i + j] * w;
+    }
+    fft(lre, lim); fft(rre, rim);
     for (let k = 1; k < N / 2; k++) {
       const f = k * SR / N;
       let band = 0;
-      while (band < 4 && f >= edges[band]) band++;
-      e[band] += re[k] * re[k] + im[k] * im[k];
+      while (band < 5 && f >= edges[band]) band++;
+      const pl = lre[k] * lre[k] + lim[k] * lim[k], pr = rre[k] * rre[k] + rim[k] * rim[k];
+      e[band] += 0.5 * (pl + pr);
+      if (f >= 300) { lr += lre[k] * rre[k] + lim[k] * rim[k]; ll += pl; rr += pr; }
     }
   }
   const total = e.reduce((s, v) => s + v, 0) || 1;
-  return e.map(v => v / total);
+  return { bands: e.map(v => v / total), corrHigh: lr / Math.sqrt(ll * rr + 1e-20) };
 }
 
 function rmsDb(L, R) {
@@ -203,21 +215,25 @@ function rmsDb(L, R) {
 /** Audio metrics of one station. */
 export function audioMetrics(params, seconds = 90) {
   const { L, R } = render(params, seconds);
-  let lr = 0, ll = 0, rr = 0;
-  for (let i = 0; i < L.length; i++) { lr += L[i] * R[i]; ll += L[i] * L[i]; rr += R[i] * R[i]; }
-  const b = bands(L, R);
+  let peak = 0, sq = 0;
+  for (let i = 0; i < L.length; i++) {
+    peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
+    sq += L[i] * L[i] + R[i] * R[i];
+  }
+  const { bands: b, corrHigh } = spectrum(L, R);
   const solo = role => {
     const k = params.channels.findIndex(c => c.on && c.role === role);
     if (k < 0) return null;
-    const s = render({ ...params, channels: params.channels.map((c, j) => ({ ...c, on: j === k })) }, Math.min(seconds, 30));
+    const s = render({ ...params, polish: false, channels: params.channels.map((c, j) => ({ ...c, on: j === k })) }, Math.min(seconds, 30));
     return rmsDb(s.L, s.R);
   };
   const kick = solo('kick'), bass = solo('bass');
   return {
     lufs: lufs(L, R),
-    lowMid: b[1],
-    presence: b[3],
-    corr: lr / Math.sqrt(ll * rr + 1e-20),
+    crest: 20 * Math.log10(peak / Math.sqrt(sq / (2 * L.length))),
+    mud: b[2],
+    presence: b[4],
+    corrHigh,
     kickBass: kick !== null && bass !== null ? kick - bass : null,
   };
 }
@@ -245,7 +261,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const overrides = {};
   for (const a of args) {
     const m = /^(\w+)=(.+)$/.exec(a);
-    if (m) overrides[m[1]] = Number.isNaN(Number(m[2])) ? m[2] : Number(m[2]);
+    if (m) overrides[m[1]] = m[2] === "true" ? true : m[2] === "false" ? false : Number.isNaN(Number(m[2])) ? m[2] : Number(m[2]);
   }
   const { median: med } = critique(stations(Number(opt('--stations') || 40), overrides), { audio: args.includes('--audio') });
   if (args.includes('--json')) console.log(JSON.stringify(med, null, 2));
