@@ -68,7 +68,7 @@ test('shuffle only makes swaps that fit', () => {
     p.channels.forEach((c, ch) => {
       assert.notEqual(c.patch, 'gen', 'no generated patches');
       const old = sound(g.channels[ch], g.kit), now = sound(c, p.kit);
-      if (old !== now) assert.ok(fits(c.role, old, now, palette), `${s}: ${c.role} ${old} -> ${now}`);
+      if (old !== now) assert.ok(fits(c.role, old, now, palette, c.gate), `${s}: ${c.role} ${old} -> ${now}`);
     });
   }
 });

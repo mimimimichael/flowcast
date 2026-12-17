@@ -32,7 +32,8 @@ import { SR, STEPS_PER_BAR, WAVE, FILTER, WAVE_NAMES, FILTER_NAMES } from './con
 import { hash, rand, seedOf } from './prng.js';
 import { mtof, dsin, dcos, dexp2, clamp, PI } from './math.js';
 import { SCALES, PROGRESSIONS, ARPS, RHYTHMS, resolveParams, setPatch } from './schema.js';
-import { PATCHES } from './patches.js';
+import { PATCHES, SOUND_KNOBS, kitPatch } from './patches.js';
+import { fits, isTuned, matchGain, paletteOf } from './match.js';
 import { ROLE_CATEGORIES, patchesIn } from './library.js';
 import { paletteFor, chordScale, voiceLead } from './harmony.js';
 import { MELODY_RHYTHMS, MELODY_CONTOURS, rhythmCell } from './melody.js';
@@ -49,11 +50,13 @@ const CACHE_LIMIT = 512;
 const GROOVE = 0, BREAK = 1, DROP = 2;
 const ENERGY = [0.7, 0.45, 1];
 const BREAK_LIFT = 2.4; // what is left in a breakdown plays louder
+const DROP_LIFT = 1.12; // and a drop a touch louder than a groove (+1 dB)
 const BREAK_MUTE = { kick: 1, snare: 1, clap: 1, hat: 1, ohat: 1, perc: 1, bass: 1 };
 const TAIL_MUTE = { kick: 1, bass: 1 };
 const TAIL_BACK = { hat: 1, ohat: 1, perc: 1 }; // return during the build
 const GAP = 2; // silent rows right before a drop
 const RISER_LEVEL = 0.1;
+const ROLL_DENSITY = { 4: 1, 2: 0.7071067811865476, 1: 0.5 }; // 1/sqrt(hits per beat)
 
 // Motifs and groove.
 const HOOK_THEMES = 3; // themes a hook lasts
@@ -283,14 +286,26 @@ export function compileScore(params) {
   function swapRelease(c) {
     return conduct && (SWAP_ROLES[c.role] || (drift > 0 && DRIFT_SWAP[c.role])) ? Math.max(c.release * 1.5, 0.3) : c.release;
   }
+  // The sound a channel plays, and the station's style: what swaps must fit.
+  const soundName = c => (c.patch === 'kit' ? kitPatch(p.kit, c.role) : c.patch);
+  const styles = paletteOf(chans.filter(c => c.on).map(soundName));
+  /** Channel `c` wearing sound `name`, as loud as its own sound. */
+  function swapTo(c, name) {
+    const o = setPatch(p, c.index, name).channels[c.index];
+    o.gain = matchGain(c.role, soundName(c), c.gain, name, o.gain, c.gate);
+    return makeChan(o, c.index);
+  }
   function swapCandidates(c) {
     const out = [];
+    // a channel tuned away from its patch keeps its sound
+    if (c.patch !== 'custom' && c.patch !== 'gen' && isTuned(p.channels[c.index], setPatch(p, c.index, c.patch).channels[c.index], SOUND_KNOBS)) return out;
     for (const cat of ROLE_CATEGORIES[c.role] || []) {
       for (const name of patchesIn(cat)) {
         const pv = PATCHES[name];
         if (name === c.patch) continue;
         if ((pv.release ?? 0.1) > swapRelease(c)) continue;
         if (c.gate <= 2 && (pv.attack ?? 0.002) > 0.05) continue; // stabs stay snappy
+        if (!fits(c.role, soundName(c), name, styles, c.gate)) continue; // keeps style, feel and room
         out.push(name);
       }
     }
@@ -361,7 +376,7 @@ export function compileScore(params) {
         const cand = swapCandidates(c);
         if (!cand.length) continue;
         const name = cand[floorDiv(rand(seed, -22, arc, c.index) * cand.length, 1)];
-        best.swap.set(c.index, makeChan(setPatch(p, c.index, name).channels[c.index], c.index));
+        best.swap.set(c.index, swapTo(c, name));
       }
     }
     // a new sound for one melodic channel
@@ -371,7 +386,7 @@ export function compileScore(params) {
       const cand = swapCandidates(c);
       if (cand.length) {
         const name = cand[floorDiv(kr(7) * cand.length, 1)];
-        best.swap.set(c.index, makeChan(setPatch(p, c.index, name).channels[c.index], c.index));
+        best.swap.set(c.index, swapTo(c, name));
       }
     }
     plan = best;
@@ -901,15 +916,20 @@ export function compileScore(params) {
       if (conduct && (planOf(floorDiv(ctx.section, arcLen)).layers[mod(ctx.section, arcLen)] >> c.index & 1) === 0) return false;
     }
     if (ctx.kind === GROOVE && ctx.q < 0 && jamMuted(c, ctx.step)) return false;
+    // a peak is the fullest part of the song: everyone who plays at all is in
+    if (A > 0 && ctx.kind === DROP) return c.presence > 0;
     return presentIn(c, ctx.section);
   }
 
   /** Notes a channel plays in the row at ctx (pattern plus fills). */
   function notesAt(c, ctx) {
     if (full && c === roll && ctx.q >= 0) {
-      // snare roll: quarters, then eighths, then sixteenths, getting louder
-      if (ctx.i % (ctx.q < 0.5 ? 4 : ctx.q < 0.75 ? 2 : 1)) return null;
-      return [{ m: c.drumNote, v: 0.35 + 0.65 * ctx.q, len: c.gate }];
+      // snare roll: quarters, then eighths, then sixteenths, getting louder;
+      // each hit softer as they get denser, so the roll ends about as loud
+      // as the drop's own backbeat instead of towering over it
+      const every = ctx.q < 0.5 ? 4 : ctx.q < 0.75 ? 2 : 1;
+      if (ctx.i % every) return null;
+      return [{ m: c.drumNote, v: (0.3 + 0.5 * ctx.q) * ROLL_DENSITY[every], len: c.gate }];
     }
     let notes;
     if (drift > 0 && (c.role === 'arp' || c.role === 'perc')) {
@@ -1018,7 +1038,11 @@ export function compileScore(params) {
       const low = A * (1 - ctx.energy);
       if (c.melodic) damp *= dexp2(-(c.role === 'bass' ? 1.5 : 2.5) * low);
       fb *= 1 - 0.3 * low;
-      if (full && ctx.kind === BREAK) fb *= BREAK_LIFT;
+      // what is left in a breakdown plays louder; over the build that lift
+      // fades out, and what comes back for the build never gets it, so the
+      // drop is never quieter than the build before it
+      if (ctx.kind === DROP) fb *= 1 + (DROP_LIFT - 1) * A; // a peak sits a little above the rest
+      if (full && ctx.kind === BREAK && !breakMute[c.role] && c !== roll) fb *= 1 + (BREAK_LIFT - 1) * (ctx.q >= 0 ? 1 - ctx.q : 1);
     }
     if (p.groove > 0 && ACCENT[c.role]) fb *= 1 - p.groove * (1 - ACCENT[c.role][ctx.i]);
     if (phrase && FORE[c.role] && !(c.role === 'pad' && !c.responds)) {
