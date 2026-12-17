@@ -340,6 +340,11 @@ player.on(e => {
     prints.length = Math.min(prints.length, 8);
     const html = prints.map(p => `<li>${p}</li>`).join('');
     $('prints').innerHTML = html;
+  } else if (e.type === 'cost') {
+    // measured by the render worker while it plays: no second render here
+    workerCost = true;
+    const x = 1000 / e.msPerSecond;
+    $('cpu').textContent = `${x.toFixed(0)}x realtime, about ${(100 / x).toFixed(1)}% of one core`;
   } else if (e.type === 'clock') {
     $('sync').innerHTML = `<span class="ok">synced</span>, offset ${e.offsetMs.toFixed(1)} ms, rtt ${e.rttMs.toFixed(1)} ms`;
   } else if (e.type === 'error') {
@@ -446,14 +451,15 @@ function apply(rebuild = false) {
   dmSelect($('preset'));
   dmSelect($('kit'));
   lastStep = null;
-  // the cost meter renders on the main thread: only for a new station, and
-  // briefly, so it never janks the UI while knobs move
-  if (rebuild) { clearTimeout(benchTimer); benchTimer = setTimeout(bench, 1500); }
+  // while playing, the render worker reports the cost; otherwise the meter
+  // renders on the main thread: only for a new station, and briefly
+  if (rebuild && !workerCost) { clearTimeout(benchTimer); benchTimer = setTimeout(bench, 1500); }
   showSize();
 }
 
 // ---- cost: render half a second on the main thread and time it ---------------
 let benchTimer = null;
+let workerCost = false; // the render worker reports the cost while playing
 function bench() {
   const e = new Engine(params);
   const frames = SR / 2, block = 128;

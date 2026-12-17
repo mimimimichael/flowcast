@@ -20,9 +20,11 @@ const RESYNC_TOLERANCE = 240; // samples (5 ms), engine mode. The player filters
 const CHUNK = 1024; // samples per message from the worker
 const AHEAD = 16384; // samples the worker keeps rendered ahead of the playhead (~340 ms)
 const SEEK_LEAD = 9600; // a seek starts this far ahead of the playhead (200 ms)
+const MAX_LEAD = 4 * 48000; // a jump never aims further ahead than this
 const PARAM_LEAD = 4800; // a rebuilding param change takes effect this far ahead (100 ms)
 const HISTORY = 24000; // samples kept behind the playhead, for backward resyncs
-const XF = 256; // crossfade length at splices and resyncs
+const XF = 256; // crossfade length at resyncs
+const SPLICE = 2048; // crossfade length where newer audio replaces older (a new station: ~43 ms)
 
 // ---- worklet ---------------------------------------------------------------
 
@@ -48,16 +50,22 @@ class Stream {
     return false;
   }
 
-  put(start, L, R) {
+  /** The generation of the data at pos, or null. */
+  genAt(pos) {
+    for (const c of this.chunks) if (c.start <= pos && pos < c.start + c.L.length) return c.gen;
+    return null;
+  }
+
+  put(start, L, R, gen = 0) {
     const end = start + L.length;
     const out = [];
     for (const c of this.chunks) {
       const ce = c.start + c.L.length;
       if (ce <= start || c.start >= end) { out.push(c); continue; }
-      if (c.start < start) out.push({ start: c.start, L: c.L.subarray(0, start - c.start), R: c.R.subarray(0, start - c.start) });
-      if (ce > end) out.push({ start: end, L: c.L.subarray(end - c.start), R: c.R.subarray(end - c.start) });
+      if (c.start < start) out.push({ start: c.start, L: c.L.subarray(0, start - c.start), R: c.R.subarray(0, start - c.start), gen: c.gen });
+      if (ce > end) out.push({ start: end, L: c.L.subarray(end - c.start), R: c.R.subarray(end - c.start), gen: c.gen });
     }
-    out.push({ start, L, R });
+    out.push({ start, L, R, gen });
     out.sort((a, b) => a.start - b.start);
     this.chunks = out;
   }
@@ -127,14 +135,20 @@ if (typeof registerProcessor === 'function') {
     onChunk(m) {
       if (m.type !== 'chunk') return;
       const playhead = this.frameOffset === null ? -Infinity : currentFrame + this.frameOffset;
-      // a chunk that replaces data not yet played: keep the old samples for a crossfade
-      if (m.start > playhead && this.stream.has(m.start, XF)) {
-        const L = new Float32Array(XF), R = new Float32Array(XF);
-        this.stream.read(m.start, L, R, XF);
+      // A chunk of a new generation (a new station, a jump) that replaces
+      // data not yet played: keep the old samples for a crossfade. Later
+      // chunks of the same generation continue it without a splice of their own.
+      const gen = m.gen || 0;
+      if (m.start > playhead && this.stream.has(m.start, SPLICE) && this.stream.genAt(m.start) !== gen &&
+          (!this.splice || m.start <= this.splice.at)) {
+        const L = new Float32Array(SPLICE), R = new Float32Array(SPLICE);
+        this.stream.read(m.start, L, R, SPLICE);
         this.splice = { at: m.start, L, R };
       }
-      this.stream.put(m.start, m.L, m.R);
-      this.seekAt = null; // the worker is delivering
+      this.stream.put(m.start, m.L, m.R, gen);
+      // the worker is delivering what was asked for (not just a stale chunk
+      // it rendered before the request reached it)
+      if (this.seekAt !== null && m.start + m.L.length > this.seekAt - SEEK_LEAD) this.seekAt = null;
     }
 
     process(inputs, outputs) {
@@ -179,12 +193,12 @@ if (typeof registerProcessor === 'function') {
       if (sp) {
         for (let i = 0; i < n; i++) {
           const j = n0 + i - sp.at;
-          if (j < 0 || j >= XF) continue;
-          const k = 1 - j / XF;
+          if (j < 0 || j >= SPLICE) continue;
+          const k = 1 - j / SPLICE;
           L[i] = L[i] * (1 - k) + sp.L[j] * k;
           if (R) R[i] = R[i] * (1 - k) + sp.R[j] * k;
         }
-        if (n0 + n >= sp.at + XF) this.splice = null;
+        if (n0 + n >= sp.at + SPLICE) this.splice = null;
       }
       if (!this.worker) return clean;
       if (missing > 0 && this.seekAt === null && s.end() <= n0) {
@@ -215,22 +229,88 @@ if (typeof registerProcessor !== 'function' && typeof self !== 'undefined' && ty
   // How far ahead a jump has to land: a rebuild takes time, and the playhead
   // moves on meanwhile. Learned from the last rebuild on this device.
   let lead = 48000; // first guess: one second (only the start waits on it)
+  // A jump that landed behind the playhead anyway (a throttled or busy
+  // device, where wall time undercounts) doubles this floor under the lead.
+  let floor = SEEK_LEAD;
+  let seeks = 0;
+  const missedJump = () => { floor = Math.min(2 * Math.max(floor, lead), MAX_LEAD); lead = floor; };
+  // A station change rebuilds the new engine in slices while the old one
+  // keeps playing: { engine, steps, target, params, from, later }; its lead
+  // is learned from how far the playhead moved during the last build.
+  let next = null;
+  let switchLead = 48000;
+  let timer = null;
+  let gen = 0; // bumped at every station switch; the worklet crossfades between generations
+  // render cost, reported to the page: ms spent per second of audio
+  let costMs = 0, costSamples = 0;
+
+  const render = (e, at) => {
+    const L = new Float32Array(CHUNK), R = new Float32Array(CHUNK);
+    e.render(L, R, at, CHUNK);
+    port.postMessage({ type: 'chunk', start: at, L, R, gen }, [L.buffer, R.buffer]);
+  };
 
   const pump = () => {
     if (pumping || !engine || !port || pos === null || played === null) return;
     pumping = true;
     // fell behind the playhead (a slow device, a long rebuild): skip ahead
-    if (pos < played) pos = played + lead;
-    while (pos < played + AHEAD) {
-      const L = new Float32Array(CHUNK), R = new Float32Array(CHUNK);
+    if (pos < played) { missedJump(); pos = played + lead; }
+    // A jump renders right away, however far ahead it lands: waiting for
+    // the playhead to come within AHEAD would start the rebuild too late,
+    // land behind the playhead and jump again, forever.
+    while (pos < played + AHEAD || engine.playhead !== pos) {
+      const t = performance.now();
       const jump = engine.playhead !== pos;
-      const t = jump ? performance.now() : 0;
-      engine.render(L, R, pos, CHUNK);
-      if (jump) lead = Math.max(SEEK_LEAD, Math.round(1.5 * (performance.now() - t) * 48) + CHUNK);
-      port.postMessage({ type: 'chunk', start: pos, L, R }, [L.buffer, R.buffer]);
+      if (jump) gen++;
+      render(engine, pos);
+      const ms = performance.now() - t;
+      if (jump) lead = Math.max(floor, Math.round(1.5 * ms * 48) + CHUNK);
+      else { costMs += ms; costSamples += CHUNK; }
       pos += CHUNK;
     }
+    if (costSamples >= 2 * 48000) {
+      self.postMessage({ type: 'cost', msPerSecond: costMs * 48000 / costSamples });
+      costMs = 0; costSamples = 0;
+    }
     pumping = false;
+  };
+
+  // Start building `params` in the background, to take over at a position
+  // far enough ahead that the build finishes first.
+  const prepare = (params, e = new Engine(params)) => {
+    const target = played + Math.max(PARAM_LEAD, switchLead);
+    next = { engine: e, steps: e.prepare(target), target, params, from: played, later: null };
+    if (timer === null) timer = setTimeout(step, 0);
+  };
+
+  // One slice of the background build (a few ms), then let messages in:
+  // the old station keeps being rendered in between.
+  const step = () => {
+    timer = null;
+    if (!next) return;
+    const n = next;
+    const until = performance.now() + 8;
+    let done = false;
+    while (!(done = n.steps.next().done) && performance.now() < until);
+    if (!done) { timer = setTimeout(step, 0); return; }
+    next = null;
+    // how far the playhead moved while this build ran (counted in audio, so a
+    // busy or throttled device counts as slow)
+    const took = played - n.from;
+    const missed = n.target < played + 2 * CHUNK;
+    switchLead = Math.max(PARAM_LEAD, Math.round((missed ? 2 : 1.5) * took) + 2 * CHUNK);
+    // missed: the playhead got (too close) past the target; try again further ahead
+    if (missed) { prepare(n.params); next.later = n.later; return; }
+    // the old station plays up to the target and a little past it, so the
+    // worklet can crossfade into the new one there
+    if (pos !== null && engine.playhead === pos) {
+      while (pos < n.target + SPLICE) { render(engine, pos); pos += CHUNK; }
+    }
+    engine = n.engine;
+    gen++;
+    if (n.later) engine.setParams(n.later, false);
+    pos = n.target;
+    pump();
   };
 
   const fromWorklet = m => {
@@ -238,8 +318,16 @@ if (typeof registerProcessor !== 'function' && typeof self !== 'undefined' && ty
       played = m.pos;
       if (pos === null) pos = played + lead;
     } else if (m.type === 'seek') {
-      played = m.pos - SEEK_LEAD;
-      pos = played + lead;
+      // The worklet ran dry and asks for audio from m.pos on. A seek that
+      // arrives after the worker already jumped past it is stale (it queued
+      // behind the rebuild): the jump answers it.
+      const at = m.pos - SEEK_LEAD;
+      if (played === null || at > played) played = at;
+      if (pos === null || pos <= m.pos || engine.playhead !== pos) {
+        // after the first start, a dry worklet means the last jump came too late
+        if (seeks++ > 0) missedJump();
+        pos = played + lead;
+      }
     }
     pump();
   };
@@ -252,10 +340,23 @@ if (typeof registerProcessor !== 'function' && typeof self !== 'undefined' && ty
       port = e.ports[0];
       port.onmessage = ev => fromWorklet(ev.data);
     } else if (m.type === 'params') {
-      engine.setParams(m.params, !!m.rebuild);
-      // a rebuilding change takes effect shortly ahead of the playhead; the
-      // worklet crossfades into the new samples there
-      if (m.rebuild && played !== null) pos = played + Math.max(PARAM_LEAD, lead);
+      const playing = played !== null && pos !== null && engine.playhead === pos;
+      if (next && !m.rebuild) {
+        // a knob moved while a station builds: the old one hears it now,
+        // the new one as soon as it takes over
+        next.later = m.params;
+        engine.setParams(m.params, false);
+      } else if (playing || next) {
+        const e = new Engine(m.params);
+        if (next || m.rebuild || e.score.bus !== engine.score.bus) {
+          // a new station: build it in the background while the old one
+          // keeps playing (a newer one replaces a build in progress)
+          prepare(m.params, e);
+        } else engine.setParams(m.params, false);
+      } else {
+        engine.setParams(m.params, !!m.rebuild);
+        if (m.rebuild && played !== null) pos = played + Math.max(PARAM_LEAD, lead);
+      }
       pump();
     }
   };
