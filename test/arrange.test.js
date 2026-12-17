@@ -46,7 +46,7 @@ test('late joiners match through a build-up, the riser, the gap and the drop', (
 
 test('the kick ducks the melodic channels', () => {
   const p = resolveParams({
-    bpm: 120, arrange: 0, duck: 0.8, channels: [
+    bpm: 120, arrange: 0, duck: 0.8, polish: false, channels: [
       { role: 'kick', rhythm: 'four', density: 0, patch: 'kit', level: 0 },
       { role: 'pad', pulses: 1, density: 0, level: 0.1, gate: 16, attack: 0, sustain: 1, decay: 1, filter: 'off', wave: 'saw' },
     ],

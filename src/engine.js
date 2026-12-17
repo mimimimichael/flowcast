@@ -18,6 +18,7 @@ import { compileScore, DUCK_ATTACK } from './score.js';
 import { Voice } from './voice.js';
 import { softclip } from './math.js';
 import { Reverb, SEGMENT } from './reverb.js';
+import { Bus, CHUNK, HISTORY, DRIVE } from './bus.js';
 
 export class Engine {
   constructor(params) {
@@ -33,6 +34,16 @@ export class Engine {
     this.kicks = []; // start samples of recent kicks, ascending
     this.S = new Float64Array(128); // reverb send
     this.reverb = new Reverb();
+    // master bus (polish): mixes in whole chunks on the song grid, one
+    // chunk ahead of what it plays
+    this.bus = new Bus();
+    this.busL = [new Float64Array(CHUNK), new Float64Array(CHUNK)];
+    this.busR = [new Float64Array(CHUNK), new Float64Array(CHUNK)];
+    this.busMixed = null; // last chunk mixed
+    this.busDone = null; // chunk in outL/outR
+    this.outL = new Float64Array(CHUNK);
+    this.outR = new Float64Array(CHUNK);
+    this.playhead = null; // next sample render() expects
     this.setParams(params);
   }
 
@@ -42,9 +53,11 @@ export class Engine {
    * and recompute the exact state for the new params at the next render.
    */
   setParams(params, rebuild = false) {
+    const bus = this.score ? this.score.bus : null;
     this.score = compileScore(params);
-    if (rebuild || this.cursor === null) {
+    if (rebuild || this.cursor === null || bus !== this.score.bus) {
       this.cursor = null;
+      this.playhead = null;
       return;
     }
     this.pending = [];
@@ -100,13 +113,65 @@ export class Engine {
    * Float32Array outputs L and R (R may be null for mono).
    */
   render(outL, outR, n0, frames) {
+    if (this.score.bus) return this._renderBus(outL, outR, n0, frames);
     if (this.cursor !== n0) this.rebuild(n0);
+    this.playhead = n0 + frames;
     this._mix(n0, frames);
     const L = this.L, R = this.R;
     const gain = this.score.gain;
     for (let i = 0; i < frames; i++) {
       outL[i] = softclip(L[i] * gain);
       if (outR) outR[i] = softclip(R[i] * gain);
+    }
+  }
+
+  // Master bus: serve [n0, n0 + frames) from chunks the bus has processed.
+  _renderBus(outL, outR, n0, frames) {
+    if (this.playhead !== n0) this._rebuildBus(n0);
+    for (let done = 0; done < frames;) {
+      const pos = n0 + done;
+      const k = Math.floor(pos / CHUNK);
+      if (this.busDone !== k) this._processChunk(k, true);
+      const off = pos - k * CHUNK, n = Math.min(CHUNK - off, frames - done);
+      for (let i = 0; i < n; i++) {
+        outL[done + i] = this.outL[off + i];
+        if (outR) outR[done + i] = this.outR[off + i];
+      }
+      done += n;
+    }
+    this.playhead = n0 + frames;
+  }
+
+  // Tune in at n: mix the bus's history silently, so its gains are exactly
+  // what a long-time listener's are.
+  _rebuildBus(n) {
+    const k = Math.floor(n / CHUNK);
+    const from = k - HISTORY;
+    this.rebuild(from * CHUNK);
+    this.bus.reset();
+    this.busMixed = from - 1;
+    this.busDone = null;
+    for (let j = from; j < k; j++) this._processChunk(j, false);
+  }
+
+  // Mix chunks up to k + 1, then put chunk k through the bus into outL/outR.
+  _processChunk(k, out) {
+    const gain = this.score.gain * DRIVE;
+    while (this.busMixed < k + 1) {
+      const m = ++this.busMixed;
+      this._mix(m * CHUNK, CHUNK);
+      const bl = this.busL[m & 1], br = this.busR[m & 1];
+      for (let i = 0; i < CHUNK; i++) { bl[i] = this.L[i] * gain; br[i] = this.R[i] * gain; }
+      this.bus.measure(m, bl, br);
+    }
+    const g0 = this.bus.prev(k), g1 = this.bus.gainOf(k);
+    this.busDone = k;
+    if (!out) return;
+    const bl = this.busL[k & 1], br = this.busR[k & 1];
+    for (let i = 0; i < CHUNK; i++) {
+      const g = g0 + (g1 - g0) * (i + 1) / CHUNK;
+      this.outL[i] = softclip(bl[i] * g);
+      this.outR[i] = softclip(br[i] * g);
     }
   }
 

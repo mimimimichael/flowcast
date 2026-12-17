@@ -37,7 +37,9 @@ What makes it hold:
 5. **Canonical mixing** (`src/engine.js`). Floating-point addition is not
    associative, so voices are always summed in the same order: by start
    sample, then by event order within the step.
-6. **No bus state.** The master stage is a memoryless soft clipper. Effects
+6. **No bus state.** The master stage is a memoryless soft clipper (with
+   `polish`, a compressor and limiter whose gains depend on a finite window;
+   see *Master bus* below). Effects
    with feedback (reverb, filtered delay on the bus) are deliberately absent;
    they would make the output depend on when listening started. The
    sidechain is not such an effect: its gain at sample `n` is a pure function
@@ -51,6 +53,30 @@ What makes it hold:
    rounding for basic arithmetic and `Math.sqrt`. `sin`, `cos`, `tan`, `exp2`
    and `mtof` are implemented with polynomials. A test fails if the audio path
    uses any other `Math` function or the `**` operator.
+
+### Master bus (polish)
+
+With `polish` on (studio mix), the master stage is a glue compressor and a
+peak limiter in `src/bus.js` before the soft clipper. A compressor's gain
+depends on what it heard, so every gain here is a pure function of a finite
+window of the mix. The engine mixes in chunks of 128 samples on the song
+grid, one chunk ahead of what it plays, and the bus keeps each chunk's mean
+square and peak. The gain of chunk k comes from chunks k+1 back to
+k+1-`HISTORY` (about 1.3 s): an RMS detector averaged over 21 ms (so
+transients pass) with a 2:1 ratio, and a limiter that keeps this chunk's and
+the next chunk's peaks under -1 dBFS. The gain ramps across each chunk from
+the previous chunk's value; both ends are safe for the chunk's peaks, so the
+ramp is too. Tuning in mixes `HISTORY` chunks silently first, so a late
+joiner computes exactly the gains a long-time listener hears; this adds
+about 30 ms to a tune-in.
+
+Inside each voice (voice-local state, so tuning in stays exact), polish adds
+a 12 dB/oct high-pass per role (only kick and bass keep the low end), a cut
+at 320 Hz on pads, bass, leads and arps, a presence lift from 3 kHz on the
+parts that carry the tune and on hats, and width: hats, percussion and arps
+move a little in the stereo field per row, pads spread wider, and pads,
+arps, open hats and percussion reach one side 6 to 11 ms later (the side
+alternates per row).
 
 ### Reverb
 
@@ -147,6 +173,31 @@ With `phrase` off the engine behaves as before. `npm run critic`
 (`scripts/critic.js`) measures the effect over 40 shuffled stations: the
 share of melodic bars that equal the bar 8 bars earlier went from 0.39 to
 0.78, and changes off the 4-bar grid from 20% to none outside build-ups.
+
+### Planner
+
+`plan` (on by default, needs the conductor and the full arrangement) groups
+arcs into tracks of two, like records in a DJ set, and gives the stream a
+budget for change:
+
+- **Tracks**: a track keeps one theme (progression, patterns and hook), one
+  tempo and one set of sounds. Sound swaps happen only on a track's first
+  arc (the second arc shares its swap map), and the tempo map evaluates its
+  curve per track, so tempo moves only between tracks.
+- **Keys**: a track's key is home or a fifth away either way, from a smooth
+  seeded walk over tracks, so neighbouring tracks are at most a fifth apart
+  and the set keeps returning home. Without the planner the conductor moved
+  every other arc and back. The lift (a semitone or two up for the last
+  drop) is kept only for the last drop of a track.
+- **Tension**: grooves warm up across an arc, from energy 0.5 to 0.85 at the
+  breakdown, which opens melodic filters and raises accents bit by bit.
+- **Change budget** (with `phrase`): per 8-bar phrase at most one part sits
+  out (never the section's foreground part, and only in a band of four or
+  more) and at most one arp or percussion line shifts.
+
+The critic counts the long view over 24 arcs. Median over 40 stations,
+without and with the planner: key moves 16 and 4 per hour, theme changes
+29 and 14, sound swaps 69 and 29.
 
 ### Tempo map
 

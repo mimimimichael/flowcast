@@ -68,6 +68,15 @@ const INVERSION_MOVES = [1, -1, 2, 1, -2, -1];
 const TRIM = { snare: 3.2, clap: 8.9, hat: 11.2, ohat: 6, perc: 2.5, pad: 1.12, lead: 1.19, arp: 3.2 };
 const SEND = { snare: 0.25, clap: 0.3, hat: 0.1, ohat: 0.15, perc: 0.2, lead: 0.25, arp: 0.3, pad: 0.35 };
 const PAD_SPREAD = 0.25;
+// Polish (studio mix): high-pass corners per role, so only kick and bass own
+// the low end; a presence lift on the parts that carry the tune; and width,
+// small pan moves per hit on the parts that repeat fast.
+const EQ_HP = { bass: 35, snare: 100, clap: 140, perc: 160, hat: 350, ohat: 300, lead: 180, arp: 220, pad: 160 };
+const EQ_PRES = { lead: 0.8, arp: 0.5, pad: 0.3, snare: 0.3, clap: 0.3, hat: 0.5, ohat: 0.4, perc: 0.3 };
+const WIDTH = { hat: 0.12, ohat: 0.18, perc: 0.28, arp: 0.22 };
+const EQ_MUD = { pad: 0.5, bass: 0.3, lead: 0.25, arp: 0.25, snare: 0.2 };
+const HAAS = { pad: 0.011, arp: 0.009, ohat: 0.006, perc: 0.007 }; // seconds; the side alternates per row
+const POLISH_PAD_SPREAD = 0.4;
 const STUDIO_GAIN = 1.8;
 const DRIFT = 0.04; // semitones
 const VEL_BRIGHT = 1.2; // octaves of cutoff per unit of velocity
@@ -81,6 +90,9 @@ const PLAN_CANDIDATES = 8;
 const TEMPO_CYCLE = 16; // arcs before the tempo map repeats
 const TEMPO_SPAN = 8; // BPM an arc may sit off the home tempo at tempoDrift 1
 const KEY_MOVES = [5, -5, 7, 2, -2, 3];
+// The planner (`plan`): arcs group into tracks, like records in a DJ set.
+const TRACK_ARCS = 2; // divides TEMPO_CYCLE
+const TRACK_KEYS = [5, 0, -5]; // a track's key: home, or a fifth away either way (circle of fifths)
 const SWAP_ROLES = { lead: 1, arp: 1, pad: 1 };
 // The drift field also swaps these, hard on the first beat of an arc (a DJ's
 // EQ swap) where melodic parts crossfade.
@@ -158,6 +170,7 @@ export function compileScore(params) {
 
   // Mix (`mix` = studio): level trims per role, reverb sends, stereo pads, master gain.
   const studio = p.mix === 'studio';
+  const polish = studio && !!p.polish;
 
   // Voices that listen to each other (theory composer): the lead, the bass,
   // and responders (arps and chord stabs) that leave room for the lead.
@@ -177,11 +190,14 @@ export function compileScore(params) {
   // whole cycles plus a prefix sum inside the cycle. Rows stay integer
   // samples; with tempoDrift 0 this is exactly step * sps.
   const blockSteps = arcLen * p.sectionBars * STEPS_PER_BAR;
+  const planned = !!p.plan && p.conduct > 0 && full;
   const tempoSps = [], tempoAt = [0];
   {
     const pts = [0, 1, 2, 3].map(j => 2 * rand(seed, -30, j) - 1);
     for (let k = 0; k < TEMPO_CYCLE; k++) {
-      const j = floorDiv(k, 4), f = (k - 4 * j) / 4, s = f * f * (3 - 2 * f);
+      // with the planner a whole track keeps one tempo
+      const kk = planned ? k - mod(k, TRACK_ARCS) : k;
+      const j = floorDiv(kk, 4), f = (kk - 4 * j) / 4, s = f * f * (3 - 2 * f);
       const w = pts[j] + (pts[(j + 1) % 4] - pts[j]) * s;
       const bpm = clamp(p.bpm + Math.round(TEMPO_SPAN * p.tempoDrift * w), 40, 240);
       tempoSps.push(p.tempoDrift > 0 ? Math.round(SR * 15 / bpm) : sps);
@@ -256,6 +272,7 @@ export function compileScore(params) {
   /** Mute jam: a part sits out a few bars now and then (bar-aligned). */
   function jamMuted(c, step) {
     if (drift <= 0 || !MUTE_ROLES[c.role]) return false;
+    if (planned && phrase) return phraseMove(step, 0) === c.index;
     // phrase grammar: a part sits out whole phrases, never a stray bar
     const unit = phrase ? PHRASE_BARS : 1;
     const bar = floorDiv(step, unit * STEPS_PER_BAR) * unit * STEPS_PER_BAR;
@@ -340,11 +357,17 @@ export function compileScore(params) {
     // key: the arc may sit a fourth or fifth or a step away from home; a
     // lift for the last drop in styles that like it
     const kr = x => rand(seed, -8, arc, x);
-    const shift = arc % 2 && kr(1) < 0.5 * p.conduct ? KEY_MOVES[floorDiv(kr(2) * KEY_MOVES.length, 1)] : 0;
+    const shift = planned ? trackKey(floorDiv(arc, TRACK_ARCS))
+      : arc % 2 && kr(1) < 0.5 * p.conduct ? KEY_MOVES[floorDiv(kr(2) * KEY_MOVES.length, 1)] : 0;
     best.shift = best.kinds.map(() => shift);
-    if (LIFT[p.harmony] && kr(3) < 0.35 * p.conduct) best.shift[E - 1] += kr(4) < 0.5 ? 1 : 2;
+    // the planner keeps the lift for the last drop of a track
+    const liftHere = !planned || mod(arc, TRACK_ARCS) === TRACK_ARCS - 1;
+    if (liftHere && LIFT[p.harmony] && kr(3) < 0.35 * p.conduct) best.shift[E - 1] += kr(4) < 0.5 ? 1 : 2;
     best.swap = new Map();
-    if (drift > 0) {
+    if (planned && mod(arc, TRACK_ARCS) !== 0) {
+      // a track keeps its sounds: the same swaps as its first arc
+      best.swap = planOf(arc - mod(arc, TRACK_ARCS)).swap;
+    } else if (drift > 0) {
       // the drift field: every part may wear another sound for this arc,
       // melodic parts more often than the groove
       for (const c of on) {
@@ -358,7 +381,7 @@ export function compileScore(params) {
     }
     // a new sound for one melodic channel
     const swappable = on.filter(c => SWAP_ROLES[c.role]);
-    if (drift <= 0 && swappable.length && kr(5) < 0.5 * p.conduct) {
+    if (best.swap.size === 0 && (!planned || mod(arc, TRACK_ARCS) === 0) && drift <= 0 && swappable.length && kr(5) < 0.5 * p.conduct) {
       const c = swappable[floorDiv(kr(6) * swappable.length, 1)];
       const cand = swapCandidates(c);
       if (cand.length) {
@@ -370,6 +393,41 @@ export function compileScore(params) {
     if (planCache.size >= CACHE_LIMIT) planCache.clear();
     planCache.set(arc, plan);
     return plan;
+  }
+
+  /**
+   * Key of a track (planner): a smooth seeded walk over home and the keys a
+   * fifth either way, so neighbouring tracks are at most a fifth apart and
+   * the set keeps coming home.
+   */
+  function trackKey(track) {
+    const x = track / 3, i = floorDiv(x, 1), f = x - i, sm = f * f * (3 - 2 * f);
+    const a = rand(seed, -31, i), b = rand(seed, -31, i + 1);
+    const v = 1.5 + (a + (b - a) * sm - 0.5) * TRACK_KEYS.length * p.conduct; // conduct 0: always home
+    return TRACK_KEYS[clamp(floorDiv(v, 1), 0, TRACK_KEYS.length - 1)];
+  }
+
+  /**
+   * The planner's change budget: per phrase at most one part sits out
+   * (`what` 0) and at most one line shifts (`what` 1). Returns the channel
+   * index, or -1. The part that leads the section never sits out.
+   */
+  const moveCache = new Map();
+  function phraseMove(step, what) {
+    const ph = floorDiv(step, PHRASE_BARS * STEPS_PER_BAR);
+    const key = ph * 2 + what;
+    let m = moveCache.get(key);
+    if (m !== undefined) return m;
+    const section = floorDiv(ph * PHRASE_BARS, p.sectionBars);
+    const fg = foreground(section);
+    const cand = chans.filter(c => c.on && c.presence > 0 && (what ? c.role === 'arp' || c.role === 'perc' : MUTE_ROLES[c.role] && c.index !== fg));
+    m = -1;
+    // a part only sits out a band of four or more
+    if (!what && chans.filter(c => c.on && c.presence > 0).length < 4) cand.length = 0;
+    if (cand.length && rand(seed, -32 - what, ph) < (what ? 0.6 : 0.5) * drift) m = cand[floorDiv(rand(seed, -34 - what, ph) * cand.length, 1)].index;
+    if (moveCache.size >= CACHE_LIMIT) moveCache.clear();
+    moveCache.set(key, m);
+    return m;
   }
 
   /** The channel as it sounds in an arc (its home sound or the arc's swap). */
@@ -447,7 +505,7 @@ export function compileScore(params) {
     const bar = floorDiv(step, STEPS_PER_BAR);
     const section = floorDiv(bar, p.sectionBars);
     const barInSection = bar - section * p.sectionBars;
-    const theme = conduct ? floorDiv(section, arcLen) : p.evolve ? floorDiv(section, p.evolve) : 0;
+    const theme = conduct ? floorDiv(section, planned ? arcLen * TRACK_ARCS : arcLen) : p.evolve ? floorDiv(section, p.evolve) : 0;
     const slot = floorDiv(barInSection, p.patternBars);
     let h = null, chord, left = 0;
     if (theory) {
@@ -483,6 +541,11 @@ export function compileScore(params) {
   function arrangement(section, barInSection, i) {
     const kd = kind(section);
     let q = -1, gap = false, energy = ENERGY[kd];
+    if (planned && kd === GROOVE) {
+      // the planner's tension arc: grooves warm up towards the breakdown
+      const pl = planOf(floorDiv(section, arcLen));
+      energy = 0.5 + 0.35 * mod(section, arcLen) / Math.max(1, pl.b - 1);
+    }
     if (A > 0 && kd !== DROP && kind(section + 1) === DROP) {
       const r = (barInSection - p.sectionBars) * STEPS_PER_BAR + i + tailRows;
       if (r >= 0) {
@@ -872,7 +935,8 @@ export function compileScore(params) {
     if (drift > 0 && (c.role === 'arp' || c.role === 'perc')) {
       // mutation: every four bars the line may shift by a step or three
       const w = phrase ? floorDiv(ctx.step, PHRASE_BARS * STEPS_PER_BAR) : floorDiv(ctx.step * p.driftRate, 4 * STEPS_PER_BAR);
-      const sh = rand(seed, -23, c.index, w) < 0.5 * drift ? 1 + floorDiv(rand(seed, -24, c.index, w) * 3, 1) : 0;
+      const moves = planned && phrase ? phraseMove(ctx.step, 1) === c.index : rand(seed, -23, c.index, w) < 0.5 * drift;
+      const sh = moves ? 1 + floorDiv(rand(seed, -24, c.index, w) * 3, 1) : 0;
       const pat = pattern(c, ctx);
       notes = pat[mod(ctx.row - sh, pat.length)];
     } else notes = pattern(c, ctx)[ctx.row];
@@ -963,7 +1027,8 @@ export function compileScore(params) {
       slide = midiOf(c, pattern(c, pctx)[note.from][0], pctx) - midi;
     }
     let pan = c.pan;
-    if (studio && note.vx !== undefined) pan = clamp(pan + PAD_SPREAD * (note.vx - 1.5), 0, 1); // chord voices across the stereo field
+    if (studio && note.vx !== undefined) pan = clamp(pan + (polish ? POLISH_PAD_SPREAD : PAD_SPREAD) * (note.vx - 1.5), 0, 1); // chord voices across the stereo field
+    if (polish && WIDTH[c.role]) pan = clamp(pan + WIDTH[c.role] * (2 * rand(seed, c.index * 16 + 13, ctx.step & 15) - 1), 0, 1); // a fixed pan per row of the bar
     if (echoIdx > 0) pan = echoIdx % 2 ? 0.5 + c.echoSpread / 2 : 0.5 - c.echoSpread / 2;
     const a = PI * 0.5 * clamp(pan, 0, 1);
     let damp = 1, fb = 1;
@@ -1043,6 +1108,10 @@ export function compileScore(params) {
       tone: Math.min(1, Math.max(0, c.tone + 0.4 * m.bright)),
       duck: duckLen > 0 && c.melodic ? 1 : 0,
       send: studio ? ((SEND[c.role] || 0) + 0.8 * m.wet) * p.space : 0,
+      eqHp: polish ? EQ_HP[c.role] || 0 : 0,
+      eqPres: polish ? EQ_PRES[c.role] || 0 : 0,
+      eqMud: polish ? EQ_MUD[c.role] || 0 : 0,
+      haas: polish && HAAS[c.role] && echoIdx === 0 ? Math.round(HAAS[c.role] * SR) * ((ctx.step + (note.vx || 0)) & 1 ? 1 : -1) : 0,
     };
   }
 
@@ -1057,7 +1126,7 @@ export function compileScore(params) {
       attack: gate / SR, decay: 1, sustain: 1, release: 0.05, gate,
       filter: FILTER.BP, cutoff: 300, reso: 0.6, envMod: 0, crush: 0, hold: 1, velocity: 1, gainL: g, gainR: g,
       noiseSeed: hash(seed, -3, step), model: 0, tone: 0.5, unison: 1, spread: 0, sub: 0, noise: 0, drive: 0, fmRatio: 1, fmAmt: 0,
-      bursts: 0, wobble: 5.5, wobblePeriod: 2 * gate, duck: 0, send: studio ? 0.4 * p.space : 0, phase: 0, click: 0,
+      bursts: 0, wobble: 5.5, wobblePeriod: 2 * gate, duck: 0, send: studio ? 0.4 * p.space : 0, phase: 0, click: 0, eqHp: polish ? 200 : 0, eqPres: 0, eqMud: 0, haas: 0,
     };
   }
 
@@ -1144,9 +1213,12 @@ export function compileScore(params) {
     duck: p.duck,
     duckLen,
     reverb: studio && p.space > 0,
+    bus: polish,
     gain: p.master * (studio ? STUDIO_GAIN : 1),
     stepAt,
     stepStart,
+    /** The conductor's plan of an arc (null without the conductor). */
+    planOf: conduct ? planOf : null,
     spsAt,
     events,
     context,

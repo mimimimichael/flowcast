@@ -131,6 +131,10 @@ export const GLOBAL_KNOBS = [
   ['tempoDrift', 0, 1, 100, 0.4],
   // appended in format 13: the phrase grammar
   ['phrase', BOOL, true],
+  // appended in format 14: polish (studio EQ, width, bus compressor and limiter)
+  ['polish', BOOL, true],
+  // appended in format 15: the planner
+  ['plan', BOOL, true],
 ];
 
 export const CHANNEL_KNOBS = [

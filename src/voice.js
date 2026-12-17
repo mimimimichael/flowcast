@@ -14,6 +14,8 @@ const VIB_FADE = 0.15 * SR; // vibrato fade-in after its delay
 const BURST = Math.round(0.011 * SR); // clap burst spacing
 const SQRT2 = 1.4142135623730951;
 const CLICK = 144; // samples (3 ms) of transient
+const PRESENCE = 3000; // Hz, corner of the presence lift
+const MUD = 320; // Hz, centre of the mud cut
 // Partials of the metal oscillator: six square waves at the inharmonic
 // ratios of a classic analog drum machine's cymbal and hi-hat circuit.
 const METAL = [1, 1.4826, 1.8003, 2.5459, 2.6303, 3.8968];
@@ -151,6 +153,34 @@ export class Voice {
     this.fmt = s.filter === FILTER.FORMANT;
     this.fs = this.fmt ? new Float64Array(15) : null; // per formant: ic1, ic2, a1, a2, a3
     this.fk = 0.2 - 0.15 * clamp(s.reso, 0, 1);
+
+    // studio EQ (polish): a fixed 12 dB/oct high-pass that clears the low
+    // end for the parts that own it, and a presence lift (the high band of a
+    // second filter at PRESENCE Hz added back). Both start from silence.
+    this.hp = s.eqHp > 0;
+    this.h1 = 0; this.h2 = 0; this.h3 = 0; this.hs1 = 0; this.hs2 = 0;
+    if (this.hp) {
+      const g = dtan(PI * clamp(s.eqHp, 10, SR * 0.45) / SR);
+      this.h1 = 1 / (1 + g * (g + SQRT2)); this.h2 = g * this.h1; this.h3 = g * this.h2;
+    }
+    // a bell cut at MUD Hz (Q 1): y minus `eqMud` times its band
+    this.mud = s.eqMud;
+    this.m1 = 0; this.m2 = 0; this.m3 = 0; this.mus1 = 0; this.mus2 = 0;
+    if (this.mud > 0) {
+      const g = dtan(PI * MUD / SR);
+      this.m1 = 1 / (1 + g * (g + 1)); this.m2 = g * this.m1; this.m3 = g * this.m2;
+    }
+    // width: one side hears the voice `haas` samples later (negative: the
+    // left side), from a short line that starts silent
+    this.haas = Math.abs(s.haas | 0);
+    this.haasR = s.haas > 0;
+    this.hb = this.haas ? new Float64Array(this.haas) : null;
+    this.pres = s.eqPres;
+    this.p1 = 0; this.p2 = 0; this.p3 = 0; this.ps1 = 0; this.ps2 = 0;
+    if (this.pres > 0) {
+      const g = dtan(PI * PRESENCE / SR);
+      this.p1 = 1 / (1 + g * (g + 1)); this.p2 = g * this.p1; this.p3 = g * this.p2;
+    }
   }
 
   initPluck() {
@@ -448,10 +478,41 @@ export class Voice {
       }
       if (this.crushQ > 0) y = Math.round(y * this.crushQ) / this.crushQ;
 
+      if (this.hp) {
+        const v3 = y - this.hs2;
+        const v1 = this.h1 * this.hs1 + this.h2 * v3;
+        const v2 = this.hs2 + this.h2 * this.hs1 + this.h3 * v3;
+        this.hs1 = 2 * v1 - this.hs1;
+        this.hs2 = 2 * v2 - this.hs2;
+        y = y - SQRT2 * v1 - v2;
+      }
+      if (this.mud > 0) {
+        const v3 = y - this.mus2;
+        const v1 = this.m1 * this.mus1 + this.m2 * v3;
+        const v2 = this.mus2 + this.m2 * this.mus1 + this.m3 * v3;
+        this.mus1 = 2 * v1 - this.mus1;
+        this.mus2 = 2 * v2 - this.mus2;
+        y -= this.mud * v1;
+      }
+      if (this.pres > 0) {
+        const v3 = y - this.ps2;
+        const v1 = this.p1 * this.ps1 + this.p2 * v3;
+        const v2 = this.ps2 + this.p2 * this.ps1 + this.p3 * v3;
+        this.ps1 = 2 * v1 - this.ps1;
+        this.ps2 = 2 * v2 - this.ps2;
+        y += this.pres * (y - v1 - v2);
+      }
+
       y *= this.env;
+      let yl = y, yr = y;
+      if (this.hb) {
+        const k = t % this.haas, d = this.hb[k];
+        this.hb[k] = y;
+        if (this.haasR) yr = d; else yl = d;
+      }
       if (out) {
-        L[i] += y * gl;
-        R[i] += y * gr;
+        L[i] += yl * gl;
+        R[i] += yr * gr;
         if (gs) S[i] += y * gs;
       }
       this.t = t + 1;

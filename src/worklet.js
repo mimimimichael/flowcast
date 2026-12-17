@@ -223,7 +223,7 @@ if (typeof registerProcessor !== 'function' && typeof self !== 'undefined' && ty
     if (pos < played) pos = played + lead;
     while (pos < played + AHEAD) {
       const L = new Float32Array(CHUNK), R = new Float32Array(CHUNK);
-      const jump = engine.cursor !== pos;
+      const jump = engine.playhead !== pos;
       const t = jump ? performance.now() : 0;
       engine.render(L, R, pos, CHUNK);
       if (jump) lead = Math.max(SEEK_LEAD, Math.round(1.5 * (performance.now() - t) * 48) + CHUNK);
