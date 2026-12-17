@@ -77,6 +77,15 @@ has an energy (groove 0.7, breakdown 0.45, drop 1, rising to 1 through a
 build-up) that scales melodic cutoffs and accents. All of it is a function
 of the section index, so it changes nothing about statelessness.
 
+Loudness follows the shape: a drop is never quieter than the build before
+it. What is left in a breakdown plays louder (`BREAK_LIFT`), but that lift
+fades out over the build-up and never applies to the parts that come back
+for it; each roll hit gets softer as the roll gets denser (1/sqrt of hits
+per beat), so the roll ends about as loud as the drop's backbeat; in a drop
+every part that plays at all is in, a touch louder than in a groove
+(`DROP_LIFT`, +1 dB). Measured with BS.1770 loudness per bar over all
+genres, the first bars of every drop are at least as loud as the build.
+
 ### Conductor
 
 With `conduct` on, each arc gets a plan instead of the fixed shape above.
@@ -89,7 +98,9 @@ change nothing and for grooves that change too much at once, and keeps
 the cheapest. On top of that the arc may move to a related key (a fourth,
 fifth or step away, every other arc), lift the last drop by a semitone or
 two in styles that like it, and give one lead, arp or pad a different patch
-from the station's kit family for the whole arc. A plan is a pure function
+from the station's kit family for the whole arc. Such a swap only goes to a
+sound that fits (`src/match.js`, the same rules as shuffle) and is
+level-matched to the sound it replaces. A plan is a pure function
 of the seed and the arc index, cached per arc, so late joiners compute the
 same plan without having heard the arcs before.
 
