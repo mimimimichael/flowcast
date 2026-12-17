@@ -90,3 +90,42 @@ test('tempoDrift 0 keeps a fixed grid', () => {
   const s = compileScore({ ...preset('techno'), tempoDrift: 0 });
   for (const step of [0, 17, 99999, 123456789]) assert.equal(s.stepStart(step), step * s.sps);
 });
+
+test('planner: a track of two arcs keeps one key, tempo, theme and set of sounds', async () => {
+  const { shuffleParams } = await import('../src/shuffle.js');
+  for (let n = 1; n <= 8; n++) {
+    const p = shuffleParams(n * 7919);
+    const sc = compileScore(p);
+    if (!(sc.params.conduct > 0 && sc.params.arrange >= 0.5)) continue; // the planner needs the conductor
+    const arcSteps = sc.arcLen * sc.params.sectionBars * 16;
+    const keys = new Set();
+    for (let a = 0; a < 40; a++) {
+      const at = s => sc.context(s), first = a * arcSteps, mid = first + arcSteps - 16;
+      if (a % 2) {
+        // the second arc of a track continues the first
+        assert.equal(at(first).theme, at(first - 1).theme, `theme, station ${n} arc ${a}`);
+        assert.equal(sc.spsAt(first), sc.spsAt(first - 1), `tempo, station ${n} arc ${a}`);
+        assert.equal(sc.planOf(a).swap, sc.planOf(a - 1).swap, `sounds, station ${n} arc ${a}`);
+      }
+      // one key across a track, but for a lift on its last drop
+      assert.equal(at(first).shift, at(mid - arcSteps / 2).shift);
+      keys.add(at(first).shift);
+    }
+    for (const k of keys) assert.ok([0, 5, -5].includes(k), `key ${k}: home or a fifth away`);
+  }
+});
+
+test('planner: at most one part sits out a phrase', async () => {
+  const { shuffleParams } = await import('../src/shuffle.js');
+  for (let n = 1; n <= 12; n++) {
+    const p = { ...shuffleParams(n * 7919), drift: 1 };
+    if (!(p.conduct > 0 && p.arrange >= 0.5)) continue; // the planner needs the full arrangement
+    const moving = compileScore(p), still = compileScore({ ...p, drift: 0 });
+    for (let ph = 200; ph < 260; ph++) {
+      const s = ph * 8 * 16 + 4;
+      const a = moving.cells(s), b = still.cells(s);
+      const out = a.filter((c, k) => c === 'off' && b[k] !== 'off').length;
+      assert.ok(out <= 1, `station ${n}, phrase ${ph}: ${out} parts sit out`);
+    }
+  }
+});

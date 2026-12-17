@@ -11,6 +11,9 @@
 //   offGrid8   the same for 8-bar lines (build-ups of 2 or 4 bars count here)
 //   clash      share of steps with a minor second between two parts where
 //              one of the notes is not a chord tone
+//   keyMovesPerHour, tempoMovesPerHour, themesPerHour, swapsPerHour
+//              how often the key, the tempo, the theme (progression and
+//              patterns) and a part's sound change, over 24 arcs
 // Audio metrics (--audio, renders 90 s per station):
 //   lufs       integrated loudness (BS.1770 K-weighting, gated); lufsSpread
 //              is the 10th to 90th percentile range over the stations
@@ -29,6 +32,7 @@ import { Engine } from '../src/engine.js';
 import { SR, STEPS_PER_BAR } from '../src/constants.js';
 
 const MELODIC = { bass: 1, lead: 1, arp: 1, pad: 1 };
+const ARCS_LONG = 24;
 
 /** The fixed set of stations the critic listens to. */
 export function stations(count = 40, overrides = {}) {
@@ -95,7 +99,32 @@ export function scoreMetrics(params, arcs = 3, from = 2) {
     }
   });
   const minutes = bars * 4 / p.bpm;
+  // the long view: key, tempo, theme and sound changes over ARCS_LONG arcs
+  let keyMoves = 0, tempoMoves = 0, themes = 0, swaps = 0, longMin = 0;
+  let last = null;
+  for (let a = 0; a < ARCS_LONG; a++) {
+    for (let k = 0; k < sc.arcLen; k++) {
+      const st = (a * sc.arcLen + k) * p.sectionBars * STEPS_PER_BAR;
+      const ctx = sc.context(st), sps = sc.spsAt(st);
+      if (last) {
+        if (ctx.shift !== last.shift) keyMoves++;
+        if (sps !== last.sps) tempoMoves++;
+        if (ctx.theme !== last.theme) themes++;
+      }
+      last = { shift: ctx.shift, sps, theme: ctx.theme };
+      longMin += p.sectionBars * STEPS_PER_BAR * sps / SR / 60;
+    }
+    if (sc.planOf && a > 0) {
+      const now = sc.planOf(a).swap, was = sc.planOf(a - 1).swap;
+      for (const c of chans.keys()) if ((now.get(c) || null) !== (was.get(c) || null)) swaps++;
+    }
+  }
+  const perHour = x => x * 60 / longMin;
   return {
+    keyMovesPerHour: perHour(keyMoves),
+    tempoMovesPerHour: perHour(tempoMoves),
+    themesPerHour: perHour(themes),
+    swapsPerHour: perHour(swaps),
     rep8: total ? same / total : 1,
     offGrid4: points ? off4 / points : 0,
     offGrid8: points ? off8 / points : 0,

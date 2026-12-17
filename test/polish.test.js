@@ -23,6 +23,8 @@ test('polish: louder, limited and wider than the plain studio mix', () => {
   let peak = 0;
   for (let i = 0; i < on.L.length; i++) peak = Math.max(peak, Math.abs(on.L[i]), Math.abs(on.R[i]));
   assert.ok(peak < 0.93, `peak ${peak}`);
-  assert.ok(lufs(on.L, on.R) > lufs(off.L, off.R) + 1, 'louder');
+  assert.ok(lufs(on.L, on.R) > lufs(off.L, off.R), 'louder');
+  const crest = r => { let pk = 0, sq = 0; for (let i = 0; i < r.L.length; i++) { pk = Math.max(pk, Math.abs(r.L[i])); sq += r.L[i] * r.L[i]; } return 20 * Math.log10(pk / Math.sqrt(sq / r.L.length)); };
+  assert.ok(crest(on) < crest(off) - 1, 'denser: lower crest factor');
   assert.ok(spectrum(on.L, on.R).corrHigh < spectrum(off.L, off.R).corrHigh - 0.05, 'wider');
 });

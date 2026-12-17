@@ -116,7 +116,11 @@ test('every knob has an audible effect', () => {
     beat: { channels: [kickCh, { role: 'hat', patch: 'kit' }, lead] },
     // kits share some patches: compare a role that differs between them
     kit: { channels: [lead, { role: 'bass', patch: 'kit' }] },
+    // arps only move the pitch of synth waves: keep the conductor from swapping the lead to a pluck
+    ticks: { conduct: 0 },
     driftRate: { drift: 0.6 }, swapRate: { drift: 0.6, seed: 'swaps', channels: [lead, { role: 'pad', patch: 'kit' }, { role: 'arp', patch: 'kit' }, { role: 'bass', patch: 'kit' }, { role: 'hat', patch: 'kit' }, { role: 'perc', patch: 'kit' }, { role: 'pad', patch: 'kit', octave: 4 }] },
+    // the planner groups arcs into tracks: it needs the conductor's band too
+    plan: { channels: [kickCh, { role: 'hat', patch: 'kit' }, { role: 'pad', patch: 'kit' }, { role: 'arp', patch: 'kit' }, lead] },
     // the conductor layers a band: it needs channels beyond the core
     conduct: { channels: [kickCh, { role: 'hat', patch: 'kit' }, { role: 'pad', patch: 'kit' }, { role: 'arp', patch: 'kit' }, lead] },
   };
@@ -126,11 +130,13 @@ test('every knob has an audible effect', () => {
     const before = globalNeeds[def[0]] ? hashOf({ ...base, channels: [lead], ...globalNeeds[def[0]] }) : ref;
     assert.notEqual(hashOf(p), before, `global ${def[0]} = ${p[def[0]]} has no effect`);
   }
+  // channel knobs on the channel's own sound: no conductor swapping in another patch
+  const still = { ...base, conduct: 0 };
   for (const def of CHANNEL_KNOBS) {
     const c = { ...lead, ...needs[def[0]] };
-    const before = hashOf({ ...base, channels: [c] });
+    const before = hashOf({ ...still, channels: [c] });
     c[def[0]] = moved(def, resolveParams({ channels: [c] }).channels[0][def[0]]);
-    assert.notEqual(hashOf({ ...base, channels: [c] }), before, `${def[0]} = ${c[def[0]]} has no effect`);
+    assert.notEqual(hashOf({ ...still, channels: [c] }), before, `${def[0]} = ${c[def[0]]} has no effect`);
   }
 });
 

@@ -163,6 +163,31 @@ With `phrase` off the engine behaves as before. `npm run critic`
 share of melodic bars that equal the bar 8 bars earlier went from 0.39 to
 0.78, and changes off the 4-bar grid from 20% to none outside build-ups.
 
+### Planner
+
+`plan` (on by default, needs the conductor and the full arrangement) groups
+arcs into tracks of two, like records in a DJ set, and gives the stream a
+budget for change:
+
+- **Tracks**: a track keeps one theme (progression, patterns and hook), one
+  tempo and one set of sounds. Sound swaps happen only on a track's first
+  arc (the second arc shares its swap map), and the tempo map evaluates its
+  curve per track, so tempo moves only between tracks.
+- **Keys**: a track's key is home or a fifth away either way, from a smooth
+  seeded walk over tracks, so neighbouring tracks are at most a fifth apart
+  and the set keeps returning home. Without the planner the conductor moved
+  every other arc and back. The lift (a semitone or two up for the last
+  drop) is kept only for the last drop of a track.
+- **Tension**: grooves warm up across an arc, from energy 0.5 to 0.85 at the
+  breakdown, which opens melodic filters and raises accents bit by bit.
+- **Change budget** (with `phrase`): per 8-bar phrase at most one part sits
+  out (never the section's foreground part, and only in a band of four or
+  more) and at most one arp or percussion line shifts.
+
+The critic counts the long view over 24 arcs. Median over 40 stations,
+without and with the planner: key moves 16 and 4 per hour, theme changes
+29 and 14, sound swaps 69 and 29.
+
 ### Tempo map
 
 With `tempoDrift` each arc may run a few BPM off the home tempo. Rows stay

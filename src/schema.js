@@ -133,6 +133,8 @@ export const GLOBAL_KNOBS = [
   ['phrase', BOOL, true],
   // appended in format 14: polish (studio EQ, width, bus compressor and limiter)
   ['polish', BOOL, true],
+  // appended in format 15: the planner
+  ['plan', BOOL, true],
 ];
 
 export const CHANNEL_KNOBS = [
