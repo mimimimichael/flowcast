@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GROOVES, BEATS } from '../src/grooves.ts';
+import { GROOVES, GROOVE_PALETTES } from '../src/grooves.ts';
 import { resolveParams } from '../src/schema.ts';
 import { compileScore } from '../src/score.ts';
 import { PRESETS } from '../src/presets.ts';
@@ -18,7 +18,7 @@ test('the groove library is well formed', () => {
     }
   }
   assert.ok(n >= 45, `${n} grooves`);
-  assert.equal(BEATS[0], 'off');
+  assert.equal(GROOVE_PALETTES[0], 'off');
 });
 
 test('drums play the lines of a groove from the library', () => {

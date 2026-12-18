@@ -114,8 +114,8 @@ export function scoreMetrics(params, arcs = 3, from = 2) {
       last = { shift: ctx.shift, sps, theme: ctx.theme };
       longMin += p.sectionBars * STEPS_PER_BAR * sps / SR / 60;
     }
-    if (sc.planOf && a > 0) {
-      const now = sc.planOf(a).swap, was = sc.planOf(a - 1).swap;
+    if (sc.arcPlanOf && a > 0) {
+      const now = sc.arcPlanOf(a).swap, was = sc.arcPlanOf(a - 1).swap;
       for (const c of chans.keys()) if ((now.get(c) || null) !== (was.get(c) || null)) swaps++;
     }
   }

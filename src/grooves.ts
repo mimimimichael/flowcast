@@ -90,7 +90,8 @@ export const GROOVES: Record<string, Record<string, string>[]> = {
 };
 
 // Append-only (enum register).
-export const BEATS = ['off', ...Object.keys(GROOVES)];
+/** Values of the `groove` knob: off or a palette of the groove library. */
+export const GROOVE_PALETTES = ['off', ...Object.keys(GROOVES)];
 
 // Which line a role plays when its own is missing.
 const ALIAS: Record<string, string> = { clap: 'snare', snare: 'clap' };

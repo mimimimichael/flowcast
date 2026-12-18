@@ -113,7 +113,7 @@ test('every knob has an audible effect', SLOW, () => {
   const kickCh = { role: 'kick', rhythm: 'four', patch: 'kit' };
   const globalNeeds = {
     duck: { channels: [kickCh, lead] }, duckTime: { duck: 0.5, channels: [kickCh, lead] },
-    beat: { channels: [kickCh, { role: 'hat', patch: 'kit' }, lead] },
+    groove: { channels: [kickCh, { role: 'hat', patch: 'kit' }, lead] },
     // kits share some patches: compare a role that differs between them
     kit: { channels: [lead, { role: 'bass', patch: 'kit' }] },
     // arps only move the pitch of synth waves: keep the conductor from swapping the lead to a pluck

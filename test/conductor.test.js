@@ -105,7 +105,7 @@ test('planner: a track of two arcs keeps one key, tempo, theme and set of sounds
         // the second arc of a track continues the first
         assert.equal(at(first).theme, at(first - 1).theme, `theme, station ${n} arc ${a}`);
         assert.equal(sc.spsAt(first), sc.spsAt(first - 1), `tempo, station ${n} arc ${a}`);
-        assert.equal(sc.planOf(a).swap, sc.planOf(a - 1).swap, `sounds, station ${n} arc ${a}`);
+        assert.equal(sc.arcPlanOf(a).swap, sc.arcPlanOf(a - 1).swap, `sounds, station ${n} arc ${a}`);
       }
       // one key across a track, but for a lift on its last drop
       assert.equal(at(first).shift, at(mid - arcSteps / 2).shift);

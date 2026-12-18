@@ -193,15 +193,15 @@ const stab = ch('pad', { octave: 4, level: 0.09, pulses: 3, rotate: 3, gate: 1, 
 // hard the kick pumps the rest of the mix, how much it grooves and how much
 // reverb it gets. A genre's style can override any of them.
 const FEEL: Record<string, ParamsInput> = {
-  'house': { arrange: 1, duck: 0.5, groove: 1, space: 0.35 },
-  'techno': { arrange: 1, duck: 0.45, groove: 0.8, space: 0.4 },
-  'breaks & bass': { arrange: 1, duck: 0.3, groove: 1, space: 0.35 },
-  'trance & rave': { arrange: 1, duck: 0.65, groove: 0.6, space: 0.5 },
-  'downtempo': { arrange: 0.4, duck: 0.15, groove: 1, space: 0.7 },
-  'synth': { arrange: 0.8, duck: 0.35, groove: 0.6, space: 0.5 },
-  'retro': { arrange: 0.7, duck: 0.15, groove: 0.3, space: 0.25 },
-  'electronica': { arrange: 0.9, duck: 0.3, groove: 0.8, space: 0.5 },
-  'organic': { arrange: 0.6, duck: 0.15, groove: 1, space: 0.55 },
+  'house': { arrange: 1, duck: 0.5, feel: 1, space: 0.35 },
+  'techno': { arrange: 1, duck: 0.45, feel: 0.8, space: 0.4 },
+  'breaks & bass': { arrange: 1, duck: 0.3, feel: 1, space: 0.35 },
+  'trance & rave': { arrange: 1, duck: 0.65, feel: 0.6, space: 0.5 },
+  'downtempo': { arrange: 0.4, duck: 0.15, feel: 1, space: 0.7 },
+  'synth': { arrange: 0.8, duck: 0.35, feel: 0.6, space: 0.5 },
+  'retro': { arrange: 0.7, duck: 0.15, feel: 0.3, space: 0.25 },
+  'electronica': { arrange: 0.9, duck: 0.3, feel: 0.8, space: 0.5 },
+  'organic': { arrange: 0.6, duck: 0.15, feel: 1, space: 0.55 },
 };
 
 // Chord palette per genre (see src/harmony.ts).
@@ -231,7 +231,7 @@ const BEAT: Record<string, string> = {
 };
 
 const genre = (name: string, family: string, kit: string, bpmRange: [number, number], scales: string[], style: ParamsInput, channels: ChannelInput[]): Preset => ({
-  name, family, kit, bpmRange, scales, seed: name, harmony: HARMONY[name], beat: BEAT[name],
+  name, family, kit, bpmRange, scales, seed: name, harmony: HARMONY[name], groove: BEAT[name],
   bpm: Math.round((bpmRange[0] + bpmRange[1]) / 2), scale: scales[0], ...FEEL[family], ...style, channels,
 });
 

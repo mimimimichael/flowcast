@@ -159,7 +159,7 @@ export function compileScore(params: ParamsInput) {
   type Chan = ReturnType<typeof makeChan> & { responds?: boolean };
   type Ctx = ReturnType<typeof context>;
   /** The conductor's plan of an arc: section kinds, layers, breakdown, key shifts, sound swaps. */
-  type Plan = { kinds: number[]; layers: number[]; b: number; shift: number[]; swap: Map<number, Chan> };
+  type ArcPlan = { kinds: number[]; layers: number[]; b: number; shift: number[]; swap: Map<number, Chan> };
   const p = resolveParams(params);
   const seed = seedOf(p.seed);
   const sps = Math.round(SR * 15 / p.bpm); // samples per row (16th) at the home tempo, integer
@@ -259,7 +259,7 @@ export function compileScore(params: ParamsInput) {
   // changing something, but not too much, from section to section. A plan
   // is a pure function of (seed, arc), so it is computed, never replayed.
   const conduct = p.conduct > 0 && full;
-  const planCache = new Map<number, Plan>();
+  const arcPlanCache = new Map<number, ArcPlan>();
   const CORE: Record<string, number> = { kick: 1, bass: 1 };
   const drift = p.drift;
   // Phrase grammar (`phrase`): material repeats exactly inside a phrase of
@@ -333,13 +333,13 @@ export function compileScore(params: ParamsInput) {
     return out.sort();
   }
 
-  function planOf(arc: number): Plan {
-    let plan = planCache.get(arc);
+  function arcPlanOf(arc: number): ArcPlan {
+    let plan = arcPlanCache.get(arc);
     if (plan) return plan;
     const E = arcLen;
     const on = chans.filter(c => c.on && c.presence > 0);
     // PLAN_CANDIDATES > 0, so some candidate always wins
-    let best: Plan | null = null, bestCost = Infinity;
+    let best: ArcPlan | null = null, bestCost = Infinity;
     for (let j = 0; j < PLAN_CANDIDATES; j++) {
       const r = (x: number) => rand(seed, -6, arc, j, x);
       const b = E >= 5 && r(1) < 0.4 ? E - 3 : E - 2; // breakdown
@@ -374,7 +374,7 @@ export function compileScore(params: ParamsInput) {
           if (changes > 2) cost += 0.1 * (changes - 2);
         }
       }
-      if (cost < bestCost) { bestCost = cost; best = { kinds, layers, b } as Plan; }
+      if (cost < bestCost) { bestCost = cost; best = { kinds, layers, b } as ArcPlan; }
     }
     // key: the arc may sit a fourth or fifth or a step away from home; a
     // lift for the last drop in styles that like it
@@ -388,7 +388,7 @@ export function compileScore(params: ParamsInput) {
     best!.swap = new Map();
     if (planned && mod(arc, TRACK_ARCS) !== 0) {
       // a track keeps its sounds: the same swaps as its first arc
-      best!.swap = planOf(arc - mod(arc, TRACK_ARCS)).swap;
+      best!.swap = arcPlanOf(arc - mod(arc, TRACK_ARCS)).swap;
     } else if (drift > 0) {
       // the drift field: every part may wear another sound for this arc,
       // melodic parts more often than the groove
@@ -412,8 +412,8 @@ export function compileScore(params: ParamsInput) {
       }
     }
     plan = best!;
-    if (planCache.size >= CACHE_LIMIT) planCache.clear();
-    planCache.set(arc, plan);
+    if (arcPlanCache.size >= CACHE_LIMIT) arcPlanCache.clear();
+    arcPlanCache.set(arc, plan);
     return plan;
   }
 
@@ -454,7 +454,7 @@ export function compileScore(params: ParamsInput) {
 
   /** The channel as it sounds in an arc (its home sound or the arc's swap). */
   function soundAt(c: Chan, arc: number) {
-    return conduct ? planOf(arc).swap.get(c.index) || c : c;
+    return conduct ? arcPlanOf(arc).swap.get(c.index) || c : c;
   }
 
   function bits(m: number) {
@@ -469,7 +469,7 @@ export function compileScore(params: ParamsInput) {
   /** Section kind: groove, breakdown or drop. */
   function kind(section: number) {
     if (A <= 0) return GROOVE;
-    if (conduct) return planOf(floorDiv(section, arcLen)).kinds[mod(section, arcLen)];
+    if (conduct) return arcPlanOf(floorDiv(section, arcLen)).kinds[mod(section, arcLen)];
     const arc = floorDiv(section, arcLen), k = section - arc * arcLen;
     if (k === arcLen - 1) return DROP;
     if (k === arcLen - 2) return BREAK;
@@ -554,7 +554,7 @@ export function compileScore(params: ParamsInput) {
       h,
       left,
       ...arrangement(section, barInSection, step - bar * STEPS_PER_BAR),
-      shift: conduct ? planOf(floorDiv(section, arcLen)).shift[mod(section, arcLen)] : 0,
+      shift: conduct ? arcPlanOf(floorDiv(section, arcLen)).shift[mod(section, arcLen)] : 0,
     };
   }
 
@@ -565,7 +565,7 @@ export function compileScore(params: ParamsInput) {
     let q = -1, gap = false, energy = ENERGY[kd];
     if (planned && kd === GROOVE) {
       // the planner's tension arc: grooves warm up towards the breakdown
-      const pl = planOf(floorDiv(section, arcLen));
+      const pl = arcPlanOf(floorDiv(section, arcLen));
       energy = 0.5 + 0.35 * mod(section, arcLen) / Math.max(1, pl.b - 1);
     }
     if (A > 0 && kd !== DROP && kind(section + 1) === DROP) {
@@ -585,7 +585,7 @@ export function compileScore(params: ParamsInput) {
   // Groove library (`beat`): the line a drum or bass channel plays in a
   // pattern, or null. A theme picks a groove; later pattern letters take the
   // next ones. A busy bass (density >= 0.5) keeps its own line.
-  const grooves = p.beat !== 'off' ? GROOVES[p.beat] : null;
+  const grooves = p.groove !== 'off' ? GROOVES[p.groove] : null;
   function lineFor(c: Chan, key: number) {
     if (!grooves || (c.melodic && (c.role !== 'bass' || c.density >= 0.5))) return null;
     const n = grooves.length;
@@ -601,10 +601,10 @@ export function compileScore(params: ParamsInput) {
   function rawPattern(c: Chan, key: number) {
     const line = lineFor(c, key);
     const rows = p.motif > 0 && hasMotif(c) ? motifPattern(c, key, line) : generate(c, key, patRows, false, line);
-    if (p.groove > 0 && c.role === 'snare') {
+    if (p.feel > 0 && c.role === 'snare') {
       // ghost notes: soft hits around the backbeat, part of the pattern
       for (let r = 0; r < patRows; r++) {
-        if (!rows[r] && GHOST[r % 16] && rand(seed, c.index * 16 + 14, key, r) < 0.45 * p.groove) {
+        if (!rows[r] && GHOST[r % 16] && rand(seed, c.index * 16 + 14, key, r) < 0.45 * p.feel) {
           rows[r] = [{ m: c.drumNote, v: GHOST_VEL, len: c.gate }];
         }
       }
@@ -909,7 +909,7 @@ export function compileScore(params: ParamsInput) {
     if (f !== undefined) return f;
     const arc = floorDiv(section, arcLen);
     const cand = chans.filter(c => c.on && FORE[c.role] && (c.role !== 'pad' || c.responds) && c.presence > 0 &&
-      presentIn(c, section) && (!conduct || (planOf(arc).layers[mod(section, arcLen)] >> c.index & 1) || kind(section) !== GROOVE));
+      presentIn(c, section) && (!conduct || (arcPlanOf(arc).layers[mod(section, arcLen)] >> c.index & 1) || kind(section) !== GROOVE));
     f = -1;
     if (cand.length > 1) {
       const lead = cand.find(c => c === leadCh);
@@ -936,7 +936,7 @@ export function compileScore(params: ParamsInput) {
       if (ctx.kind === DROP) return c.presence > 0;
       // the conductor brings channels in layer by layer; once in, a channel
       // still sits out sections by its own presence
-      if (conduct && (planOf(floorDiv(ctx.section, arcLen)).layers[mod(ctx.section, arcLen)] >> c.index & 1) === 0) return false;
+      if (conduct && (arcPlanOf(floorDiv(ctx.section, arcLen)).layers[mod(ctx.section, arcLen)] >> c.index & 1) === 0) return false;
     }
     if (ctx.kind === GROOVE && ctx.q < 0 && jamMuted(c, ctx.step)) return false;
     // a peak is the fullest part of the song: everyone who plays at all is in
@@ -1067,7 +1067,7 @@ export function compileScore(params: ParamsInput) {
       if (ctx.kind === DROP) fb *= 1 + (DROP_LIFT - 1) * A; // a peak sits a little above the rest
       if (full && ctx.kind === BREAK && !breakMute[c.role] && c !== roll) fb *= 1 + (BREAK_LIFT - 1) * (ctx.q >= 0 ? 1 - ctx.q : 1);
     }
-    if (p.groove > 0 && ACCENT[c.role]) fb *= 1 - p.groove * (1 - ACCENT[c.role][ctx.i]);
+    if (p.feel > 0 && ACCENT[c.role]) fb *= 1 - p.feel * (1 - ACCENT[c.role][ctx.i]);
     if (phrase && FORE[c.role] && !(c.role === 'pad' && !c.responds)) {
       const f = foreground(ctx.section);
       if (f >= 0 && f !== c.index) { fb *= BACK_VEL; damp *= BACK_DAMP; } // backs off while another part leads
@@ -1196,7 +1196,7 @@ export function compileScore(params: ParamsInput) {
       const ctx = context(step);
       if (ctx.q === 0) out.push({ start, order: order++, spec: riserSpec(step), kick: false });
     }
-    if (p.groove > 0) {
+    if (p.feel > 0) {
       // micro-timing moved some events: keep the step sorted by start
       const evs = out.splice(from).sort((a, b) => a.start - b.start || a.order - b.order);
       for (const e of evs) out.push(e);
@@ -1205,10 +1205,10 @@ export function compileScore(params: ParamsInput) {
 
   /** Micro-timing of a channel's notes, in samples (a delay, never early). */
   function lateOf(c: Chan, step: number) {
-    if (p.groove <= 0) return 0;
+    if (p.feel <= 0) return 0;
     let t = LATE[c.role] || 0;
     if (c.role === 'hat' || c.role === 'ohat') t = HAT_JITTER * rand(seed, c.index * 16 + 15, step & 15);
-    return Math.round(t * p.groove * SR);
+    return Math.round(t * p.feel * SR);
   }
 
   /**
@@ -1241,7 +1241,7 @@ export function compileScore(params: ParamsInput) {
     stepAt,
     stepStart,
     /** The conductor's plan of an arc (null without the conductor). */
-    planOf: conduct ? planOf : null,
+    arcPlanOf: conduct ? arcPlanOf : null,
     spsAt,
     events,
     context,
