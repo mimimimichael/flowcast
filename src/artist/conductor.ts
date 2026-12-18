@@ -9,12 +9,18 @@ import { setPatch } from '../schema.ts';
 import { PATCHES, SOUND_KNOBS, kitPatch } from '../patches.ts';
 import { fits, isTuned, matchGain, paletteOf } from '../match.ts';
 import { ROLE_CATEGORIES, patchesIn } from '../library.ts';
+import { TRAITS } from '../traits.ts';
+import { belongs, briefScore, stationBrief, type KitBrief } from '../brief.ts';
 import {
   BREAK, CACHE_LIMIT, DRIFT_SWAP, DROP, GROOVE, SWAP_ROLES, TRACK_ARCS, bits, floorDiv, mod,
   type ArcPlan, type Artist, type Part, type Stage,
 } from './shared.ts';
 
 const PLAN_CANDIDATES = 8;
+/** Parts a new track may change: drum parts and melodic parts. */
+const TRACK_DRUMS = 2, TRACK_MELODIC = 1;
+/** Sounds a part may swap to, best by the genre's brief. */
+const SWAP_LIST = 6;
 const KEY_MOVES = [5, -5, 7, 2, -2, 3];
 const CORE: Record<string, number> = { kick: 1, bass: 1 };
 /** Harmony palettes that like a lift for the last drop. */
@@ -37,21 +43,29 @@ export function createConductor<C extends Part>(st: Stage<C>, artist: Artist<C>)
     o.gain = matchGain(c.role, soundName(c), c.gain, name, o.gain, c.gate);
     return makeChan(o, c.index);
   }
-  // Patches a part may switch to: what the kits use for its role, with a
-  // release no longer than lookback allows.
+  // The station's brief, from the sounds it plays (built on first use).
+  let brief: KitBrief | null = null;
+  const briefNow = () => (brief ||= stationBrief(p));
+  // Patches a part may switch to: every patch of its role that fits, with a
+  // release no longer than lookback allows. A part whose patch the library
+  // knows only takes sounds that belong with the station's kit, the best
+  // SWAP_LIST of them by its brief.
   function swapCandidates(c: C): string[] {
-    const out: string[] = [];
     // a part tuned away from its patch keeps its patch
-    if (c.patch !== 'custom' && c.patch !== 'gen' && isTuned(p.channels[c.index], setPatch(p, c.index, c.patch).channels[c.index], SOUND_KNOBS)) return out;
-    for (const cat of ROLE_CATEGORIES[c.role] || []) {
-      for (const name of patchesIn(cat)) {
-        const pv = PATCHES[name];
-        if (name === c.patch) continue;
-        if (((pv.release as number | undefined) ?? 0.1) > swapRelease(c)) continue;
-        if (c.gate <= 2 && ((pv.attack as number | undefined) ?? 0.002) > 0.05) continue; // stabs stay snappy
-        if (!fits(c.role, soundName(c), name, styles, c.gate)) continue; // keeps style, feel and room
-        out.push(name);
-      }
+    if (c.patch !== 'custom' && c.patch !== 'gen' && isTuned(p.channels[c.index], setPatch(p, c.index, c.patch).channels[c.index], SOUND_KNOBS)) return [];
+    const home = soundName(c);
+    let out = (ROLE_CATEGORIES[c.role] || []).flatMap(cat => patchesIn(cat)).filter(name => {
+      const pv = PATCHES[name];
+      if (name === c.patch || name === home) return false;
+      if (((pv.release as number | undefined) ?? 0.1) > swapRelease(c)) return false;
+      if (c.gate <= 2 && ((pv.attack as number | undefined) ?? 0.002) > 0.05) return false; // stabs stay snappy
+      return fits(c.role, home, name, styles, c.gate); // keeps style, feel and room
+    });
+    if (TRAITS[home]) {
+      const b = briefNow();
+      out = out.filter(name => TRAITS[name] && belongs(b, TRAITS[name], c.role))
+        .sort((x, y) => briefScore(b, TRAITS[y]) - briefScore(b, TRAITS[x]) || (x < y ? -1 : 1))
+        .slice(0, SWAP_LIST);
     }
     return out.sort();
   }
@@ -114,14 +128,20 @@ export function createConductor<C extends Part>(st: Stage<C>, artist: Artist<C>)
       best!.swap = arcPlanOf(arc - mod(arc, TRACK_ARCS)).swap;
     } else if (drift > 0) {
       // the drift field: every part may wear another patch for this arc,
-      // melodic parts more often than the groove
-      for (const c of on) {
+      // melodic parts more often than the groove. A track (the Planner's
+      // unit) changes at most two drum parts and one melodic part.
+      const budget = { drum: planned ? TRACK_DRUMS : Infinity, melodic: planned ? TRACK_MELODIC : Infinity };
+      const order = [...on].sort((a, b) => rand(seed, -23, arc, a.index) - rand(seed, -23, arc, b.index) || a.index - b.index);
+      for (const c of order) {
         const chance = p.swapRate * p.conduct * (SWAP_ROLES[c.role] ? 0.9 : 1.6 * (DRIFT_SWAP[c.role] || 0));
         if (!(rand(seed, -21, arc, c.index) < chance)) continue;
+        const kind = c.melodic ? 'melodic' : 'drum';
+        if (budget[kind] <= 0) continue;
         const cand = swapCandidates(c);
         if (!cand.length) continue;
         const name = cand[floorDiv(rand(seed, -22, arc, c.index) * cand.length, 1)];
         best!.swap.set(c.index, swapTo(c, name));
+        budget[kind]--;
       }
     }
     // a new patch for one melodic part

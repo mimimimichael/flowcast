@@ -15,35 +15,15 @@
 
 import { rand } from './prng.ts';
 import { PRESETS, type Genre } from './presets.ts';
-import { FORMS, resolveParams, type Params, type ParamsInput } from './schema.ts';
+import { FORMS, resolveParams, type Params } from './schema.ts';
 import { fits } from './match.ts';
 import { assembleKit } from './artist/curator.ts';
+import { GENRES, genreOf } from './brief.ts';
 
-export { fits };
+export { fits, GENRES, genreOf };
 
 const SYL = ['ka', 'lo', 'mi', 'ra', 'ze', 'tu', 'no', 'vi', 'sa', 'de', 'ko', 'ny', 'ba', 'fe', 'gu', 'xi'];
 
-/** Indices of the genre presets. */
-export const GENRES = PRESETS.map((p, i) => (p.family ? i : -1)).filter(i => i >= 0);
-
-/** The genre a station most likely comes from (index into PRESETS). */
-export function genreOf(params: ParamsInput): number {
-  const p = resolveParams(params);
-  let best = GENRES[0], top = -1;
-  for (const i of GENRES) {
-    const g = PRESETS[i] as Genre, q = resolveParams(g);
-    let s = 0;
-    for (const k in q) if (k !== 'channels' && q[k as keyof Params] === p[k as keyof Params]) s += 1;
-    if (q.harmony === p.harmony) s += 2;
-    if (q.groove === p.groove) s += 2;
-    if (q.kit === p.kit) s += 2;
-    if (p.bpm >= g.bpmRange[0] && p.bpm <= g.bpmRange[1]) s += 3;
-    if (g.scales.includes(p.scale)) s += 1;
-    q.channels.forEach((c, ch) => { if (p.channels[ch]?.patch === c.patch && p.channels[ch]?.role === c.role) s += 1; });
-    if (s > top) { top = s; best = i; }
-  }
-  return best;
-}
 
 /**
  * A shuffled station. With `genre` (an index into PRESETS) it stays in that
