@@ -412,7 +412,8 @@ All knobs, their ranges and their effects: [KNOBS.md](KNOBS.md).
 ## Patches and voices
 
 A voice has one generator (pulse, saw, tri, sine, noise, metal, plucked
-string, modal body, drawbar organ, electric piano or blown) with
+string, modal body, drawbar organ, electric piano, blown, bowed string,
+brass, voice or acoustic piano) with
 optional extras, all started from fixed states and clocked from the note
 start like everything else:
 
@@ -450,6 +451,29 @@ start like everything else:
   pitch and the organic parts.
 - **bodies** for plucked strings (`model` of `pluck`: 1 guitar top, 2 banjo
   head, 3 bass body): three band-pass resonances added to the string.
+- **bowed** (`bowed`): per player a band-limited saw (the stick-slip of the
+  bow) whose pitch wanders with low-passed noise, plus rosin noise, through
+  a low-pass that opens with bow pressure (`tone` times the envelope), then
+  four body resonances (air, wood and bridge modes). `model` picks violin,
+  cello, a section of three players 9 cents apart, or a low section.
+- **brass** (`brass`): per player a sine phase-modulated 1:1 by its own pitch
+  (the classic FM brass) with an index that follows the breath through the
+  lips (30 ms behind the envelope, so louder is brighter and the attack
+  blooms), a scoop from 0.6 semitones below, a blat of noise at the onset and
+  two bell resonances. `model` picks trumpet, trombone, a section of three,
+  or muted; `tone` is how hard the player blows.
+- **voice** (`voice`): per singer the derivative of a Rosenberg glottal pulse
+  (smooth opening, sharp band-limited closing, closed phase) with its own
+  pitch and loudness jitter, plus breath while the folds are open, meant for
+  the formant filter, which makes the vowel. `model` picks solo, ensemble of
+  four, breathy, or low ensemble.
+- **acoustic piano** (`piano`): two strings per note, ten stiff-string
+  partials each (f_n = n f sqrt(1 + B n^2), normalized so the fundamental is
+  in tune; B grows up the keyboard), on the modal resonators. The hammer
+  (`tone`, driven by velocity) sets how fast the partials fall off, the strike
+  point notches some out, upper partials die sooner, and the strings, a few
+  cents apart, beat into the piano's two-stage decay; a soundboard of four
+  resonances follows. `model` picks grand, upright, honky tonk or felt.
 - **formant filter** (`filter: 'formant'`): three parallel band-passes at
   the formants of a vowel, morphing a-e-i-o-u by `tone` and `wobble`.
 - **metal**: six naive square waves at the inharmonic ratios of the classic
