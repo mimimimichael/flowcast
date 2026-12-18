@@ -86,6 +86,12 @@ export const GROOVES: Record<string, Record<string, string>[]> = {
     { kick: 'X...X...X...X...', snare: '....X.......X...', hat: 'xxxxxxxxxxxxxxxx', bass: '0.0.0.0.5.5.3.3.' },
     { kick: 'X..X..X...X..X..', snare: '....X.......X...', hat: 'x.x.x.x.x.x.x.x.', bass: '0..0..0.0..0..5.' },
     { kick: 'X.X...X.X...X.X.', snare: '....X.......X...', hat: 'x.xxx.xxx.xxx.xx', bass: '0.00.00.0.00.00.' },
+  ],  // afro house: four-on-the-floor under shaker sixteenths and interlocking hand drums
+  afro: [
+    { kick: 'X...X...X...X...', snare: '....X.......X...', hat: 'xoxXxoxXxoxXxoxX', ohat: '..x...x...x...x.', perc: 'x..x..x...x.x...', bass: '0-.0..0-..0..5..' },
+    { kick: 'X...X...X...X...', hat: 'xoxoxoxoxoxoxoxo', ohat: '......X.......X.', perc: '..x.x..x..x.x..x', bass: '0..0..0.0..0..3.' },
+    { kick: 'X...X...X...X..x', snare: '.......x....X...', hat: 'x.xxx.xxx.xxx.xx', perc: 'x.x..x.x.x..x.x.', bass: '..0..0..0..0.5..' },
+    { kick: 'X...X...X...X...', snare: '....X.......X...', hat: 'xoXoxoXoxoXoxoXo', ohat: '..X...X...X...X.', perc: '...x..x...x..x..', bass: '0...0-..0...3-5-' },
   ],
 };
 
