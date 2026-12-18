@@ -1021,5 +1021,11 @@ export function compileScore(params: ParamsInput) {
     events,
     context,
     cells,
+    /** The band and the Artist that plays it, read-only, for views of the plan (src/plan.ts). */
+    chans,
+    artist,
+    conduct,
+    planned,
+    drift,
   };
 }
