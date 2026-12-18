@@ -122,6 +122,8 @@ const TEMPO_SPAN = 8; // BPM an arc may sit off the home tempo at tempoDrift 1
 // change is the old sound's track fading out while the new one fades in
 // (equal power); melodic parts the conductor brings in fade in, and a pad
 // that sits out the next groove section fades out. Drums cut on the beat.
+const EXTRA_LEVEL = 0.7; // extra tracks against the parts they come from
+const ATMO_LEVEL = 0.45;
 const XFADE_BARS = 16; // crossfade of a melodic part into its new sound (drift field)
 const SWAP_FADE_BARS = 4; // crossfade into an arc's new sound
 const ENTRY_FADE_BARS = 2;
@@ -279,6 +281,36 @@ export function compileScore(params: ParamsInput) {
   // field) comes from the Artist (src/artist/). The score renders it.
   const conduct = p.conduct > 0 && full;
   const drift = p.drift;
+  // Extra tracks (`extra`): parts derived from the station's own, which the
+  // conductor layers in like any other (late in a groove, all in at a peak),
+  // so the number of parts playing varies through the arc (not layered by
+  // `dense`: they are the extra layer). They come after
+  // the station's channels (index 8 and up), never swap patches, and sit
+  // a little lower.
+  if (conduct && studio && p.extra) {
+    const own = p.channels;
+    const first = (role: string) => own.find(c => c.on && c.role === role && c.presence > 0);
+    const add: Channel[] = [];
+    const lead = first('lead') || first('arp');
+    if (lead) {
+      // a counter line: an octave lower, sparser, its own rhythm
+      add.push({ ...lead, role: 'lead', octave: lead.octave - 1, pulses: Math.max(2, lead.pulses - 2), rotate: lead.rotate + 3,
+        level: lead.level * EXTRA_LEVEL, pan: 1 - lead.pan, echo: 0, layer: 'off' });
+    }
+    const perc = first('perc') || first('hat');
+    if (perc) {
+      add.push({ ...perc, role: 'perc', pulses: Math.max(2, perc.pulses + 1), rotate: perc.rotate + 5,
+        level: perc.level * EXTRA_LEVEL, pan: 1 - perc.pan, layer: 'off' });
+    }
+    const pad = first('pad');
+    if (pad) {
+      // an atmosphere: the pad an octave up, long notes, far back
+      add.push({ ...pad, role: 'pad', octave: pad.octave + 1, gate: Math.max(pad.gate, 8), arp: 'off',
+        level: pad.level * ATMO_LEVEL, wet: Math.min(1, pad.wet + 0.5), layer: 'off' });
+    }
+    // fewer unison voices than the part they come from: a supporting line
+    for (const c of add) chans.push(makeChan({ ...c, unison: Math.min(c.unison, 2) }, chans.length));
+  }
   // Phrase grammar (`phrase`): material repeats exactly inside a phrase of
   // PHRASE_BARS bars; variation is placed (turnarounds on the 4th and 8th
   // bar), and every change of the drift field lands on a phrase line.

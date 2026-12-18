@@ -69,7 +69,7 @@ const rowsOf = (score, from, n) => Array.from({ length: n }, (_, k) => JSON.stri
 
 test('variation 0 repeats a pattern exactly, variation 1 does not', () => {
   // form A, one pattern per section: every section of a theme plays the same pattern
-  const base = { ...DEFAULT_PARAMS, drift: 0, form: 'A', patternBars: 2, sectionBars: 2, evolve: 4, progression: 4,
+  const base = { ...DEFAULT_PARAMS, drift: 0, extra: false, form: 'A', patternBars: 2, sectionBars: 2, evolve: 4, progression: 4,
     channels: DEFAULT_PARAMS.channels.map(c => ({ ...c, presence: 1, fill: 0 })) };
   const start = 16 * 8 * 100; // theme boundary (8 bars of 16 rows per theme)
   const loop = compileScore({ ...base, variation: 0 });

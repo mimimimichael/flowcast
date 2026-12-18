@@ -168,6 +168,10 @@ export const GLOBAL_KNOBS = [
   // appended in format 18: density (parts layered from more than one sound,
   // pads spread over two octaves)
   ['dense', BOOL, true],
+  // appended in format 19: extra tracks (the conductor layers in a counter
+  // line, a second percussion and an atmosphere pad where the station has
+  // the parts to derive them from)
+  ['extra', BOOL, true],
 ] as const satisfies readonly KnobDef[];
 
 export const CHANNEL_KNOBS = [
