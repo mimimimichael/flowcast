@@ -24,6 +24,8 @@ export type VoiceSpec = {
   /** samples the note is held */
   gate: number;
   filter: number; cutoff: number; reso: number; envMod: number;
+  /** expression: filter envelope decay (s, 0 = follow the amp envelope) and sustain, pitch drift (semitones), saturation, per-hit metal phases */
+  fDecay: number; fSus: number; wander: number; warm: number; scatter: number;
   crush: number; hold: number;
   velocity: number; gainL: number; gainR: number;
   noiseSeed: number; phase: number; click: number;
@@ -42,6 +44,13 @@ const SQRT2 = 1.4142135623730951;
 const CLICK = 144; // samples (3 ms) of transient
 const PRESENCE = 3000; // Hz, corner of the presence lift
 const MUD = 320; // Hz, centre of the mud cut
+// Analog drift inside a note (`wander`): two slow sines per oscillator at
+// unrelated rates, from a phase fixed by the note's noise seed.
+const WANDER_HZ = [0.23 / SR, 0.61 / SR];
+const UNI_HZ = 0.17 / SR; // unison voices: one slow sine each, rate rising per voice
+const WANDER_RATE = 8 * CONTROL_RATE;
+const SEMI = 0.057762265046662105; // ln(2) / 12: d(ratio)/d(semitone) at unison
+const CUT_WANDER = 3; // octaves of cutoff drift per semitone of pitch drift
 // Partials of the metal oscillator: six square waves at the inharmonic
 // ratios of a classic analog drum machine's cymbal and hi-hat circuit.
 const METAL = [1, 1.4826, 1.8003, 2.5459, 2.6303, 3.8968];
@@ -106,6 +115,15 @@ export class Voice {
   declare atkInc: number;
   declare decK: number;
   declare relK: number;
+  declare fe: number;
+  declare fePeak: boolean;
+  declare feK: number;
+  declare feRelK: number;
+  declare wPh: number[] | null;
+  declare wob: number;
+  declare warm: number;
+  declare warmG: number;
+  declare warmLim: number;
   declare env: number;
   declare stage: number;
   declare penv: number;
@@ -127,6 +145,7 @@ export class Voice {
   declare uni: number;
   declare uPh: Float64Array | null;
   declare uMul: Float64Array | null;
+  declare uDyn: Float64Array | null;
   declare uGain: number;
   declare mPh: Float64Array | null;
   declare fm: boolean;
@@ -209,6 +228,21 @@ export class Voice {
     this.env = 0;
     this.stage = 0; // 0 attack, 1 decay/sustain, 2 release
 
+    // a filter envelope of its own (`fDecay` > 0), clocked at control rate;
+    // otherwise the filter follows the amp envelope
+    this.fe = 0;
+    this.fePeak = false;
+    this.feK = s.fDecay > 0 ? decayCoef(s.fDecay * SR / CONTROL_RATE) : 0;
+    this.feRelK = decayCoef(rel / CONTROL_RATE);
+    // analog drift: phases from the noise seed
+    this.wPh = s.wander > 0 ? [((s.noiseSeed >>> 4) & 1023) / 1024, ((s.noiseSeed >>> 14) & 1023) / 1024] : null;
+    this.wob = 0;
+    this.warm = s.warm;
+    // cubic saturation y (1 - w y^2), flat beyond its peak at 1/sqrt(3 w);
+    // scaled so a full-scale wave stays full scale
+    this.warmG = s.warm > 0 ? 1 / (1 - s.warm) : 0;
+    this.warmLim = s.warm > 0 ? 1 / Math.sqrt(3 * s.warm) : 0;
+
     this.penv = 1;
     this.penvK = decayCoef(s.pitchDecay * SR);
     this.phase = s.phase; // 0 for drums; a per-note start phase for synths (studio mix)
@@ -243,7 +277,12 @@ export class Voice {
       }
       this.uGain = 1 / Math.sqrt(n);
     }
-    if (s.wave === WAVE.METAL) this.mPh = new Float64Array(METAL.length);
+    this.uDyn = this.uni > 1 && s.wander > 0 ? new Float64Array(this.uni) : this.uMul;
+    if (s.wave === WAVE.METAL) {
+      this.mPh = new Float64Array(METAL.length);
+      // with expression, each hit starts its six oscillators at their own phases
+      if (s.scatter) for (let k = 0; k < 6; k++) this.mPh[k] = ((s.noiseSeed >>> (3 * k)) & 255) / 256;
+    }
     this.fm = s.wave === WAVE.SINE && s.fmAmt > 0;
     this.mp = 0; // FM modulator phase
     this.sub = tonal ? s.sub : 0;
@@ -382,6 +421,19 @@ export class Voice {
       const fade = v < VIB_FADE ? v / VIB_FADE : 1;
       semis += s.vibDepth * fade * dsin(TAU * s.vibRate * v / SR);
     }
+    if (this.wPh) {
+      // the drift is slow: recomputed every WANDER_RATE samples and held
+      if (t % WANDER_RATE === 0) {
+        this.wob = s.wander * (0.6 * dsin(TAU * (this.wPh[0] + t * WANDER_HZ[0])) + 0.4 * dsin(TAU * (this.wPh[1] + t * WANDER_HZ[1])));
+        if (this.uDyn !== this.uMul) {
+          for (let u = 0; u < this.uni; u++) {
+            const c = 1.2 * s.wander * dsin(TAU * (this.wPh[u & 1] + 0.37 * u + t * UNI_HZ * (1 + 0.31 * u)));
+            this.uDyn![u] = this.uMul![u] * (1 + SEMI * c); // a few cents: linear is exact enough
+          }
+        }
+      }
+      semis += this.wob;
+    }
     const inc = s.freq * dexp2(semis / 12) / SR;
     this.inc = s.wave === WAVE.NOISE ? clamp(inc, 0, 1) : clamp(inc, 0, 0.5);
 
@@ -416,7 +468,17 @@ export class Voice {
         fs[5 * f + 2] = a1; fs[5 * f + 3] = g * a1; fs[5 * f + 4] = g * g * a1;
       }
     } else if (s.filter !== FILTER.OFF) {
-      let oct = s.envMod * this.env;
+      let fe = this.env;
+      if (this.feK > 0) {
+        if (this.stage === 0) this.fe = this.env;
+        else if (this.stage === 1) {
+          if (!this.fePeak) { this.fe = 1; this.fePeak = true; } // the attack peaked between two ticks
+          this.fe = s.fSus + (this.fe - s.fSus) * this.feK;
+        }
+        else this.fe *= this.feRelK;
+        fe = this.fe;
+      }
+      let oct = s.envMod * fe + CUT_WANDER * this.wob;
       if (s.wobble > 0) oct += s.wobble * (0.5 - 0.5 * dcos(TAU * t / s.wobblePeriod));
       const fc = clamp(s.cutoff * dexp2(oct), 20, SR * 0.45);
       const g = dtan(PI * fc / SR);
@@ -515,7 +577,7 @@ export class Voice {
         while (q >= 1) q -= 1;
         this.mp = q;
       } else if (this.uni > 1) {
-        const ph = this.uPh!, mul = this.uMul!;
+        const ph = this.uPh!, mul = this.uDyn!;
         y = 0;
         for (let u = 0; u < this.uni; u++) {
           const d = dt * mul[u];
@@ -547,6 +609,13 @@ export class Voice {
         x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
         this.xs = x;
         y += this.white * (((x >>> 8) & 0xffffff) / 8388608 - 1 - y);
+      }
+
+      // a little saturation before the filter
+      if (this.warm > 0) {
+        const lim = this.warmLim;
+        const x = y > lim ? lim : y < -lim ? -lim : y;
+        y = this.warmG * x * (1 - this.warm * x * x);
       }
 
       // filter
