@@ -51,6 +51,7 @@ export function createConductor<C extends Part>(st: Stage<C>, artist: Artist<C>)
   // knows only takes sounds that belong with the station's kit, the best
   // SWAP_LIST of them by its brief.
   function swapCandidates(c: C): string[] {
+    if (c.index >= p.channels.length) return []; // extra tracks keep the sound they were derived with
     // a part tuned away from its patch keeps its patch
     if (c.patch !== 'custom' && c.patch !== 'gen' && isTuned(p.channels[c.index], setPatch(p, c.index, c.patch).channels[c.index], SOUND_KNOBS)) return [];
     const home = soundName(c);

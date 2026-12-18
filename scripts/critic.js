@@ -44,7 +44,7 @@ export function scoreMetrics(params, arcs = 3, from = 2) {
   const sc = compileScore(params);
   const p = sc.params;
   const bar0 = from * sc.arcLen * p.sectionBars, bars = arcs * sc.arcLen * p.sectionBars;
-  const chans = p.channels;
+  const chans = sc.chans; // the station's parts and any extra tracks
   let sounding = chans.map(() => []);
   let clashSteps = 0, melSteps = 0;
   const masks = [], keys = [], tempos = [], sig = chans.map(() => []);

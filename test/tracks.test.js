@@ -42,3 +42,17 @@ test('track faders stay within 0..1 and only fade melodic parts', () => {
   for (let s = 0; s < len; s++) sc.events(s, out);
   for (const e of out) assert.ok(Number.isFinite(e.spec.gainL) && e.spec.gainL >= 0 && e.spec.gainL < 4);
 });
+
+test('extra tracks: derived from the station, layered in by the conductor, off with extra: false', () => {
+  const p = resolveParams(PRESETS.find(x => x.name === 'nu disco'));
+  const on = compileScore(p), off = compileScore({ ...p, extra: false });
+  assert.equal(off.chans.length, p.channels.length);
+  assert.ok(on.chans.length > p.channels.length && on.chans.length <= p.channels.length + 3);
+  for (const c of on.chans.slice(p.channels.length)) assert.equal(c.layer, 'off');
+  // the number of parts playing changes over the arc
+  const counts = new Set();
+  for (let s = 0; s < 16 * 256; s += 16) counts.add(on.cells(s).filter(x => x !== 'off' && x !== null).length);
+  assert.ok(counts.size >= 3, `part counts ${[...counts]}`);
+  // without the conductor there are no extra tracks
+  assert.equal(compileScore({ ...p, conduct: 0 }).chans.length, p.channels.length);
+});

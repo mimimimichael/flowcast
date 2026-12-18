@@ -178,6 +178,17 @@ same thing:
   layers into a groove fade in over their first 2 bars, and a pad that sits
   out the next groove section fades out over its last 2. Drums still cut on
   the beat.
+- **Extra tracks** (`extra`): the station's 8 parts are the home band;
+  the score derives up to three more from them: a counter line (the lead or
+  arp an octave lower, sparser, its own rhythm, on the other side, on chord
+  tones only and never a semitone from what the lead or bass holds), a
+  second percussion (the perc or hat with another rhythm, mirrored) and an
+  atmosphere (the pad an octave up, more reverb). They play at
+  0.7 (atmosphere 0.45) of their source, with at most two unison voices,
+  never swap patches and are not doubled by `dense`. The conductor layers
+  them in like any part, so how many parts play changes through the arc:
+  few in an early groove, everyone at a peak. Cost: about 35 % more CPU
+  with the conductor on.
 
 ### Phrase grammar
 
