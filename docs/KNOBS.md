@@ -29,7 +29,7 @@ createPlayer({ params: s });
 | 4 | night drive | `AgQABw` | 112 bpm minor, gliding detuned lead, 16th pulse arp, long pads |
 | 5 | sunday | `AgUABQ` | 80 bpm lydian, no drums: sine bass, triangle melody, chord7 arpeggio pad |
 
-Presets 6 to 37 are the 32 genres (deep house to big beat), each a kit plus
+Presets 6 to 53 are the 48 genres (deep house to micro house), each a kit plus
 a style. They are listed with their strings in [SOUNDS.md](SOUNDS.md),
 together with all kits and patches.
 

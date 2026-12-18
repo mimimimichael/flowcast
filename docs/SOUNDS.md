@@ -648,3 +648,10 @@ noise) and, for drums, the MIDI note they sound at.
 | 44 | chillhop | downtempo | chillhop | 80-92 | dorian, minor | `EiwACA` |
 | 45 | folktronica | electronica | mallet lab | 100-124 | lydian, dorian | `Ei0ACA` |
 | 46 | sacred ambient | downtempo | cathedral | 60-76 | minor, dorian | `Ei4ABQ` |
+| 47 | afro house | house | world | 118-124 | phrygian, minor, dorian | `Ei8ACA` |
+| 48 | progressive house | house | trance | 122-128 | minor, dorian | `EjAACA` |
+| 49 | melodic house | house | chorus poly | 118-124 | minor, dorian, phrygian | `EjEACA` |
+| 50 | electro house | house | bass music | 126-130 | minor, phrygian | `EjIABw` |
+| 51 | jackin house | house | boom box | 122-127 | minor, dorian | `EjMABw` |
+| 52 | lo-fi house | house | lofi tape | 118-124 | dorian, minor | `EjQABw` |
+| 53 | micro house | house | fm digital | 120-126 | dorian, minor | `EjUABg` |

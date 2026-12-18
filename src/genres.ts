@@ -60,6 +60,13 @@ export const BLURBS: Record<string, string> = {
   'chillhop': 'mellow keys and head-nod beat',
   'folktronica': 'mallets and plucks in soft machines',
   'sacred ambient': 'choirs and cathedral space',
+  'afro house': 'hand drums, shakers, hypnotic and earthy',
+  'progressive house': 'long builds, rolling bass, pluck arps',
+  'melodic house': 'bittersweet chords, echoing plucks',
+  'electro house': 'gritty bass, big stabs, peak time',
+  'jackin house': 'swung, bouncy, organ stabs',
+  'lo-fi house': 'dusty keys, warm tape, four to the floor',
+  'micro house': 'tiny clicks, swing and space',
 };
 
 /** A style in the tree. `index` is its PRESETS index: load it with resolveParams(PRESETS[index]). */
