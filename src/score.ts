@@ -33,7 +33,7 @@ import { SR, STEPS_PER_BAR, WAVE, FILTER, WAVE_NAMES, FILTER_NAMES } from './con
 import { hash, rand, seedOf } from './prng.ts';
 import { mtof, dsin, dcos, dexp2, clamp, PI } from './math.ts';
 import { SCALES, PROGRESSIONS, ARPS, RHYTHMS, resolveParams, setPatch, type Channel, type ParamsInput } from './schema.ts';
-import { paletteFor, chordScale, themeScale, voiceLead, type Progression } from './harmony.ts';
+import { paletteFor, chordScale, themeScale, voiceLead, parseChord, type Progression, type Chord } from './harmony.ts';
 import type { VoiceSpec } from './voice.ts';
 import { MELODY_RHYTHMS, MELODY_CONTOURS, rhythmCell } from './melody.ts';
 import { GROOVES, grooveLine, BASS_STEP } from './grooves.ts';
@@ -177,6 +177,8 @@ export type PatNote = {
   /** row this note glides from */
   from?: number;
   vx?: number; sh?: number; kd?: number; s?: number; ct?: number;
+  /** a lead's cadence note: where it lands is decided by its place in the 8-bar period (see leadNote) */
+  cad?: number;
 };
 /** A pattern: one entry per row, null for a rest. */
 export type Rows = (PatNote[] | null)[];
@@ -315,16 +317,56 @@ export function compileScore(params: ParamsInput) {
       ? palette![p.progression % palette!.length]
       : palette![floorDiv(hash(seed, -1, theme) * palette!.length, 4294967296)];
     // the theme's scale: the station's, or the nearest one its progression fits
-    const ts = themeScale(prog, scale);
-    h = {
-      prog,
-      voicing: voiceLead(prog.chords, PAD_CENTER, 4),
-      cs: prog.chords.map(ch => chordScale(ts, ch.tones)),
-      scale: ts,
-    };
+    h = harmonyFor(prog, themeScale(prog, scale));
     if (harmCache.size >= CACHE_LIMIT) harmCache.clear();
     harmCache.set(theme, h);
     return h;
+  }
+
+  function harmonyFor(prog: Progression, ts: number[]): Harmony {
+    return { prog, voicing: voiceLead(prog.chords, PAD_CENTER, 4), cs: prog.chords.map(ch => chordScale(ts, ch.tones)), scale: ts };
+  }
+
+  /** A progression from chords, each `stretch` times as long. */
+  function progOf(chords: Chord[], stretch: number, pedal = false): Progression {
+    let t = 0;
+    const out = chords.map(ch => { const c = { ...ch, dur: ch.dur * stretch, at: t }; t += c.dur; return c; });
+    return { chords: out, units: t, pedal };
+  }
+
+  // The harmonic arc of a track (with the arrangement): the theme's
+  // progression changes its shape by section kind, so the sections lead
+  // somewhere instead of looping the same chords under every one of them.
+  //   breakdown  away from home: the progression without its tonic chords,
+  //              from its bVI or iv on, at half the harmonic rhythm
+  //   build      the last bars before a drop hold the dominant (V, else the
+  //              progression's own bVII), the bass on its root
+  //   drop       starts on the tonic chord, in root position
+  const BUILD = 3; // a section-harmony kind next to GROOVE, BREAK, DROP
+  const SECTION_HARM = new Map<number, Harmony | null>();
+  function sectionHarmony(theme: number, kind: number): Harmony | null {
+    const key = theme * 4 + kind;
+    if (SECTION_HARM.has(key)) return SECTION_HARM.get(key)!;
+    const h = harmonyOf(theme), chords = h.prog.chords;
+    let out: Harmony | null = null;
+    if (kind === BREAK) {
+      const away = chords.filter(ch => ch.root !== 0);
+      if (away.length) {
+        const from = Math.max(0, away.findIndex(ch => ch.root === 8 || ch.root === 5));
+        out = harmonyFor(progOf([...away.slice(from), ...away.slice(0, from)], 2), h.scale);
+      }
+    } else if (kind === BUILD) {
+      const dom = chords.find(ch => ch.root === 7) || chords.find(ch => ch.root === 10) || parseChord('V');
+      out = harmonyFor(progOf([{ ...dom, bass: dom.root, dur: 1 }], 1), h.scale);
+    } else if (kind === DROP) {
+      const home = chords.findIndex(ch => ch.root === 0);
+      if (home > 0) out = harmonyFor(progOf([...chords.slice(home), ...chords.slice(0, home)].map(ch => ({ ...ch })), 1, h.prog.pedal), h.scale);
+      if (out) out.prog.chords[0].bass = 0;
+      else if (home === 0 && chords[0].bass !== 0) out = harmonyFor(progOf([{ ...chords[0], bass: 0 }, ...chords.slice(1)], 1, h.prog.pedal), h.scale);
+    }
+    if (SECTION_HARM.size >= CACHE_LIMIT) SECTION_HARM.clear();
+    SECTION_HARM.set(key, out);
+    return out;
   }
 
   // Chord at a bar of a section: index, and rows left until the next chord.
@@ -364,9 +406,22 @@ export function compileScore(params: ParamsInput) {
     const barInTheme = bar - theme * perTheme * p.sectionBars;
     const slot = floorDiv(barInSection, p.patternBars);
     let h: Harmony | null = null, chord: number, left = 0;
+    const i = step - bar * STEPS_PER_BAR;
+    const arr = arrangement(section, barInSection, i);
     if (theory) {
       h = harmonyOf(theme);
-      ({ chord, left } = chordAt(h, barInSection, barInTheme, step - bar * STEPS_PER_BAR));
+      // the harmonic arc (see sectionHarmony)
+      let hs: Harmony | null = null;
+      if (full && phrase) {
+        const buildBars = Math.min(2, tailBars);
+        if (arr.q >= 0 && arr.kind !== DROP && barInSection >= p.sectionBars - buildBars) hs = sectionHarmony(theme, BUILD);
+        else if (arr.kind === BREAK || arr.kind === DROP) hs = sectionHarmony(theme, arr.kind);
+      }
+      if (hs) {
+        h = hs;
+        ({ chord, left } = chordAt(h, barInSection, barInSection, i));
+        if (hs.prog.chords.length === 1) left = (p.sectionBars - barInSection) * STEPS_PER_BAR - i;
+      } else ({ chord, left } = chordAt(h, barInSection, barInTheme, i));
     } else {
       const prog = p.progression >= 0
         ? PROGRESSIONS[p.progression]
@@ -376,7 +431,7 @@ export function compileScore(params: ParamsInput) {
     return {
       step,
       bar,
-      i: step - bar * STEPS_PER_BAR,
+      i,
       section,
       barInSection,
       theme,
@@ -387,7 +442,7 @@ export function compileScore(params: ParamsInput) {
       chord,
       h,
       left,
-      ...arrangement(section, barInSection, step - bar * STEPS_PER_BAR),
+      ...arr,
       shift: conduct ? arcPlanOf(floorDiv(section, arcLen)).shift[mod(section, arcLen)] : 0,
     };
   }
@@ -635,9 +690,36 @@ export function compileScore(params: ParamsInput) {
         // A comes home on the tonic; an answer stays open for A to follow
         nt.kd = k === n - 1 && !letter ? nearest(nt.kd, [-L7, 0, L7]) : nearest(nt.kd, [1, 4, L7 + 1, 4 - L7]);
         nt.s = 0; // a cadence note keeps its degree unless it clashes
+        if (phrase) nt.cad = 1; // where it lands follows the 8-bar period (leadNote)
       }
     }
     return rows;
+  }
+
+  // A key-space melody note (`kd`), in semitones above the part's key note:
+  // strong notes on chord tones, others on the chord scale. With the phrase
+  // grammar the lead is an 8-bar period with goal tones:
+  //   - its cadence notes (the end of a cell) close on the tonic only at the
+  //     end of the period and only over the tonic chord; anywhere else they
+  //     land on a chord tone other than the tonic, so the line stays open
+  //     and the ear waits for the close
+  //   - bars 5 and 6 carry the period's peak, a third higher, where the hook
+  //     is revealed: in a drop, or always without an arrangement. Grooves
+  //     hold the peak back.
+  function leadNote(c: Chan, note: PatNote, ctx: Ctx) {
+    const h = ctx.h!, ch = h.prog.chords[ctx.chord];
+    const tones = ch.tones.map(t => t % 12);
+    let kd = note.kd!;
+    if (phrase && c === leadCh) {
+      const pos = mod(ctx.bar, PHRASE_BARS);
+      if ((pos === 4 || pos === 5) && (!full || ctx.kind === DROP)) kd += 2;
+      if (note.cad) {
+        if (pos === PHRASE_BARS - 1 && ctx.i >= STEPS_PER_BAR / 2 && ch.root === 0) return snap(semis(kd, h.scale), [0]);
+        const open = tones.filter(t => t !== 0);
+        return snap(semis(kd, h.scale), open.length ? open : tones);
+      }
+    }
+    return snap(semis(kd, h.scale), note.s ? tones : h.cs[ctx.chord]);
   }
 
   // Counterpoint between the outer voices: a strong lead note that would
@@ -656,7 +738,7 @@ export function compileScore(params: ParamsInput) {
       if (!n || n[0].kd === undefined || !n[0].s) continue;
       const pb = bassAt(pctx);
       if (pb === null) return x;
-      const px = base + snap(semis(n[0].kd, pctx.h!.scale), pctx.h!.prog.chords[pctx.chord].tones.map(t => t % 12));
+      const px = base + leadNote(c, n[0], pctx);
       if (px === base + x || pb === b || mod(px - pb, 12) !== iv) return x;
       return snap(x, pcs.filter(q => q !== mod(x, 12))); // parallel: move to another chord tone
     }
@@ -729,7 +811,7 @@ export function compileScore(params: ParamsInput) {
         const nt = copy(last)[0];
         const step = rnd(0) < 0.5 ? 1 : -1;
         if (nt.vx !== undefined) for (const v of rows[at(last)]!) v.sh = v.sh! + step;
-        else if (nt.kd !== undefined) nt.kd += step; // a strong note still lands on the chord
+        else if (nt.kd !== undefined) { nt.kd += step; nt.cad = 0; } // a strong note still lands on the chord; a varied cadence is a passing turn
         else if (c.role === 'bass') { /* the bass keeps its ground */ }
         else if (nt.d !== undefined) nt.d += 2 * step; // chord tone to chord tone
       }
@@ -881,11 +963,9 @@ export function compileScore(params: ParamsInput) {
       return base + v[mod(j, n)] + 12 * floorDiv(j, n);
     }
     if (note.kd !== undefined) {
-      // a key-space melody note: strong notes on chord tones, others on the chord scale
-      const pcs = note.s ? ch.tones.map(t => t % 12) : h.cs[k];
-      const x = base + snap(semis(note.kd, h.scale), pcs);
+      const x = base + leadNote(c, note, ctx);
       if (!note.s || c !== leadCh || !bassCh) return x;
-      return base + counterpoint(c, ctx, x - base, pcs, base);
+      return base + counterpoint(c, ctx, x - base, note.s ? ch.tones.map(t => t % 12) : h.cs[k], base);
     }
     if (note.ct !== undefined) {
       const t = ch.tones, n = t.length;
