@@ -244,6 +244,13 @@
     box-shadow: inset 0 1px 0 rgba(0,0,0,.18), inset 0 0 0 1px rgba(0,0,0,.06), 0 1px 0 rgba(255,255,255,.75); }
   .p.off .knob-row, .p.off .window { opacity: .38; }
   .p .kn { grid-template-columns: 46px 1fr; }
+  .p .head .nm { flex: 1; }
+  .deck .mini { min-height: 26px; padding: 0 9px; font-size: 8.5px; display: inline-flex; gap: 6px; align-items: center; }
+  .deck .mini.on .led { background: var(--led); box-shadow: 0 0 4px 1px rgba(255,59,36,.85), 0 0 10px rgba(255,59,36,.4); }
+  .p.pinned { box-shadow: inset 0 1px 0 rgba(0,0,0,.18), inset 0 0 0 1px rgba(255,59,36,.28), 0 1px 0 rgba(255,255,255,.75); }
+  .kitrow { display: flex; align-items: center; gap: 14px; }
+  .group .kn .ends { grid-column: 2; display: flex; justify-content: space-between; margin-top: -8px; font: 400 8px/1 var(--sans); letter-spacing: .16em; color: var(--ink-3); }
+  .group .kn:has(.ends) { grid-template-columns: 66px 1fr; row-gap: 0; }
   .slotwrap { position: relative; display: block; min-width: 0; }
   .slotwrap .rng { position: absolute; top: 13px; height: 4px; border-radius: 2px; pointer-events: none; background: rgba(105,245,220,.24); box-shadow: 0 0 6px rgba(105,245,220,.25); }
   .slotwrap .live { position: absolute; top: 13px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; pointer-events: none; background: #d9fff8;
@@ -397,7 +404,7 @@
 </div>
 
 <script type="module">
-import { createPlayer, DEFAULT_PARAMS, GLOBAL_KNOBS, CHANNEL_KNOBS, PRESETS, KITS, CATEGORIES, PADS, ROLE_CATEGORIES, patchesIn, Engine, compileScore, encodeParams, decodeParams, shuffleParams, genreOf, resolveParams, setKit, setPatch, isEnum, SR, planAhead, trackBars } from '../src/flowcast.ts';
+import { createPlayer, DEFAULT_PARAMS, GLOBAL_KNOBS, CHANNEL_KNOBS, PRESETS, KITS, Engine, compileScore, encodeParams, decodeParams, shuffleParams, genreOf, resolveParams, setKit, setPatch, isEnum, SR, planAhead, trackBars, newKit, nextSound, soundLabel } from '../src/flowcast.ts';
 
 const $ = id => document.getElementById(id);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -493,7 +500,12 @@ $('preset').onchange = () => {
   renderControls();
 };
 const roll = genre => {
+  const before = params;
   params = shuffleParams(crypto.getRandomValues(new Uint32Array(1))[0], genre);
+  if (genre !== undefined) {
+    // in genre, a pinned part keeps its sound when the new station has the same role there
+    for (const i of pins) if (params.channels[i] && params.channels[i].role === before.channels[i].role) params.channels[i] = { ...before.channels[i] };
+  } else pins.clear();
   apply(true);
   renderControls();
 };
@@ -1035,15 +1047,6 @@ function readControl(def, el) {
 const DRUM_ROLES = { kick: 1, snare: 1, clap: 1, hat: 1, ohat: 1, perc: 1 };
 const PAD_NAMES = { kick: 'kick', snare: 'snare', clap: 'clap', hat: 'closed hat', ohat: 'open hat', perc: 'perc' };
 const KNOB = Object.fromEntries(CHANNEL_KNOBS.map(d => [d[0], d]));
-// A patch picker: the categories that suit the role first, then the rest.
-function patchSelect(c, i) {
-  const own = ROLE_CATEGORIES[c.role] || [];
-  const cats = DRUM_ROLES[c.role] ? [...own, ...PADS.filter(x => !own.includes(x))] : [...own, ...CATEGORIES.filter(x => !own.includes(x))];
-  const opt = n => `<option value="${n}" ${n === c.patch ? 'selected' : ''}>${n}</option>`;
-  return `<div class="window"><span class="dmsel"><canvas class="dm"></canvas><select data-patch="${i}" aria-label="patch"><option value="kit" ${c.patch === 'kit' ? 'selected' : ''}>kit: ${KITS.find(k => k.name === params.kit)[c.role] || '-'}</option>` +
-    cats.map(cat => `<optgroup label="${cat}${own.includes(cat) ? '' : ' (other)'}">${patchesIn(cat).map(opt).join('')}</optgroup>`).join('') +
-    (c.patch === 'gen' || c.patch === 'custom' ? opt(c.patch) : '') + '</select></span></div>';
-}
 function knob(name, label, c, i) {
   const [, lo, hi, div] = KNOB[name];
   return `<label class="kn"><input type="range" data-ch="${i}" data-name="${name}" min="${lo}" max="${hi}" step="${1 / div}" value="${c[name]}"><span class="kl">${label}</span></label>`;
@@ -1099,15 +1102,23 @@ function updateHands(step) {
 function renderBand() {
   const strips = params.channels.map((c, i) => {
     const name = DRUM_ROLES[c.role] ? PAD_NAMES[c.role] : c.role;
-    return `<div class="p ${c.on ? '' : 'off'}" data-strip="${i}"><div class="head">${name}<em>part ${i + 1}</em></div>` +
-      patchSelect(c, i) + `<div class="knob-row">${handKnob('level', 'Level', c, i)}${handKnob('bright', 'Tone', c, i)}</div>` +
+    const lab = soundLabel(params, i);
+    return `<div class="p ${c.on ? '' : 'off'} ${pins.has(i) ? 'pinned' : ''}" data-strip="${i}"><div class="head"><span class="nm">${name}</span>` +
+      `<button class="mini ${pins.has(i) ? 'on' : ''}" data-pin="${i}" title="Keep this sound when the kit changes"><span class="led"></span>pin</button>` +
+      `<button class="mini" data-next="${i}" title="The next sound that fits the genre">next</button></div>` +
+      `<div class="window"><span class="dmsel"><canvas class="dm" data-label="${(lab.name + (lab.variant ? ` · ${lab.variant}` : '')).replace(/"/g, '')}"></canvas></span></div>` +
+      `<div class="knob-row">${handKnob('level', 'Level', c, i)}${handKnob('bright', 'Tone', c, i)}</div>` +
       `<div class="state" data-state="${i}"></div></div>`;
   });
   const root = $('band');
   root.innerHTML = strips.join('');
-  root.querySelectorAll('[data-patch]').forEach(el => {
-    el.onchange = () => { params = setPatch(params, +el.dataset.patch, el.value); apply(true); renderControls(); };
+  root.querySelectorAll('[data-pin]').forEach(el => {
+    el.onclick = () => { const i = +el.dataset.pin; pins.has(i) ? pins.delete(i) : pins.add(i); renderControls(); };
   });
+  root.querySelectorAll('[data-next]').forEach(el => {
+    el.onclick = () => { params = nextSound(params, PRESETS[genreOf(params)], +el.dataset.next, bias); apply(true); renderControls(); };
+  });
+  requestAnimationFrame(() => root.querySelectorAll('canvas[data-label]').forEach(cv => dmDraw(cv, cv.dataset.label)));
   root.querySelectorAll('[data-name]').forEach(el => {
     el.oninput = () => {
       const def = KNOB[el.dataset.name];
@@ -1121,6 +1132,7 @@ function renderBand() {
 // The main view's station: four jobs. Every knob also stays in the expert panel.
 const OPS = [
   ['station', ['bpm', 'key', 'scale', 'swing'], 'Home values: the Artist moves key and tempo per track.'],
+  ['kit', [], 'The Artist assembles the kit for the genre. Pinned parts keep their sound.'],
   ['artist', [], 'How much the Artist changes over time. The single knobs are in expert.'],
   ['mix', ['master', 'space', 'duck'], 'Mixing stays yours. The Artist never touches these.'],
 ];
@@ -1144,6 +1156,11 @@ function knobHtml(k) {
     ? ['kn', `<label class="kn" title="${KNOB_TITLES[name] || name}">${html}<span class="kl">${label}</span></label>`]
     : ['sel', `<label class="sel"><span class="kl">${label}</span>${html}</label>`];
 }
+// The Operator's pins and kit character: UI state, not part of the station string.
+const pins = new Set();
+const bias = { era: 0, warmth: 0, grit: 0 };
+let kitSeed = 1;
+const CHARACTER = [['era', 'era', 'old', 'new'], ['warmth', 'warmth', 'dark', 'bright'], ['grit', 'grit', 'clean', 'dirty']];
 function renderOps() {
   const idx = n => GLOBAL_KNOBS.findIndex(d => d[0] === n);
   const prof = profileOf();
@@ -1153,11 +1170,25 @@ function renderOps() {
     for (const n of names) { const [kind, html] = knobHtml(idx(n)); (kind === 'kn' ? knobs : sels).push(html); }
     const extra = title === 'artist'
       ? `<div class="sel"><span class="kl">moves</span><div class="seg">${PROFILES.map(([n]) => `<button data-profile="${n}" class="${n === prof ? 'on' : ''}"><span class="led"></span>${n}</button>`).join('')}</div></div>`
-      : '';
+      : title === 'kit'
+        ? `<div class="kitrow"><button data-newkit>new kit</button><span class="hint2">${pins.size ? `${pins.size} pinned` : 'nothing pinned'}</span></div>` +
+          CHARACTER.map(([k, l, a, b]) => `<label class="kn"><input type="range" data-bias="${k}" min="-1" max="1" step="0.25" value="${bias[k]}"><span class="kl">${l}</span><span class="ends"><span>${a}</span><span>${b}</span></span></label>`).join('')
+        : '';
     return `<div class="group"><h3>${title}</h3>${sels.length ? `<div class="sels">${sels.join('')}</div>` : ''}${extra}<div class="knob-row">${knobs.join('')}</div><div class="hint2">${prof || title !== 'artist' ? hint : 'Your own mix of the Artist knobs (see expert).'}</div></div>`;
   }).join('');
   const root = $('ops');
   root.querySelector('[data-seed]').oninput = e => { params.seed = e.target.value; apply(true); };
+  // a new kit for the genre: pinned parts stay, the rest leans by the character sliders
+  const reKit = n => {
+    kitSeed = n;
+    params = newKit(params, PRESETS[genreOf(params)], n, { pins: [...pins], bias });
+    apply(true);
+    renderControls();
+  };
+  root.querySelector('[data-newkit]').onclick = () => reKit(crypto.getRandomValues(new Uint32Array(1))[0]);
+  root.querySelectorAll('[data-bias]').forEach(el => {
+    el.onchange = () => { bias[el.dataset.bias] = +el.value; reKit(kitSeed); };
+  });
   root.querySelectorAll('[data-profile]').forEach(el => {
     el.onclick = () => {
       Object.assign(params, PROFILES.find(([n]) => n === el.dataset.profile)[1]);

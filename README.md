@@ -44,7 +44,9 @@ audio; matching checksums mean bit-identical output.
 The main view is built around the Artist: the display says what it plays
 now, what comes next and when the next track starts; below sit the station
 (seed, home key and tempo), how much the Artist moves (steady, live,
-restless), the mix, and one strip per part. Every other knob, the sequencer
+restless), the kit (a new kit for the genre, leaned by era, warmth and
+grit), the mix, and one strip per part with its sound, a pin that keeps it
+and a *next* key for the next sound that fits. Every other knob, the sequencer
 and the engine readout live in the *expert* drawer.
 Under the display, the arrangement view draws the Artist's plan: one lane
 per part, sections, tracks, levels and new sounds, a third behind and two
