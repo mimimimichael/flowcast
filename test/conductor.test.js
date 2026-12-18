@@ -129,3 +129,30 @@ test('planner: at most one part sits out a phrase', async () => {
     }
   }
 });
+
+test('planner: a new track changes at most two drum parts and one melodic part, to sounds of the genre', async () => {
+  const { shuffleParams } = await import('../src/shuffle.ts');
+  const { PRESETS } = await import('../src/presets.ts');
+  const { TRAITS } = await import('../src/traits.ts');
+  const { belongs, briefOf, genreOf } = await import('../src/brief.ts');
+  let swaps = 0;
+  for (let n = 1; n <= 12; n++) {
+    const p = { ...shuffleParams(n * 7919), drift: 1, swapRate: 1 };
+    const sc = compileScore(p);
+    if (!(sc.params.conduct > 0 && sc.params.arrange >= 0.5)) continue;
+    const brief = briefOf(PRESETS[genreOf(p)]);
+    for (let a = 0; a < 60; a += 2) {
+      const swap = sc.arcPlanOf(a).swap;
+      let drums = 0, melodic = 0;
+      for (const [i, c] of swap) {
+        const home = p.channels[i];
+        if (c.melodic) melodic++; else drums++;
+        const name = c.patch;
+        if (TRAITS[name]) assert.ok(belongs(brief, TRAITS[name], home.role), `station ${n} arc ${a}: ${name} for ${home.role}`);
+        swaps++;
+      }
+      assert.ok(drums <= 2 && melodic <= 1, `station ${n} arc ${a}: ${drums} drum and ${melodic} melodic swaps`);
+    }
+  }
+  assert.ok(swaps > 20, `only ${swaps} swaps`);
+});

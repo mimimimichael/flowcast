@@ -11,14 +11,17 @@
 // level-matched gain), so a share string stores the assembled kit exactly.
 
 import { rand } from '../prng.ts';
-import { SOUND_KNOBS, kitPatch } from '../patches.ts';
+import { SOUND_KNOBS } from '../patches.ts';
 import { ROLE_CATEGORIES, patchesIn } from '../library.ts';
 import { TRAITS, type Traits } from '../traits.ts';
+import { belongs, briefOf, briefScore, soundOf, type KitBrief } from '../brief.ts';
 import { descriptorsOf, type Descriptors } from '../descriptors.ts';
 import { VARIANTS, type Variant, hasVariants, variantKnobs, tuneShift, tunedKnobs } from '../variants.ts';
-import { fits, isTuned, matchGain, paletteOf } from '../match.ts';
+import { fits, isTuned, matchGain } from '../match.ts';
 import { resolveParams, setPatch, type Channel, type Params } from '../schema.ts';
 import type { Genre } from '../presets.ts';
+
+export { briefOf, soundOf, type KitBrief };
 
 /** Candidate kits drawn per station. */
 export const KIT_CANDIDATES = 16;
@@ -28,65 +31,18 @@ const TASTE = 0.8;
 const SHORTLIST = 6;
 /** Variants the Curator uses: these keep a sound's level (soft and hard move it). */
 const USED_VARIANTS: readonly Variant[] = VARIANTS.filter(v => v === 'short' || v === 'long');
-/** Jobs a part's sound must be able to do. */
-const ROLE_USE: Record<string, string[]> = { bass: ['bassline'], lead: ['melody'], arp: ['arpeggio', 'melody'], pad: ['chords', 'texture'] };
 /** Families whose kicks are tuned to the key. */
 const TUNED_FAMILIES = new Set(['house', 'techno', 'breaks & bass', 'trance & rave', 'synth']);
 
-/** What a genre wants its kit to feel like. */
-export type KitBrief = {
-  family: string;
-  /** Weights 0..1 per lineage, era and character, from the reference kit. */
-  lineage: Record<string, number>;
-  era: Record<string, number>;
-  character: Record<string, number>;
-  /** Textures a sound may have. */
-  textures: Set<string>;
-  /** Style tags of the reference kit (chip, lofi, organic gate swaps; see match.ts). */
-  palette: Set<string>;
-};
-
 /** One part's pick: the patch and, for drums, a variant and a tuning shift. */
 export type Pick = { name: string; variant: Variant | null; shift: number; score: number };
-
-/** Patch a channel plays (a kit channel plays its kit's patch). */
-export const soundOf = (c: Channel, kit: string) => (c.patch === 'kit' ? kitPatch(kit, c.role) : c.patch);
-
-function histogram(values: string[]): Record<string, number> {
-  const h: Record<string, number> = {};
-  for (const v of values) h[v] = (h[v] || 0) + 1;
-  const top = Math.max(1, ...Object.values(h));
-  for (const k in h) h[k] /= top;
-  return h;
-}
-
-/** The brief of a genre, from the sounds its reference kit plays. */
-export function briefOf(genre: Genre): KitBrief {
-  const g = resolveParams(genre);
-  const names = g.channels.filter(c => c.on).map(c => soundOf(c, g.kit)).filter(n => TRAITS[n]);
-  const t = names.map(n => TRAITS[n]);
-  const textures = new Set(t.map(x => x.texture));
-  textures.add('pristine');
-  textures.add('saturated');
-  return {
-    family: genre.family,
-    lineage: histogram(t.map(x => x.lineage)),
-    era: histogram(t.map(x => x.era)),
-    character: histogram(t.flatMap(x => x.character)),
-    textures,
-    palette: paletteOf(names),
-  };
-}
 
 const log2 = Math.log2;
 const near = (a: number, b: number, w: number) => (a > 0 && b > 0 ? -w * Math.abs(log2(a / b)) : 0);
 
 /** How well a sound suits a brief, and how close it stays to the sound it replaces. */
 function scoreOf(brief: KitBrief, t: Traits, d: Descriptors, ref: Descriptors | null): number {
-  let s = 1.5 * (t.affinity[brief.family] || 0)
-    + (brief.lineage[t.lineage] || 0)
-    + 0.5 * (brief.era[t.era] || 0)
-    + 0.5 * t.character.reduce((a, c) => a + (brief.character[c] || 0), 0) / t.character.length;
+  let s = briefScore(brief, t);
   if (ref) s += near(d.centroid, ref.centroid, 0.4) + near(d.length, ref.length, 0.25);
   return s;
 }
@@ -98,17 +54,13 @@ function scoreOf(brief: KitBrief, t: Traits, d: Descriptors, ref: Descriptors | 
  */
 export function shortlist(c: Channel, home: string, brief: KitBrief): Pick[] {
   const ref = descriptorsOf(home);
-  const uses = ROLE_USE[c.role];
   const names = new Set(ROLE_CATEGORIES[c.role]?.flatMap(cat => patchesIn(cat)) || []);
   const all: Pick[] = [];
   for (const name of names) {
     const t = TRAITS[name], d = descriptorsOf(name);
     if (!t || !d) continue;
     if (name !== home) {
-      if (!brief.textures.has(t.texture)) continue;
-      // it must belong: suit the genre's family or come from a lineage the kit has
-      if (!t.affinity[brief.family] && (brief.lineage[t.lineage] || 0) < 0.5) continue;
-      if (uses && !t.uses.some(u => uses.includes(u))) continue;
+      if (!belongs(brief, t, c.role)) continue;
       if (!fits(c.role, home, name, brief.palette, c.gate)) continue;
     }
     all.push({ name, variant: null, shift: 0, score: scoreOf(brief, t, d, ref) + (name === home ? 0.2 : 0) });

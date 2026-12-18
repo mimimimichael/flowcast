@@ -67,7 +67,10 @@ sound.
 role and rewrites the fit table; `npm run ear` (scripts/ear.js) measures one
 note of every patch and variant and rewrites the descriptors. Run both after
 adding or changing patches. The conductor's patch swaps (`src/match.ts`)
-follow the fit rules too. By hand, every combination stays possible.
+follow the fit rules too, and draw only from sounds that belong to the
+station's genre (`src/brief.ts`), the six best by its brief. With the
+Planner on, a new track changes at most two drum parts and one melodic part.
+By hand, every combination stays possible.
 
 Presets (`src/presets.ts`), patch names and kit names are append-only: a
 string refers to them by index. Until 1.0 the format may still change.
