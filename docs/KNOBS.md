@@ -40,6 +40,15 @@ The same `n` always gives the same station. The demo's Shuffle button uses
 a random `n` and puts the result in the URL; Shuffle genre keeps the genre
 `genreOf(params)` finds for the current station.
 
+Genres come in families (house, techno, breaks & bass, ...), and each genre
+preset is a style within its family. `genreTree()` (`src/genres.ts`) lists
+the families and their styles in preset order, each style with its
+`PRESETS` index, a display label, its tempo range and a one-line blurb, for
+genre pickers. `styleOf(params)` is the style a station is closest to and
+`familyOf(params)` its family. `shuffleFamily(n, family)` rolls a station
+in any style of a family, so a picker can offer both "shuffle in style"
+and "shuffle in family".
+
 The kit is then assembled part by part by the Curator
 (`src/artist/curator.ts`). The genre's reference kit becomes a brief: the
 lineages, eras, characters and textures its sounds have (`src/traits.ts`)
