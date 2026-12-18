@@ -14,7 +14,8 @@
 // fast-forwarding them from their start.
 
 import { SR } from './constants.ts';
-import { compileScore, DUCK_ATTACK } from './score.ts';
+import { compileScore, DUCK_ATTACK, type Score, type ScoreEvent } from './score.ts';
+import type { ParamsInput } from './schema.ts';
 import { Voice } from './voice.ts';
 import { softclip } from './math.ts';
 import { Reverb, SEGMENT } from './reverb.ts';
@@ -24,12 +25,34 @@ import { Bus, CHUNK, HISTORY, DRIVE } from './bus.ts';
 // of work: a few milliseconds on a phone.
 const SLICE_BLOCKS = 32;
 
-function drain(steps) {
+function drain(steps: Generator) {
   while (!steps.next().done);
 }
 
 export class Engine {
-  constructor(params) {
+  declare score: Score;
+  declare voices: Voice[];
+  declare pending: ScoreEvent[];
+  declare pendingHead: number;
+  declare cursor: number | null;
+  declare nextStep: number;
+  declare L: Float64Array;
+  declare R: Float64Array;
+  declare DL: Float64Array;
+  declare DR: Float64Array;
+  declare kicks: number[];
+  declare S: Float64Array;
+  declare reverb: Reverb;
+  declare bus: Bus;
+  declare busL: Float64Array[];
+  declare busR: Float64Array[];
+  declare busMixed: number | null;
+  declare busDone: number | null;
+  declare outL: Float64Array;
+  declare outR: Float64Array;
+  declare playhead: number | null;
+
+  constructor(params: ParamsInput) {
     this.voices = [];
     this.pending = [];
     this.pendingHead = 0;
@@ -60,7 +83,7 @@ export class Engine {
    * settings; new notes use the new ones. Pass `rebuild` to drop everything
    * and recompute the exact state for the new params at the next render.
    */
-  setParams(params, rebuild = false) {
+  setParams(params: ParamsInput, rebuild = false) {
     const bus = this.score ? this.score.bus : null;
     this.score = compileScore(params);
     if (rebuild || this.cursor === null || bus !== this.score.bus) {
@@ -73,10 +96,10 @@ export class Engine {
     let s = this.score.stepAt(this.cursor);
     if (this.score.stepStart(s) < this.cursor) s++;
     this.nextStep = s; // first step that starts at or after the cursor
-    this.kicks = this.kicks.filter(k => k < this.cursor);
+    this.kicks = this.kicks.filter(k => k < this.cursor!);
   }
 
-  _note(e) {
+  _note(e: ScoreEvent) {
     if (e.kick) this.kicks.push(e.start);
   }
 
@@ -85,7 +108,7 @@ export class Engine {
    * reverb, that starts at the grid line before the previous one and plays
    * forward silently, so the reverb holds exactly what it would hold.
    */
-  rebuild(n) {
+  rebuild(n: number) {
     drain(this._rebuildSteps(n));
   }
 
@@ -96,7 +119,7 @@ export class Engine {
    * playing meanwhile). When it is done, render(.., n, ..) continues without
    * a jump and gives exactly the samples a fresh engine would.
    */
-  *prepare(n) {
+  *prepare(n: number) {
     if (this.score.bus) {
       yield* this._rebuildBusSteps(n);
       this.playhead = n;
@@ -106,7 +129,7 @@ export class Engine {
     }
   }
 
-  *_rebuildSteps(n) {
+  *_rebuildSteps(n: number) {
     if (!this.score.reverb) { yield* this._rebuild(n); return; }
     const start = (Math.floor(n / SEGMENT) - 1) * SEGMENT;
     yield* this._rebuild(start);
@@ -117,13 +140,13 @@ export class Engine {
     }
   }
 
-  *_rebuild(n) {
+  *_rebuild(n: number) {
     const score = this.score;
     this.voices = [];
     this.pending = [];
     this.pendingHead = 0;
     this.kicks = [];
-    const events = [];
+    const events: ScoreEvent[] = [];
     let s = score.stepAt(n - score.lookback);
     for (; score.stepStart(s) < n; s++) score.events(s, events);
     yield;
@@ -148,7 +171,7 @@ export class Engine {
    * Render `frames` samples starting at absolute position n0 into
    * Float32Array outputs L and R (R may be null for mono).
    */
-  render(outL, outR, n0, frames) {
+  render(outL: Float32Array, outR: Float32Array | null, n0: number, frames: number) {
     if (this.score.bus) return this._renderBus(outL, outR, n0, frames);
     if (this.cursor !== n0) this.rebuild(n0);
     this.playhead = n0 + frames;
@@ -162,7 +185,7 @@ export class Engine {
   }
 
   // Master bus: serve [n0, n0 + frames) from chunks the bus has processed.
-  _renderBus(outL, outR, n0, frames) {
+  _renderBus(outL: Float32Array, outR: Float32Array | null, n0: number, frames: number) {
     if (this.playhead !== n0) this._rebuildBus(n0);
     for (let done = 0; done < frames;) {
       const pos = n0 + done;
@@ -180,11 +203,11 @@ export class Engine {
 
   // Tune in at n: mix the bus's history silently, so its gains are exactly
   // what a long-time listener's are.
-  _rebuildBus(n) {
+  _rebuildBus(n: number) {
     drain(this._rebuildBusSteps(n));
   }
 
-  *_rebuildBusSteps(n) {
+  *_rebuildBusSteps(n: number) {
     const k = Math.floor(n / CHUNK);
     const from = k - HISTORY;
     yield* this._rebuildSteps(from * CHUNK);
@@ -198,10 +221,10 @@ export class Engine {
   }
 
   // Mix chunks up to k + 1, then put chunk k through the bus into outL/outR.
-  _processChunk(k, out) {
+  _processChunk(k: number, out: boolean) {
     const gain = this.score.gain * DRIVE;
-    while (this.busMixed < k + 1) {
-      const m = ++this.busMixed;
+    while (this.busMixed! < k + 1) {
+      const m = ++this.busMixed!;
       this._mix(m * CHUNK, CHUNK);
       const bl = this.busL[m & 1], br = this.busR[m & 1];
       for (let i = 0; i < CHUNK; i++) { bl[i] = this.L[i] * gain; br[i] = this.R[i] * gain; }
@@ -219,7 +242,7 @@ export class Engine {
   }
 
   // Mix [n0, n0 + frames) into this.L / this.R (before the master stage).
-  _mix(n0, frames) {
+  _mix(n0: number, frames: number) {
     if (this.L.length < frames) {
       this.L = new Float64Array(frames);
       this.R = new Float64Array(frames);
@@ -273,7 +296,7 @@ export class Engine {
 
   // Sidechain: mix the ducked bus into L/R, pulled down after every kick
   // (2 ms down, then a quadratic recovery over duckTime).
-  _duck(n0, frames) {
+  _duck(n0: number, frames: number) {
     const { duck: depth, duckLen } = this.score;
     const L = this.L, R = this.R, DL = this.DL, DR = this.DR;
     const kicks = this.kicks;
@@ -304,6 +327,13 @@ export class Engine {
  * audio during that second.
  */
 export class Fingerprint {
+  declare f: Float32Array;
+  declare u: Uint32Array;
+  declare second: number | null;
+  declare h: number;
+  declare count: number;
+  declare next: number | null;
+
   constructor() {
     this.f = new Float32Array(1);
     this.u = new Uint32Array(this.f.buffer);
@@ -314,7 +344,7 @@ export class Fingerprint {
   }
 
   /** Feed a rendered block. Returns {second, hash} when a full window closes. */
-  push(L, R, n0, frames) {
+  push(L: Float32Array, R: Float32Array, n0: number, frames: number) {
     let result = null;
     if (n0 !== this.next) this.second = null; // discontinuity
     this.next = n0 + frames;

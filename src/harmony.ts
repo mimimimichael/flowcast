@@ -16,10 +16,10 @@
 // Everything here is plain integer arithmetic on pitch classes; nothing
 // touches audio, so it has no effect on determinism.
 
-export const MINOR_SCALES = { minor: 1, dorian: 1, phrygian: 1, harmonicMinor: 1, pentaMinor: 1 };
+export const MINOR_SCALES: Record<string, number> = { minor: 1, dorian: 1, phrygian: 1, harmonicMinor: 1, pentaMinor: 1 };
 
 // [minor-mode progressions, major-mode progressions]
-export const PALETTES = {
+export const PALETTES: Record<string, [major: string[], minor: string[]]> = {
   house: [[
     'i bVII bVI bVII', 'i iv bVII bIII', 'i bVI bIII bVII', 'i bVII iv i', 'i v bVI iv', 'i:2 bVI bVII',
     'i iv v i', 'i bIII bVII iv', 'bVI bVII i i', 'i7 iv7 v7 iv7', 'i bVI iv bVII', 'i i7/7 bVI V',
@@ -99,21 +99,26 @@ export const PALETTES = {
 // Append-only (enum register). 'auto' draws from every palette.
 export const HARMONIES = ['auto', ...Object.keys(PALETTES)];
 
-const NUMERALS = { I: 0, II: 2, III: 4, IV: 5, V: 7, VI: 9, VII: 11 };
+const NUMERALS: Record<string, number> = { I: 0, II: 2, III: 4, IV: 5, V: 7, VI: 9, VII: 11 };
 // Intervals above the root, by suffix; minor triads swap the third.
-const QUALITY = {
+const QUALITY: Record<string, number[]> = {
   '': [0, 4, 7], 7: [0, 4, 7, 10], maj7: [0, 4, 7, 11], 9: [0, 4, 7, 10, 14], maj9: [0, 4, 7, 11, 14],
   add9: [0, 4, 7, 14], 6: [0, 4, 7, 9], sus2: [0, 2, 7], sus4: [0, 5, 7], '7sus4': [0, 5, 7, 10], 5: [0, 7],
 };
 
 /** Parse one chord symbol: {root, tones (semitones above the key), bass, dur}. */
-export function parseChord(sym) {
+/** A parsed chord: root and tones in semitones above the key, the bass pitch class, length in chord slots. */
+export type Chord = { root: number; tones: number[]; bass: number; dur: number; at?: number };
+/** A parsed progression: its chords with start slots, length in slots, and whether the bass pedals. */
+export type Progression = { chords: Chord[]; units: number; pedal: boolean };
+
+export function parseChord(sym: string): Chord {
   const m = /^(b|#)?(VII|VI|IV|V|III|II|I|vii|vi|iv|v|iii|ii|i)(°7|°|ø7|maj9|maj7|7sus4|add9|sus2|sus4|9|7|6|5)?(?:\/(3|5|7))?(?::(\d))?$/.exec(sym);
   if (!m) throw new Error(`flowcast: bad chord symbol ${sym}`);
   const [, acc, num, suf = '', slash, dur] = m;
   const minor = num === num.toLowerCase();
   const root = (NUMERALS[num.toUpperCase()] + (acc === 'b' ? 11 : acc === '#' ? 1 : 0)) % 12;
-  let iv;
+  let iv: number[];
   if (suf === '°') iv = [0, 3, 6];
   else if (suf === '°7') iv = [0, 3, 6, 9];
   else if (suf === 'ø7') iv = [0, 3, 6, 10];
@@ -122,13 +127,13 @@ export function parseChord(sym) {
     if (minor && iv[1] === 4) iv[1] = 3;
   }
   const tones = iv.map(x => root + x);
-  const member = { 3: 1, 5: 2, 7: 3 }[slash];
+  const member = ({ 3: 1, 5: 2, 7: 3 } as Record<string, number>)[slash];
   const bass = member !== undefined && member < tones.length ? tones[member] % 12 : root;
   return { root, tones, bass, dur: dur ? +dur : 1 };
 }
 
 /** Parse a progression string. */
-export function parseProgression(str) {
+export function parseProgression(str: string): Progression {
   const pedal = str[0] === '!';
   const chords = (pedal ? str.slice(1) : str).trim().split(/\s+/).map(parseChord);
   let t = 0;
@@ -137,10 +142,10 @@ export function parseProgression(str) {
 }
 
 /** Progressions a station can draw from, parsed: by harmony knob and scale. */
-export function paletteFor(harmony, scaleName) {
+export function paletteFor(harmony: string, scaleName: string): Progression[] {
   const mode = MINOR_SCALES[scaleName] ? 0 : 1;
   const names = harmony === 'auto' ? Object.keys(PALETTES) : [harmony];
-  const out = [];
+  const out: Progression[] = [];
   for (const n of names) for (const s of PALETTES[n][mode]) out.push(parseProgression(s));
   return out;
 }
@@ -154,13 +159,13 @@ export function paletteFor(harmony, scaleName) {
  * (fewest semitone steps and augmented seconds). Returns ascending
  * semitones within one octave, 0 = the key.
  */
-export function chordScale(scale, tones) {
+export function chordScale(scale: number[], tones: number[]): number[] {
   let set = scale.slice().sort((a, b) => a - b);
   const keep = new Set([0, 7, ...tones.map(t => t % 12)]);
   for (const t0 of tones) {
     const t = t0 % 12;
     if (set.includes(t)) continue;
-    let best = null, bestCost = Infinity;
+    let best: number[] | null = null, bestCost = Infinity;
     for (const x of [(t + 11) % 12, (t + 1) % 12]) {
       if (!set.includes(x) || keep.has(x)) continue;
       const cand = set.filter(y => y !== x).concat(t).sort((a, b) => a - b);
@@ -172,7 +177,7 @@ export function chordScale(scale, tones) {
   return set;
 }
 
-function roughness(set) {
+function roughness(set: number[]): number {
   let r = 0;
   for (let i = 0; i < set.length; i++) {
     const gap = (set[(i + 1) % set.length] - set[i] + 12) % 12;
@@ -187,14 +192,14 @@ function roughness(set) {
  * spread) that moves the voices least, with a pull back towards the center.
  * Returns one array of semitones above the key per chord.
  */
-export function voiceLead(chords, center, voices) {
-  const out = [];
-  let prev = null;
+export function voiceLead(chords: Chord[], center: number, voices: number): number[][] {
+  const out: number[][] = [];
+  let prev: number[] | null = null;
   for (const ch of chords) {
     let pcs = ch.tones.map(t => t % 12);
     // keep the root, the third and the 7th/9th; drop the fifth first
     if (pcs.length > voices) pcs = pcs.filter((_, i) => i !== 2).slice(0, voices);
-    let best = null, bestCost = Infinity;
+    let best: number[] | null = null, bestCost = Infinity;
     const n = pcs.length;
     for (let inv = 0; inv < n; inv++) {
       for (let base = center - 12; base <= center + 6; base++) {
@@ -220,7 +225,8 @@ export function voiceLead(chords, center, voices) {
         if (cost < bestCost) { bestCost = cost; best = v; }
       }
     }
-    out.push(best);
+    // 19 bases cover every pitch class, so some voicing always wins
+    out.push(best!);
     prev = best;
   }
   return out;

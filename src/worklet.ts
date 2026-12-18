@@ -15,6 +15,25 @@
 // would have rendered at the same positions.
 
 import { Engine, Fingerprint } from './engine.ts';
+import type { Params } from './schema.ts';
+
+/** A piece of rendered audio at a song position; `gen` counts station switches. */
+type Chunk = { start: number; L: Float32Array; R: Float32Array; gen: number };
+/** worker -> worklet */
+type ChunkMessage = { type: 'chunk'; start: number; L: Float32Array; R: Float32Array; gen?: number };
+/** worklet -> worker */
+type WorkletMessage = { type: 'played'; pos: number } | { type: 'seek'; pos: number };
+/** page -> worklet */
+type PageMessage =
+  | { type: 'anchor'; frameOffset: number }
+  | { type: 'params'; params: Params; rebuild?: boolean }
+  | { type: 'port' };
+/** page -> worker */
+type WorkerMessage = { type: 'init'; params: Params } | { type: 'port' } | { type: 'params'; params: Params; rebuild?: boolean };
+/** The worker's global scope, as far as it is used here. */
+type WorkerScope = { postMessage(m: unknown): void; onmessage: ((e: MessageEvent<WorkerMessage>) => void) | null };
+/** A station being built in the background. */
+type Build = { engine: Engine; steps: Generator; target: number; params: Params; from: number; later: Params | null };
 
 const RESYNC_TOLERANCE = 240; // samples (5 ms), engine mode. The player filters anchors itself.
 const CHUNK = 1024; // samples per message from the worker
@@ -30,6 +49,8 @@ const SPLICE = 2048; // crossfade length where newer audio replaces older (a new
 
 /** Chunks of rendered audio keyed by song position. Newer data wins. */
 class Stream {
+  declare chunks: Chunk[];
+
   constructor() {
     this.chunks = []; // sorted by start, non-overlapping: { start, L, R }
   }
@@ -39,7 +60,7 @@ class Stream {
     return c ? c.start + c.L.length : -Infinity;
   }
 
-  has(pos, n) {
+  has(pos: number, n: number): boolean {
     let p = pos;
     for (const c of this.chunks) {
       if (c.start + c.L.length <= p) continue;
@@ -51,14 +72,14 @@ class Stream {
   }
 
   /** The generation of the data at pos, or null. */
-  genAt(pos) {
+  genAt(pos: number): number | null {
     for (const c of this.chunks) if (c.start <= pos && pos < c.start + c.L.length) return c.gen;
     return null;
   }
 
-  put(start, L, R, gen = 0) {
+  put(start: number, L: Float32Array, R: Float32Array, gen = 0) {
     const end = start + L.length;
-    const out = [];
+    const out: Chunk[] = [];
     for (const c of this.chunks) {
       const ce = c.start + c.L.length;
       if (ce <= start || c.start >= end) { out.push(c); continue; }
@@ -71,12 +92,12 @@ class Stream {
   }
 
   /** Copy [pos, pos + n) into L/R at offset o; returns the number of samples missing (zeroed). */
-  read(pos, L, R, n, o = 0) {
+  read(pos: number, L: Float32Array, R: Float32Array | null, n: number, o = 0): number {
     let missing = 0;
     let k = 0;
     while (k < n) {
       const p = pos + k;
-      let c = null;
+      let c: Chunk | null = null;
       for (const x of this.chunks) if (x.start <= p && p < x.start + x.L.length) { c = x; break; }
       if (!c) { L[o + k] = 0; if (R) R[o + k] = 0; missing++; k++; continue; }
       const i = p - c.start, m = Math.min(n - k, c.L.length - i);
@@ -86,14 +107,28 @@ class Stream {
     return missing;
   }
 
-  drop(before) {
+  drop(before: number) {
     while (this.chunks.length && this.chunks[0].start + this.chunks[0].L.length <= before) this.chunks.shift();
   }
 }
 
 if (typeof registerProcessor === 'function') {
   class FlowcastProcessor extends AudioWorkletProcessor {
-    constructor(options) {
+    declare streaming: boolean;
+    declare engine: Engine | null;
+    declare stream: Stream;
+    declare frameOffset: number | null;
+    declare fingerprint: Fingerprint | null;
+    declare worker: MessagePort | null;
+    declare seekAt: number | null;
+    declare reported: number;
+    declare fadeFrom: number | null;
+    declare fadeLeft: number;
+    declare splice: { at: number; L: Float32Array; R: Float32Array } | null;
+    declare tmpL: Float32Array;
+    declare tmpR: Float32Array;
+
+    constructor(options: AudioWorkletNodeOptions) {
       super();
       const o = options.processorOptions || {};
       this.streaming = !!o.stream;
@@ -112,7 +147,7 @@ if (typeof registerProcessor === 'function') {
       this.port.onmessage = e => this.onMessage(e.data, e.ports);
     }
 
-    onMessage(m, ports) {
+    onMessage(m: PageMessage, ports: readonly MessagePort[]) {
       if (m.type === 'anchor') {
         if (this.frameOffset === null) { this.frameOffset = m.frameOffset; return; }
         if (m.frameOffset === this.frameOffset) return;
@@ -128,11 +163,11 @@ if (typeof registerProcessor === 'function') {
         if (this.engine) this.engine.setParams(m.params, !!m.rebuild);
       } else if (m.type === 'port') {
         this.worker = ports[0];
-        this.worker.onmessage = e => this.onChunk(e.data);
+        this.worker.onmessage = (e: MessageEvent<ChunkMessage>) => this.onChunk(e.data);
       }
     }
 
-    onChunk(m) {
+    onChunk(m: ChunkMessage) {
       if (m.type !== 'chunk') return;
       const playhead = this.frameOffset === null ? -Infinity : currentFrame + this.frameOffset;
       // A chunk of a new generation (a new station, a jump) that replaces
@@ -151,7 +186,7 @@ if (typeof registerProcessor === 'function') {
       if (this.seekAt !== null && m.start + m.L.length > this.seekAt - SEEK_LEAD) this.seekAt = null;
     }
 
-    process(_inputs, outputs) {
+    process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
       const out = outputs[0];
       if (this.frameOffset === null) return true;
       const L = out[0], R = out[1] || null;
@@ -159,7 +194,7 @@ if (typeof registerProcessor === 'function') {
       const n0 = currentFrame + this.frameOffset;
       let clean = true;
       if (!this.streaming) {
-        this.engine.render(L, R, n0, n);
+        this.engine!.render(L, R, n0, n);
       } else {
         clean = this.play(L, R, n0, n);
       }
@@ -173,13 +208,13 @@ if (typeof registerProcessor === 'function') {
     }
 
     /** Play [n0, n0 + n) from the stream. Returns false if the block is not exact (a gap or a fade). */
-    play(L, R, n0, n) {
+    play(L: Float32Array, R: Float32Array | null, n0: number, n: number): boolean {
       const s = this.stream;
       const missing = s.read(n0, L, R, n);
       const clean = missing === 0 && this.fadeLeft === 0 && !this.splice;
       // a resync: fade from where the old offset would have played
       if (this.fadeLeft > 0) {
-        const old = currentFrame + this.fadeFrom;
+        const old = currentFrame + this.fadeFrom!;
         if (s.read(old, this.tmpL, this.tmpR, n) === 0) {
           for (let i = 0; i < n && this.fadeLeft > 0; i++, this.fadeLeft--) {
             const k = this.fadeLeft / XF;
@@ -221,10 +256,10 @@ if (typeof registerProcessor === 'function') {
 // ---- render worker -----------------------------------------------------------
 
 if (typeof registerProcessor !== 'function' && typeof self !== 'undefined' && typeof self.postMessage === 'function') {
-  let engine = null;
-  let port = null;
-  let pos = null; // next song position to render
-  let played = null; // the worklet's playhead
+  let engine: Engine | null = null;
+  let port: MessagePort | null = null;
+  let pos: number | null = null; // next song position to render
+  let played: number | null = null; // the worklet's playhead
   let pumping = false;
   // How far ahead a jump has to land: a rebuild takes time, and the playhead
   // moves on meanwhile. Learned from the last rebuild on this device.
@@ -237,17 +272,17 @@ if (typeof registerProcessor !== 'function' && typeof self !== 'undefined' && ty
   // A station change rebuilds the new engine in slices while the old one
   // keeps playing: { engine, steps, target, params, from, later }; its lead
   // is learned from how far the playhead moved during the last build.
-  let next = null;
+  let next: Build | null = null;
   let switchLead = 48000;
-  let timer = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
   let gen = 0; // bumped at every station switch; the worklet crossfades between generations
   // render cost, reported to the page: ms spent per second of audio
   let costMs = 0, costSamples = 0;
 
-  const render = (e, at) => {
+  const render = (e: Engine, at: number) => {
     const L = new Float32Array(CHUNK), R = new Float32Array(CHUNK);
     e.render(L, R, at, CHUNK);
-    port.postMessage({ type: 'chunk', start: at, L, R, gen }, [L.buffer, R.buffer]);
+    port!.postMessage({ type: 'chunk', start: at, L, R, gen }, [L.buffer, R.buffer]);
   };
 
   const pump = () => {
@@ -269,7 +304,7 @@ if (typeof registerProcessor !== 'function' && typeof self !== 'undefined' && ty
       pos += CHUNK;
     }
     if (costSamples >= 2 * 48000) {
-      self.postMessage({ type: 'cost', msPerSecond: costMs * 48000 / costSamples });
+      (self as unknown as WorkerScope).postMessage({ type: 'cost', msPerSecond: costMs * 48000 / costSamples });
       costMs = 0; costSamples = 0;
     }
     pumping = false;
@@ -277,9 +312,9 @@ if (typeof registerProcessor !== 'function' && typeof self !== 'undefined' && ty
 
   // Start building `params` in the background, to take over at a position
   // far enough ahead that the build finishes first.
-  const prepare = (params, e = new Engine(params)) => {
-    const target = played + Math.max(PARAM_LEAD, switchLead);
-    next = { engine: e, steps: e.prepare(target), target, params, from: played, later: null };
+  const prepare = (params: Params, e = new Engine(params)) => {
+    const target = played! + Math.max(PARAM_LEAD, switchLead);
+    next = { engine: e, steps: e.prepare(target), target, params, from: played!, later: null };
     if (timer === null) timer = setTimeout(step, 0);
   };
 
@@ -290,21 +325,21 @@ if (typeof registerProcessor !== 'function' && typeof self !== 'undefined' && ty
     if (!next) return;
     const n = next;
     const until = performance.now() + 8;
-    let done = false;
+    let done: boolean | undefined = false;
     while (!(done = n.steps.next().done) && performance.now() < until);
     if (!done) { timer = setTimeout(step, 0); return; }
     next = null;
     // how far the playhead moved while this build ran (counted in audio, so a
     // busy or throttled device counts as slow)
-    const took = played - n.from;
-    const missed = n.target < played + 2 * CHUNK;
+    const took = played! - n.from;
+    const missed = n.target < played! + 2 * CHUNK;
     switchLead = Math.max(PARAM_LEAD, Math.round((missed ? 2 : 1.5) * took) + 2 * CHUNK);
     // missed: the playhead got (too close) past the target; try again further ahead
-    if (missed) { prepare(n.params); next.later = n.later; return; }
+    if (missed) { prepare(n.params); next!.later = n.later; return; }
     // the old station plays up to the target and a little past it, so the
     // worklet can crossfade into the new one there
-    if (pos !== null && engine.playhead === pos) {
-      while (pos < n.target + SPLICE) { render(engine, pos); pos += CHUNK; }
+    if (pos !== null && engine!.playhead === pos) {
+      while (pos < n.target + SPLICE) { render(engine!, pos); pos += CHUNK; }
     }
     engine = n.engine;
     gen++;
@@ -313,7 +348,7 @@ if (typeof registerProcessor !== 'function' && typeof self !== 'undefined' && ty
     pump();
   };
 
-  const fromWorklet = m => {
+  const fromWorklet = (m: WorkletMessage) => {
     if (m.type === 'played') {
       played = m.pos;
       if (pos === null) pos = played + lead;
@@ -323,7 +358,7 @@ if (typeof registerProcessor !== 'function' && typeof self !== 'undefined' && ty
       // behind the rebuild): the jump answers it.
       const at = m.pos - SEEK_LEAD;
       if (played === null || at > played) played = at;
-      if (pos === null || pos <= m.pos || engine.playhead !== pos) {
+      if (pos === null || pos <= m.pos || engine!.playhead !== pos) {
         // after the first start, a dry worklet means the last jump came too late
         if (seeks++ > 0) missedJump();
         pos = played + lead;
@@ -332,29 +367,29 @@ if (typeof registerProcessor !== 'function' && typeof self !== 'undefined' && ty
     pump();
   };
 
-  self.onmessage = e => {
+  (self as unknown as WorkerScope).onmessage = e => {
     const m = e.data;
     if (m.type === 'init') {
       engine = new Engine(m.params);
     } else if (m.type === 'port') {
       port = e.ports[0];
-      port.onmessage = ev => fromWorklet(ev.data);
+      port.onmessage = (ev: MessageEvent<WorkletMessage>) => fromWorklet(ev.data);
     } else if (m.type === 'params') {
-      const playing = played !== null && pos !== null && engine.playhead === pos;
+      const playing = played !== null && pos !== null && engine!.playhead === pos;
       if (next && !m.rebuild) {
         // a knob moved while a station builds: the old one hears it now,
         // the new one as soon as it takes over
         next.later = m.params;
-        engine.setParams(m.params, false);
+        engine!.setParams(m.params, false);
       } else if (playing || next) {
         const e = new Engine(m.params);
-        if (next || m.rebuild || e.score.bus !== engine.score.bus) {
+        if (next || m.rebuild || e.score.bus !== engine!.score.bus) {
           // a new station: build it in the background while the old one
           // keeps playing (a newer one replaces a build in progress)
           prepare(m.params, e);
-        } else engine.setParams(m.params, false);
+        } else engine!.setParams(m.params, false);
       } else {
-        engine.setParams(m.params, !!m.rebuild);
+        engine!.setParams(m.params, !!m.rebuild);
         if (m.rebuild && played !== null) pos = played + Math.max(PARAM_LEAD, lead);
       }
       pump();

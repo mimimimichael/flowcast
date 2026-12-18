@@ -11,7 +11,7 @@
 // percent slower than the base (default 10), or any single preset more than
 // twice that.
 
-import { writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -24,9 +24,10 @@ const JSON_OUT = opt('--json', null);
 const BASE = opt('--base', null);
 
 async function load(dir) {
-  const url = p => pathToFileURL(resolve(dir, p)).href;
+  // a base checkout may predate the TypeScript sources
+  const url = p => pathToFileURL(resolve(dir, existsSync(resolve(dir, p + '.ts')) ? p + '.ts' : p + '.js')).href;
   const [{ Engine }, { SR, EPOCH_MS }, { PRESETS }, { resolveParams }] = await Promise.all(
-    ['src/engine.ts', 'src/constants.ts', 'src/presets.ts', 'src/schema.ts'].map(p => import(url(p))));
+    ['src/engine', 'src/constants', 'src/presets', 'src/schema'].map(p => import(url(p))));
   return { Engine, SR, EPOCH_MS, PRESETS, resolveParams };
 }
 

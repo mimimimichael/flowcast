@@ -15,10 +15,10 @@
 // By hand every combination is still possible; only shuffle is careful.
 
 import { rand } from './prng.ts';
-import { PRESETS } from './presets.ts';
+import { PRESETS, type Genre } from './presets.ts';
 import { KIT_NAMES, SOUND_KNOBS, kitPatch } from './patches.ts';
 import { ROLE_CATEGORIES, patchesIn } from './library.ts';
-import { FORMS, resolveParams, setKit, setPatch } from './schema.ts';
+import { FORMS, resolveParams, setKit, setPatch, type Channel, type Params, type ParamsInput } from './schema.ts';
 import { fits, isTuned, matchGain, paletteOf } from './match.ts';
 
 export { fits };
@@ -30,29 +30,29 @@ export const GENRES = PRESETS.map((p, i) => (p.family ? i : -1)).filter(i => i >
 
 // Patches that suit each role, from the library catalogue: a bass swaps to
 // another bass, chords to keys, plucks, mallets or ensembles.
-const CANDIDATES = {};
+const CANDIDATES: Record<string, string[]> = {};
 for (const role in ROLE_CATEGORIES) CANDIDATES[role] = ROLE_CATEGORIES[role].flatMap(c => patchesIn(c));
 
 // Kits of each family: the kits its genres use.
-const FAMILY_KITS = {};
+const FAMILY_KITS: Record<string, Set<string>> = {};
 for (const i of GENRES) {
   const g = resolveParams(PRESETS[i]);
-  (FAMILY_KITS[PRESETS[i].family] ||= new Set()).add(g.kit);
+  (FAMILY_KITS[(PRESETS[i] as Genre).family] ||= new Set()).add(g.kit);
 }
 
 /** Patch name a channel plays (a kit channel plays its kit's sound). */
-function soundOf(c, kit) {
+function soundOf(c: Channel, kit: string): string {
   return c.patch === 'kit' ? kitPatch(kit, c.role) : c.patch;
 }
 
 /** The genre a station most likely comes from (index into PRESETS). */
-export function genreOf(params) {
+export function genreOf(params: ParamsInput): number {
   const p = resolveParams(params);
   let best = GENRES[0], top = -1;
   for (const i of GENRES) {
-    const g = PRESETS[i], q = resolveParams(g);
+    const g = PRESETS[i] as Genre, q = resolveParams(g);
     let s = 0;
-    for (const k in q) if (k !== 'channels' && q[k] === p[k]) s += 1;
+    for (const k in q) if (k !== 'channels' && q[k as keyof Params] === p[k as keyof Params]) s += 1;
     if (q.harmony === p.harmony) s += 2;
     if (q.beat === p.beat) s += 2;
     if (q.kit === p.kit) s += 2;
@@ -68,18 +68,18 @@ export function genreOf(params) {
  * A shuffled station. With `genre` (an index into PRESETS) it stays in that
  * genre; without, it picks one.
  */
-export function shuffleParams(n, genre) {
+export function shuffleParams(n: number, genre?: number): Params {
   let k = 0;
   const r = () => rand(n >>> 0, k++);
-  const pick = list => list[Math.floor(r() * list.length)];
-  const range = (lo, hi) => lo + (hi - lo) * r();
-  const chance = x => r() < x;
+  const pick = <T>(list: readonly T[]): T => list[Math.floor(r() * list.length)];
+  const range = (lo: number, hi: number) => lo + (hi - lo) * r();
+  const chance = (x: number) => r() < x;
 
   const gi = pick(GENRES);
-  const g = PRESETS[genre !== undefined && GENRES.includes(genre) ? genre : gi];
+  const g = PRESETS[genre !== undefined && GENRES.includes(genre) ? genre : gi] as Genre;
   let p = resolveParams(g);
   const palette = paletteOf(p.channels.map(c => soundOf(c, p.kit)));
-  const before = p.channels.map(c => [soundOf(c, p.kit), c.gain]);
+  const before = p.channels.map(c => [soundOf(c, p.kit), c.gain] as const);
   // a channel the genre tuned by hand keeps its sound
   const tuned = p.channels.map((c, ch) => isTuned(c, setPatch(p, ch, c.patch).channels[ch], SOUND_KNOBS));
 

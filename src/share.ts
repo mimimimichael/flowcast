@@ -29,12 +29,16 @@
 
 import { GLOBAL_KNOBS, CHANNEL_KNOBS, MAX_CHANNELS, resolveParams, reloadChannel, toRegister, fromRegister, registerCount } from './schema.ts';
 import { PRESETS } from './presets.ts';
+import type { Params, ParamsInput, KnobValue } from './schema.ts';
+
+/** Params seen as plain knob name -> value maps, for the generic encoder. */
+type Knobs = Record<string, KnobValue>;
 
 const VERSION = 15;
 // [global knobs, channel knobs] per format; knobs are append-only
 const C8 = CHANNEL_KNOBS.length - 6; // channel knobs up to format 8
 const C9 = CHANNEL_KNOBS.length - 4; // format 9
-const LAYOUT = { 1: [14, 46], 2: [15, C8], 3: [18, C8], 4: [20, C8], 5: [22, C8], 6: [23, C8], 7: [25, C8], 8: [26, C8], 9: [26, C9], 10: [26, CHANNEL_KNOBS.length], 11: [29, CHANNEL_KNOBS.length], 12: [30, CHANNEL_KNOBS.length], 13: [31, CHANNEL_KNOBS.length], 14: [32, CHANNEL_KNOBS.length], 15: [GLOBAL_KNOBS.length, CHANNEL_KNOBS.length] };
+const LAYOUT: Record<number, [globals: number, channels: number]> = { 1: [14, 46], 2: [15, C8], 3: [18, C8], 4: [20, C8], 5: [22, C8], 6: [23, C8], 7: [25, C8], 8: [26, C8], 9: [26, C9], 10: [26, CHANNEL_KNOBS.length], 11: [29, CHANNEL_KNOBS.length], 12: [30, CHANNEL_KNOBS.length], 13: [31, CHANNEL_KNOBS.length], 14: [32, CHANNEL_KNOBS.length], 15: [GLOBAL_KNOBS.length, CHANNEL_KNOBS.length] };
 const G = GLOBAL_KNOBS.length;
 const C = CHANNEL_KNOBS.length;
 const BLANK = resolveParams({ channels: [{}] }).channels[0];
@@ -42,30 +46,30 @@ const KIT = GLOBAL_KNOBS.findIndex(d => d[0] === 'kit');
 const LOADS = ['role', 'patch', 'patchSeed'];
 const LOAD_IDX = LOADS.map(k => CHANNEL_KNOBS.findIndex(d => d[0] === k));
 
-const resolved = [];
-const base = i => {
+const resolved: string[] = [];
+const base = (i: number): Params => {
   if (!resolved[i]) resolved[i] = JSON.stringify(resolveParams(PRESETS[i]));
   return JSON.parse(resolved[i]);
 };
 
 // Apply one (id, register) pair to p, the way the decoder does.
-function apply(p, g, c, id, r) {
+function apply(p: Params, g: number, c: number, id: number, r: number) {
   if (id < g) {
     const def = GLOBAL_KNOBS[id];
-    p[def[0]] = fromRegister(def, r);
+    (p as unknown as Knobs)[def[0]] = fromRegister(def, r);
     if (id === KIT) p.channels = p.channels.map(ch => reloadChannel(ch, p.kit));
     return;
   }
   const ch = Math.floor((id - g) / c), k = (id - g) % c;
   const def = CHANNEL_KNOBS[k];
-  p.channels[ch][def[0]] = fromRegister(def, r);
+  (p.channels[ch] as unknown as Knobs)[def[0]] = fromRegister(def, r);
   if (LOAD_IDX.includes(k)) p.channels[ch] = reloadChannel(p.channels[ch], p.kit);
 }
 
 // Pairs that turn base b into p. Mutates b along the way.
-function diffs(p, b) {
-  const out = [];
-  const put = (id, r) => { out.push(id, r); apply(b, G, C, id, r); };
+function diffs(p: Params, b: Params): number[] {
+  const out: number[] = [];
+  const put = (id: number, r: number) => { out.push(id, r); apply(b, G, C, id, r); };
   b.channels = p.channels.map((_c, ch) => ({ ...(b.channels[ch] || BLANK) }));
   if (p.kit !== b.kit) put(KIT, toRegister(GLOBAL_KNOBS[KIT], p.kit));
   GLOBAL_KNOBS.forEach((def, k) => {
@@ -84,14 +88,14 @@ function diffs(p, b) {
   return out;
 }
 
-function putVarint(out, v) {
+function putVarint(out: number[], v: number) {
   while (v > 127) { out.push((v & 127) | 128); v >>>= 7; }
   out.push(v);
 }
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
-function toB64(bytes) {
+function toB64(bytes: number[]): string {
   let s = '';
   for (let i = 0; i < bytes.length; i += 3) {
     const n = (bytes[i] << 16) | ((bytes[i + 1] || 0) << 8) | (bytes[i + 2] || 0);
@@ -101,8 +105,8 @@ function toB64(bytes) {
   return s;
 }
 
-function fromB64(s) {
-  const out = [];
+function fromB64(s: string): number[] {
+  const out: number[] = [];
   let acc = 0, bits = 0;
   for (const ch of s) {
     const v = B64.indexOf(ch);
@@ -115,10 +119,10 @@ function fromB64(s) {
 }
 
 /** Encode params as a compact URL-safe string. */
-export function encodeParams(params) {
+export function encodeParams(params: ParamsInput): string {
   const p = resolveParams(params);
   // Pick the preset that needs the fewest changes.
-  let best = 0, bestDiff = null;
+  let best = 0, bestDiff: number[] | null = null;
   PRESETS.forEach((_, i) => {
     const d = diffs(p, base(i));
     if (!bestDiff || d.length < bestDiff.length) { best = i; bestDiff = d; }
@@ -132,16 +136,16 @@ export function encodeParams(params) {
     bytes.push(...seed);
   }
   putVarint(bytes, p.channels.length);
-  for (const v of bestDiff) putVarint(bytes, v);
+  for (const v of bestDiff!) putVarint(bytes, v);
   return toB64(bytes);
 }
 
 /** Decode a string from encodeParams into resolved params. Throws on bad input. */
-export function decodeParams(str) {
+export function decodeParams(str: string): Params {
   const bytes = fromB64(String(str).trim());
   let pos = 0;
   const varint = () => {
-    let v = 0, mul = 1, b;
+    let v = 0, mul = 1, b: number;
     do {
       if (pos >= bytes.length || mul > 2 ** 28) throw new Error('flowcast: truncated parameter string');
       b = bytes[pos++];

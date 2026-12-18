@@ -9,6 +9,32 @@
 import { SR, WAVE, FILTER } from './constants.ts';
 import { PI, TAU, dsin, dcos, dtan, dexp2, decayCoef, clamp, softclip } from './math.ts';
 
+/**
+ * Everything a voice needs to play one note, resolved by the score: a pure
+ * description, so the voice's output depends on this and its age only.
+ */
+export type VoiceSpec = {
+  wave: number; freq: number; pitchAmt: number; pitchDecay: number;
+  /** semitone offsets the note cycles through, or null */
+  arp: number[] | null; arpLen: number;
+  slide: number; slideLen: number;
+  vibDepth: number; vibRate: number; vibDelay: number;
+  pw: number; pwmDepth: number; pwmRate: number;
+  attack: number; decay: number; sustain: number; release: number;
+  /** samples the note is held */
+  gate: number;
+  filter: number; cutoff: number; reso: number; envMod: number;
+  crush: number; hold: number;
+  velocity: number; gainL: number; gainR: number;
+  noiseSeed: number; phase: number; click: number;
+  unison: number; spread: number; sub: number; noise: number; drive: number;
+  fmRatio: number; fmAmt: number; bursts: number;
+  wobble: number; wobblePeriod: number;
+  model: number; tone: number;
+  duck: number; send: number;
+  eqHp: number; eqPres: number; eqMud: number; haas: number;
+};
+
 const CONTROL_RATE = 16; // samples between modulation updates
 const VIB_FADE = 0.15 * SR; // vibrato fade-in after its delay
 const BURST = Math.round(0.011 * SR); // clap burst spacing
@@ -23,7 +49,7 @@ const METAL = [1, 1.4826, 1.8003, 2.5459, 2.6303, 3.8968];
 // Modal models (`wave: 'modal'`, picked by `model`): partial frequency ratios,
 // amplitudes and decay times relative to the fundamental's. Ratios from
 // measurements of bars, bells, plates and membranes.
-export const MODAL_MODELS = [
+export const MODAL_MODELS: [name: string, ratios: number[], amps: number[], decays: number[]][] = [
   ['marimba', [1, 3.99, 10.65], [1, 0.35, 0.12], [1, 0.3, 0.12]],
   ['vibraphone', [1, 3.98, 9.99], [1, 0.45, 0.15], [1, 0.5, 0.25]],
   ['glockenspiel', [1, 2.76, 5.4, 8.93], [1, 0.55, 0.35, 0.2], [1, 0.6, 0.4, 0.3]],
@@ -51,14 +77,14 @@ const DRAWBAR = [1, 3, 2, 4, 6, 8, 10, 12, 16];
 const VOWELS = [[730, 1090, 2440], [530, 1840, 2480], [270, 2290, 3010], [570, 840, 2410], [300, 870, 2240]];
 const FORMANT_GAIN = [1, 0.6, 0.3];
 
-function blep(t, dt) {
+function blep(t: number, dt: number) {
   if (t < dt) { t /= dt; return t + t - t * t - 1; }
   if (t > 1 - dt) { t = (t - 1) / dt; return t * t + t + t + 1; }
   return 0;
 }
 
 // One sample of a band-limited oscillator at phase p with increment dt.
-function osc(wave, p, dt, pw) {
+function osc(wave: number, p: number, dt: number, pw: number) {
   switch (wave) {
     case WAVE.PULSE: {
       let q = p - pw; if (q < 0) q += 1;
@@ -71,12 +97,104 @@ function osc(wave, p, dt, pw) {
 }
 
 export class Voice {
+  declare s: VoiceSpec;
+  declare start: number;
+  declare order: number;
+  declare gate: number;
+  declare end: number;
+  declare t: number;
+  declare atkInc: number;
+  declare decK: number;
+  declare relK: number;
+  declare env: number;
+  declare stage: number;
+  declare penv: number;
+  declare penvK: number;
+  declare phase: number;
+  declare inc: number;
+  declare pw: number;
+  declare lfsr: number;
+  declare noise: number;
+  declare ic1: number;
+  declare ic2: number;
+  declare a1: number;
+  declare a2: number;
+  declare a3: number;
+  declare k: number;
+  declare crushQ: number;
+  declare hold: number;
+  declare held: number;
+  declare uni: number;
+  declare uPh: Float64Array | null;
+  declare uMul: Float64Array | null;
+  declare uGain: number;
+  declare mPh: Float64Array | null;
+  declare fm: boolean;
+  declare mp: number;
+  declare sub: number;
+  declare subPh: number;
+  declare white: number;
+  declare xs: number;
+  declare drive: number;
+  declare burstEnd: number;
+  declare click: number;
+  declare cs: number;
+  declare lp24: boolean;
+  declare ic3: number;
+  declare ic4: number;
+  declare b1: number;
+  declare b2: number;
+  declare b3: number;
+  declare ks: Float64Array | null;
+  declare ksN: number;
+  declare ksW: number;
+  declare ksF: number;
+  declare ksG: number;
+  declare ksD: number;
+  declare ksPrev: number;
+  declare mx: Float64Array | null;
+  declare my: Float64Array | null;
+  declare mc: Float64Array | null;
+  declare ms: Float64Array | null;
+  declare mk: Float64Array | null;
+  declare mr: number[] | null;
+  declare mn: number;
+  declare oPh: number;
+  declare oLev: Float64Array | null;
+  declare oMax: number;
+  declare perc: number;
+  declare percK: number;
+  declare fmt: boolean;
+  declare fs: Float64Array | null;
+  declare fk: number;
+  declare hp: boolean;
+  declare h1: number;
+  declare h2: number;
+  declare h3: number;
+  declare hs1: number;
+  declare hs2: number;
+  declare mud: number;
+  declare m1: number;
+  declare m2: number;
+  declare m3: number;
+  declare mus1: number;
+  declare mus2: number;
+  declare haas: number;
+  declare haasR: boolean;
+  declare hb: Float64Array | null;
+  declare pres: number;
+  declare p1: number;
+  declare p2: number;
+  declare p3: number;
+  declare ps1: number;
+  declare ps2: number;
+
   /**
    * @param {object} s resolved voice spec (see score.ts `voiceSpec`)
    * @param {number} start absolute start sample
    * @param {number} order tie breaker for voices that start on the same sample
    */
-  constructor(s, start, order) {
+  constructor(s: VoiceSpec, start: number, order: number) {
     this.s = s;
     this.start = start;
     this.order = order;
@@ -205,7 +323,7 @@ export class Voice {
     }
     const mean = sum / n;
     let sq = 0;
-    for (let i = 0; i < n; i++) { this.ks[i] -= mean; sq += this.ks[i] * this.ks[i]; }
+    for (let i = 0; i < n; i++) { this.ks![i] -= mean; sq += this.ks![i] * this.ks![i]; }
     // the same loudness for every pick hardness
     const g = 0.6 / Math.sqrt(sq / n + 1e-12);
     for (let i = 0; i < n; i++) this.ks[i] *= g;
@@ -225,9 +343,9 @@ export class Voice {
     let norm = 0;
     for (let i = 0; i < n; i++) {
       const amp = m[2][i] * (i === 0 ? 1 : dexp2(-(1 - hard) * 4 * i));
-      this.mx[i] = amp;
+      this.mx![i] = amp;
       norm += amp;
-      this.mk[i] = decayCoef(s.decay * SR * m[3][i]);
+      this.mk![i] = decayCoef(s.decay * SR * m[3][i]);
     }
     const g = 1 / Math.max(1, 0.6 * norm);
     for (let i = 0; i < n; i++) this.mx[i] *= g;
@@ -274,10 +392,10 @@ export class Voice {
 
     if (this.mn > 0) {
       for (let i = 0; i < this.mn; i++) {
-        const f = this.inc * this.mr[i];
-        const k = f < 0.49 ? this.mk[i] : 0;
-        this.mc[i] = k * dcos(TAU * f);
-        this.ms[i] = k * dsin(TAU * f);
+        const f = this.inc * this.mr![i];
+        const k = f < 0.49 ? this.mk![i] : 0;
+        this.mc![i] = k * dcos(TAU * f);
+        this.ms![i] = k * dsin(TAU * f);
       }
     }
     if (this.oLev) {
@@ -290,7 +408,7 @@ export class Voice {
       v = clamp(v, 0, 1) * 4;
       const j = Math.min(3, Math.floor(v)), w = v - j;
       const shift = dexp2(0.25 * s.envMod * this.env);
-      const fs = this.fs, k = this.fk;
+      const fs = this.fs!, k = this.fk;
       for (let f = 0; f < 3; f++) {
         const fc = clamp((VOWELS[j][f] * (1 - w) + VOWELS[j + 1][f] * w) * shift, 50, SR * 0.45);
         const g = dtan(PI * fc / SR);
@@ -320,7 +438,7 @@ export class Voice {
    * receives the voice's reverb send (mono).
    * Returns false once the voice has ended.
    */
-  render(L, R, from, to, out = true, S = null) {
+  render(L: Float64Array | null, R: Float64Array | null, from: number, to: number, out = true, S: Float64Array | null = null): boolean {
     const s = this.s;
     const wave = s.wave;
     const filter = s.filter;
@@ -350,17 +468,17 @@ export class Voice {
       // oscillator
       const p = this.phase;
       const dt = this.inc;
-      let y;
+      let y: number;
       if (wave === WAVE.NOISE) y = this.noise;
       else if (wave === WAVE.PLUCK) {
-        const b = this.ks, N = this.ksN, w = this.ksW;
+        const b = this.ks!, N = this.ksN, w = this.ksW;
         const a0 = b[(w + 2) % N], a1 = b[(w + 1) % N];
         y = a0 + this.ksF * (a1 - a0);
         b[w] = this.ksG * ((1 - this.ksD) * y + this.ksD * this.ksPrev);
         this.ksPrev = y;
         this.ksW = w + 1 === N ? 0 : w + 1;
       } else if (wave === WAVE.MODAL) {
-        const x = this.mx, z = this.my, c = this.mc, sn = this.ms;
+        const x = this.mx!, z = this.my!, c = this.mc!, sn = this.ms!;
         y = 0;
         for (let i = 0; i < this.mn; i++) {
           const xi = x[i], zi = z[i];
@@ -370,7 +488,7 @@ export class Voice {
         }
       } else if (wave === WAVE.ORGAN) {
         const th = TAU * this.oPh;
-        const s1 = dsin(th), c2 = 2 * dcos(th), lev = this.oLev;
+        const s1 = dsin(th), c2 = 2 * dcos(th), lev = this.oLev!;
         let a = 0, b = s1;
         y = lev[1] * s1;
         for (let h = 2; h <= this.oMax; h++) {
@@ -383,7 +501,7 @@ export class Voice {
         if (q >= 1) q -= 1;
         this.oPh = q;
       } else if (wave === WAVE.METAL) {
-        const ph = this.mPh;
+        const ph = this.mPh!;
         y = 0;
         for (let k = 0; k < 6; k++) {
           y += ph[k] < 0.5 ? 0.25 : -0.25;
@@ -397,7 +515,7 @@ export class Voice {
         while (q >= 1) q -= 1;
         this.mp = q;
       } else if (this.uni > 1) {
-        const ph = this.uPh, mul = this.uMul;
+        const ph = this.uPh!, mul = this.uMul!;
         y = 0;
         for (let u = 0; u < this.uni; u++) {
           const d = dt * mul[u];
@@ -433,7 +551,7 @@ export class Voice {
 
       // filter
       if (this.fmt) {
-        const fs = this.fs, k = this.fk;
+        const fs = this.fs!, k = this.fk;
         let o = 0;
         for (let f = 0; f < 3; f++) {
           const j = 5 * f;
@@ -511,9 +629,9 @@ export class Voice {
         if (this.haasR) yr = d; else yl = d;
       }
       if (out) {
-        L[i] += yl * gl;
-        R[i] += yr * gr;
-        if (gs) S[i] += y * gs;
+        L![i] += yl * gl;
+        R![i] += yr * gr;
+        if (gs) S![i] += y * gs;
       }
       this.t = t + 1;
     }

@@ -16,23 +16,34 @@
 
 import { SR } from './constants.ts';
 import { claimPlaybackSession } from './session.ts';
+import type { Params, ParamsInput } from './schema.ts';
+import type { Player } from './flowcast.ts';
+
+/** The engine module (flowcast.js), loaded on demand. */
+type EngineModule = typeof import('./flowcast.ts');
+
+/** What an element plays, from its attributes and the params property. */
+type Options = {
+  station?: string | null; genre?: string | null; shuffle?: string | number | null; seed?: string | null; kit?: string | null;
+  params?: ParamsInput | null; timeUrl?: string | null; engine?: string | null;
+};
 
 const TAG = 'flowcast-player';
 
 // Where this file was loaded from. Classic <script>: document.currentScript,
 // which is only set while the script runs, so read it now. ES module:
 // import.meta.url (the classic build has no import.meta and skips it).
-const BASE = (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) || import.meta.url;
+const BASE = (typeof document !== 'undefined' && document.currentScript && (document.currentScript as HTMLScriptElement).src) || import.meta.url;
 
-const engines = new Map();
-function loadEngine(url) {
+const engines = new Map<string, Promise<EngineModule>>();
+function loadEngine(url?: string | null): Promise<EngineModule> {
   const href = new URL(url || 'flowcast.js', BASE).href;
   if (!engines.has(href)) {
     const p = import(/* webpackIgnore: true */ /* @vite-ignore */ href);
     p.catch(() => engines.delete(href));
     engines.set(href, p);
   }
-  return engines.get(href);
+  return engines.get(href)!;
 }
 
 // Attributes that choose the music; changing one while playing switches live.
@@ -40,8 +51,8 @@ const MUSIC = ['station', 'genre', 'shuffle', 'seed', 'kit'];
 const ATTRS = [...MUSIC, 'volume', 'muted', 'label', 'time-url', 'engine', 'ui', 'loading'];
 
 /** Params for an element's options, given the loaded engine module. */
-function paramsFor(m, o) {
-  let p;
+function paramsFor(m: EngineModule, o: Options): Params {
+  let p: Params;
   if (o.params) p = m.resolveParams(o.params);
   else if (o.station) p = m.decodeParams(o.station);
   else if (o.genre) {
@@ -59,7 +70,7 @@ function paramsFor(m, o) {
 }
 
 // Only one element plays at a time unless it opts out (el.exclusive = false).
-const playing = new Set();
+const playing = new Set<FlowcastPlayer>();
 
 const ICON = {
   play: '<path d="M5 3.5v9l8-4.5z"/>',
@@ -67,7 +78,7 @@ const ICON = {
   on: '<path d="M2 6h2.5L8 3v10L4.5 10H2z"/><path d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.5 6.5 0 0 1 0 9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>',
   off: '<path d="M2 6h2.5L8 3v10L4.5 10H2z"/><path d="M10.5 6l4 4m0-4l-4 4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>',
 };
-const svg = d => `<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">${d}</svg>`;
+const svg = (d: string) => `<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">${d}</svg>`;
 
 const CSS = `
 :host { display: inline-block; vertical-align: middle; font: 13px/1 system-ui, sans-serif;
@@ -88,7 +99,17 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--_acc); outl
 input { width: 64px; accent-color: var(--_acc); margin: 0; }
 `;
 
-export class FlowcastPlayer extends (typeof HTMLElement === 'undefined' ? class {} : HTMLElement) {
+// Outside a browser (Node, SSR) the class still loads, on an empty base.
+export class FlowcastPlayer extends ((typeof HTMLElement === 'undefined' ? class {} : HTMLElement) as typeof HTMLElement) {
+  declare params: ParamsInput | null;
+  declare exclusive: boolean;
+  declare player: Player | null;
+  declare _state: 'idle' | 'loading' | 'playing';
+  declare _gen: number;
+  declare _gain: GainNode | null;
+  declare _release: (() => void) | null;
+  declare _ui: { root: HTMLElement; play: HTMLElement; label: HTMLElement; mute: HTMLElement; vol: HTMLInputElement } | null;
+
   static get observedAttributes() { return ATTRS; }
 
   constructor() {
@@ -105,8 +126,8 @@ export class FlowcastPlayer extends (typeof HTMLElement === 'undefined' ? class 
   }
 
   // Options from attributes (and the params property).
-  _opts() {
-    const a = n => this.getAttribute(n);
+  _opts(): Options {
+    const a = (n: string) => this.getAttribute(n);
     return {
       station: a('station'), genre: a('genre'), shuffle: a('shuffle'), seed: a('seed'), kit: a('kit'),
       params: this.params, timeUrl: a('time-url'), engine: a('engine'),
@@ -116,14 +137,14 @@ export class FlowcastPlayer extends (typeof HTMLElement === 'undefined' ? class 
   /** "idle" | "loading" | "playing" */
   get state() { return this._state; }
 
-  get volume() {
-    const v = parseFloat(this.getAttribute('volume'));
+  get volume(): number {
+    const v = parseFloat(this.getAttribute('volume') as string);
     return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.8;
   }
-  set volume(v) { this.setAttribute('volume', String(Math.min(1, Math.max(0, +v || 0)))); }
+  set volume(v: number | string) { this.setAttribute('volume', String(Math.min(1, Math.max(0, +v || 0)))); }
 
   get muted() { return this.hasAttribute('muted'); }
-  set muted(m) { this.toggleAttribute('muted', !!m); }
+  set muted(m: boolean) { this.toggleAttribute('muted', !!m); }
 
   connectedCallback() {
     if (!this.shadowRoot) this._render();
@@ -135,7 +156,7 @@ export class FlowcastPlayer extends (typeof HTMLElement === 'undefined' ? class 
     queueMicrotask(() => { if (!this.isConnected) this.stop(); });
   }
 
-  attributeChangedCallback(name, old, val) {
+  attributeChangedCallback(name: string, old: string | null, val: string | null) {
     if (old === val) return;
     if (name === 'volume' || name === 'muted') { this._applyGain(); this._sync(); this._emit('volumechange'); }
     else if (name === 'label') this._sync();
@@ -166,7 +187,7 @@ export class FlowcastPlayer extends (typeof HTMLElement === 'undefined' ? class 
       if (gen !== this._gen) return; // stopped while loading; stop() closed the context
       const player = m.createPlayer({
         params: paramsFor(m, opts), timeUrl: opts.timeUrl || undefined,
-        context: ctx, destination: this._gain, playbackSession: false,
+        context: ctx, destination: this._gain!, playbackSession: false,
       });
       this.player = player;
       player.on(e => { if (e.type === 'error') this._emit('error', { error: e.error }); });
@@ -189,7 +210,7 @@ export class FlowcastPlayer extends (typeof HTMLElement === 'undefined' ? class 
     const { player } = this;
     this.player = null;
     if (player) player.stop().catch(() => {});
-    else if (this._gain) this._gain.context.close().catch(() => {});
+    else if (this._gain) (this._gain.context as AudioContext).close().catch(() => {});
     this._gain = null;
     if (this._release) { this._release(); this._release = null; }
     this._setState('idle');
@@ -210,7 +231,7 @@ export class FlowcastPlayer extends (typeof HTMLElement === 'undefined' ? class 
   /** Stop and remove the element. */
   destroy() { this.stop(); this.remove(); }
 
-  _applyGain(now) {
+  _applyGain(now?: boolean) {
     if (!this._gain) return;
     const v = this.muted ? 0 : this.volume;
     const g = this._gain.gain, t = this._gain.context.currentTime;
@@ -218,9 +239,9 @@ export class FlowcastPlayer extends (typeof HTMLElement === 'undefined' ? class 
     else g.setTargetAtTime(v * v, t, 0.02); // squared: closer to perceived loudness
   }
 
-  _emit(type, detail = {}) { this.dispatchEvent(new CustomEvent(type, { detail })); }
+  _emit(type: string, detail = {}) { this.dispatchEvent(new CustomEvent(type, { detail })); }
 
-  _setState(s) { this._state = s; this._sync(); }
+  _setState(s: FlowcastPlayer['_state']) { this._state = s; this._sync(); }
 
   _render() {
     const root = this.attachShadow({ mode: 'open' });
@@ -229,8 +250,8 @@ export class FlowcastPlayer extends (typeof HTMLElement === 'undefined' ? class 
       + '<span class="label" part="label"></span>'
       + '<button class="mute" part="mute"></button>'
       + '<input type="range" part="volume" min="0" max="1" step="0.01" aria-label="Volume"></div>';
-    const q = s => root.querySelector(s);
-    this._ui = { root: q('.fc'), play: q('.play'), label: q('.label'), mute: q('.mute'), vol: q('input') };
+    const q = (s: string) => root.querySelector(s) as HTMLElement;
+    this._ui = { root: q('.fc'), play: q('.play'), label: q('.label'), mute: q('.mute'), vol: q('input') as HTMLInputElement };
     const { play, mute, vol } = this._ui;
     play.onclick = () => this.toggle();
     mute.onclick = () => { this.muted = !this.muted; };
@@ -263,12 +284,11 @@ if (typeof customElements !== 'undefined' && !customElements.get(TAG)) customEle
  * Options: station, genre, shuffle, seed, kit, volume, muted, label, timeUrl,
  * engine, ui ('none' hides the controls), loading ('eager'), params (object),
  * exclusive (boolean).
- * @returns {FlowcastPlayer}
  */
-export function mount(target, options = {}) {
+export function mount(target: Element | string, options: Record<string, unknown> & { params?: ParamsInput; exclusive?: boolean } = {}): FlowcastPlayer {
   const parent = typeof target === 'string' ? document.querySelector(target) : target;
   if (!parent) throw new Error(`flowcast: mount target ${target} not found`);
-  const el = document.createElement(TAG);
+  const el = document.createElement(TAG) as FlowcastPlayer;
   const { params, exclusive, ...attrs } = options;
   if (params) el.params = params;
   if (exclusive === false) el.exclusive = false;

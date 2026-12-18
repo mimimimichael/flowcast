@@ -6,7 +6,20 @@
 // append-only: changing or reordering one changes every string that refers
 // to it. Until 1.0 the format may still break.
 
-export const PRESETS = [
+import type { ChannelInput, ParamsInput } from './schema.ts';
+
+/** A preset: the knobs it changes, plus where shuffle may roll (genres only). */
+export type Preset = ParamsInput & {
+  name: string;
+  channels: ChannelInput[];
+  family?: string;
+  bpmRange?: [number, number];
+  scales?: string[];
+};
+/** A genre preset: always says its family, tempo range and scales. */
+export type Genre = Preset & { family: string; bpmRange: [number, number]; scales: string[] };
+
+export const PRESETS: Preset[] = [
   {
     name: 'station',
     seed: 'flowcast',
@@ -162,7 +175,7 @@ export const PRESETS = [
 // kit re-dresses the whole arrangement. `bpmRange` and `scales` are what
 // the shuffle rolls within; the preset itself uses the first scale.
 
-const ch = (role, defaults) => (o = {}) => ({ role, patch: 'kit', ...defaults, ...o });
+const ch = (role: string, defaults: ChannelInput) => (o: ChannelInput = {}): ChannelInput => ({ role, patch: 'kit', ...defaults, ...o });
 const kick = ch('kick', { rhythm: 'four', density: 0, level: 0.85, fill: 0.1 });
 const snare = ch('snare', { rhythm: 'backbeat', density: 0.02, level: 0.35, fill: 0.35 });
 const clap = ch('clap', { rhythm: 'backbeat', density: 0, level: 0.3, pan: 0.52 });
@@ -179,7 +192,7 @@ const stab = ch('pad', { octave: 4, level: 0.09, pulses: 3, rotate: 3, gate: 1, 
 // How each family arranges (depth of builds, drops and breakdowns), how
 // hard the kick pumps the rest of the mix, how much it grooves and how much
 // reverb it gets. A genre's style can override any of them.
-const FEEL = {
+const FEEL: Record<string, ParamsInput> = {
   'house': { arrange: 1, duck: 0.5, groove: 1, space: 0.35 },
   'techno': { arrange: 1, duck: 0.45, groove: 0.8, space: 0.4 },
   'breaks & bass': { arrange: 1, duck: 0.3, groove: 1, space: 0.35 },
@@ -192,7 +205,7 @@ const FEEL = {
 };
 
 // Chord palette per genre (see src/harmony.ts).
-const HARMONY = {
+const HARMONY: Record<string, string> = {
   'deep house': 'deep', 'tech house': 'techno', 'acid house': 'techno', 'french house': 'funk',
   'chicago house': 'house', 'minimal techno': 'techno', 'dub techno': 'deep', 'industrial techno': 'dark',
   'detroit techno': 'deep', 'breakbeat': 'house', 'drum and bass': 'deep', 'jungle': 'deep', 'dubstep': 'dark',
@@ -205,7 +218,7 @@ const HARMONY = {
 };
 
 // Groove style per genre (see src/grooves.ts).
-const BEAT = {
+const BEAT: Record<string, string> = {
   'deep house': 'house', 'tech house': 'techno', 'acid house': 'house', 'french house': 'disco',
   'chicago house': 'house', 'minimal techno': 'techno', 'dub techno': 'techno', 'industrial techno': 'techno',
   'detroit techno': 'techno', 'breakbeat': 'breaks', 'drum and bass': 'dnb', 'jungle': 'dnb', 'dubstep': 'dubstep',
@@ -217,7 +230,7 @@ const BEAT = {
   'cinematic': 'off', 'chillhop': 'hiphop', 'folktronica': 'breaks', 'sacred ambient': 'off',
 };
 
-const genre = (name, family, kit, bpmRange, scales, style, channels) => ({
+const genre = (name: string, family: string, kit: string, bpmRange: [number, number], scales: string[], style: ParamsInput, channels: ChannelInput[]): Preset => ({
   name, family, kit, bpmRange, scales, seed: name, harmony: HARMONY[name], beat: BEAT[name],
   bpm: Math.round((bpmRange[0] + bpmRange[1]) / 2), scale: scales[0], ...FEEL[family], ...style, channels,
 });

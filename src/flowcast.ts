@@ -7,7 +7,7 @@
 import { SR, EPOCH_MS } from './constants.ts';
 import { Clock } from './clock.ts';
 import { decodeParams } from './share.ts';
-import { resolveParams, DEFAULT_PARAMS } from './schema.ts';
+import { resolveParams, DEFAULT_PARAMS, type Params, type ParamsInput } from './schema.ts';
 import { claimPlaybackSession } from './session.ts';
 
 export { Engine, Fingerprint } from './engine.ts';
@@ -25,9 +25,8 @@ export { Clock } from './clock.ts';
 export { claimPlaybackSession } from './session.ts';
 export { SR, EPOCH_MS };
 
-/* global __FLOWCAST_WORKLET__ */
-let inlineWorklet = null;
-function workletUrl(explicit) {
+let inlineWorklet: string | null = null;
+function workletUrl(explicit?: string): string {
   if (explicit) return explicit;
   if (typeof __FLOWCAST_WORKLET__ === 'string') {
     return inlineWorklet || (inlineWorklet = URL.createObjectURL(new Blob([__FLOWCAST_WORKLET__], { type: 'text/javascript' })));
@@ -42,51 +41,72 @@ const ANCHOR_INTERVAL_MS = 2000;
 const ANCHOR_WINDOW = 5;
 const ANCHOR_TOLERANCE = 1200; // samples (25 ms)
 
-const toParams = p => (typeof p === 'string' ? decodeParams(p) : resolveParams(p));
+const toParams = (p: ParamsInput | string): Params => (typeof p === 'string' ? decodeParams(p) : resolveParams(p));
 
-/**
- * @param {object} [opts]
- * @param {object|string} [opts.params] params object or string from encodeParams
- * @param {string} [opts.timeUrl]    endpoint returning server epoch ms
- * @param {number} [opts.epochMs]    station epoch (song position 0)
- * @param {string} [opts.workletUrl] override the worklet module URL
- * @param {AudioNode} [opts.destination] node to connect to (default: the context's destination)
- * @param {AudioContext} [opts.context] a context created by the caller, e.g. synchronously inside a
- *   user gesture before the engine was loaded. Must run at 48 kHz. The player takes ownership and
- *   closes it on stop(); a later start() creates a new one.
- * @param {boolean} [opts.stream=true] render in a Worker ahead of the playhead and only play in the
- *   worklet (glitch-free on slow devices). false: render inside the worklet.
- * @param {boolean} [opts.playbackSession=true] claim the iOS playback audio session on start().
- *   Pass false if the caller already did (see claimPlaybackSession).
- */
-export function createPlayer(opts = {}) {
+export type PlayerOptions = {
+  /** params object or string from encodeParams */
+  params?: ParamsInput | string;
+  /** endpoint returning server epoch ms */
+  timeUrl?: string;
+  /** station epoch (song position 0) */
+  epochMs?: number;
+  /** override the worklet module URL */
+  workletUrl?: string;
+  /** node to connect to (default: the context's destination) */
+  destination?: AudioNode;
+  /**
+   * a context created by the caller, e.g. synchronously inside a user gesture
+   * before the engine was loaded. Must run at 48 kHz. The player takes
+   * ownership and closes it on stop(); a later start() creates a new one.
+   */
+  context?: AudioContext;
+  /**
+   * render in a Worker ahead of the playhead and only play in the worklet
+   * (glitch-free on slow devices). false: render inside the worklet. Default true.
+   */
+  stream?: boolean;
+  /**
+   * claim the iOS playback audio session on start(). Pass false if the
+   * caller already did (see claimPlaybackSession). Default true.
+   */
+  playbackSession?: boolean;
+};
+
+/** What a player emits (start, stop, clock, error, cost, ...) with its data. */
+export type PlayerEvent = { type: string; [data: string]: unknown };
+
+export type Player = ReturnType<typeof createPlayer>;
+
+export function createPlayer(opts: PlayerOptions = {}) {
   const clock = new Clock();
   const epochMs = opts.epochMs ?? EPOCH_MS;
   let params = toParams(opts.params || DEFAULT_PARAMS);
-  let ctx = opts.context || null;
-  let node = null;
-  let timer = null;
-  let releaseSession = null;
-  let worker = null; // render worker (stream mode)
-  let anchors = [];
-  let sentOffset = null;
-  const listeners = new Set();
+  let ctx: AudioContext | null = opts.context || null;
+  let node: AudioWorkletNode | null = null;
+  let timer: number | null = null;
+  let releaseSession: (() => void) | null = null;
+  let worker: Worker | null = null; // render worker (stream mode)
+  let anchors: number[] = [];
+  let sentOffset: number | null = null;
+  const listeners = new Set<(e: PlayerEvent) => void>();
 
-  function emit(type, data) {
+  function emit(type: string, data: object) {
     for (const fn of listeners) fn({ type, ...data });
   }
 
   // Song position (in samples) that the output is playing right now, and the
   // frame offset that maps the context's frame counter onto it.
-  function frameOffset() {
-    let ctxTime, perfTime;
-    const ts = ctx.getOutputTimestamp ? ctx.getOutputTimestamp() : null;
-    if (ts && ts.performanceTime > 0 && ts.contextTime > 0) {
-      ctxTime = ts.contextTime;
-      perfTime = ts.performanceTime;
+  // Only called while playing, so ctx is set. Older Safari has no
+  // getOutputTimestamp; where it exists both times are set.
+  function frameOffset(): number {
+    let ctxTime: number, perfTime: number;
+    const ts = (ctx as Partial<AudioContext>).getOutputTimestamp ? ctx!.getOutputTimestamp() : null;
+    if (ts && ts.performanceTime! > 0 && ts.contextTime! > 0) {
+      ctxTime = ts.contextTime!;
+      perfTime = ts.performanceTime!;
     } else {
-      ctxTime = ctx.currentTime;
-      perfTime = performance.now() + ((ctx.outputLatency || ctx.baseLatency || 0) * 1000);
+      ctxTime = ctx!.currentTime;
+      perfTime = performance.now() + ((ctx!.outputLatency || ctx!.baseLatency || 0) * 1000);
     }
     const songSamples = (clock.fromPerformance(perfTime) - epochMs) * (SR / 1000);
     return Math.round(songSamples - ctxTime * SR);
@@ -107,7 +127,7 @@ export function createPlayer(opts = {}) {
 
   // The engine runs in a worker, ahead of the playhead; the worklet only
   // plays what it sends. Falls back to rendering in the worklet.
-  function startWorker(url) {
+  function startWorker(url: string): Worker | null {
     if (opts.stream === false || typeof Worker !== 'function') return null;
     try {
       const w = new Worker(url, { type: 'module' });
@@ -167,7 +187,7 @@ export function createPlayer(opts = {}) {
     },
 
     async stop() {
-      clearInterval(timer);
+      clearInterval(timer as number | undefined);
       timer = null;
       if (node) { node.disconnect(); node = null; }
       if (worker) { worker.terminate(); worker = null; }
@@ -177,7 +197,7 @@ export function createPlayer(opts = {}) {
     },
 
     /** Change params (object or string) live. `rebuild` recomputes exactly what a fresh listener hears. */
-    setParams(next, { rebuild = false } = {}) {
+    setParams(next: ParamsInput | string, { rebuild = false } = {}) {
       params = toParams(next);
       if (worker) worker.postMessage({ type: 'params', params, rebuild });
       else if (node) node.port.postMessage({ type: 'params', params, rebuild });
@@ -188,7 +208,7 @@ export function createPlayer(opts = {}) {
       return (clock.now() - epochMs) / 1000;
     },
 
-    on(fn) {
+    on(fn: (e: PlayerEvent) => void): () => boolean {
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
