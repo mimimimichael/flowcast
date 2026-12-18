@@ -26,6 +26,8 @@ export type VoiceSpec = {
   filter: number; cutoff: number; reso: number; envMod: number;
   /** expression: filter envelope decay (s, 0 = follow the amp envelope) and sustain, pitch drift (semitones), saturation, per-hit metal phases */
   fDecay: number; fSus: number; wander: number; warm: number; scatter: number;
+  /** colour: chorus and phaser mix (0..1), tape wow (semitones), drum room send (0/1) */
+  chorus: number; phaser: number; wow: number; room: number;
   crush: number; hold: number;
   velocity: number; gainL: number; gainR: number;
   noiseSeed: number; phase: number; click: number;
@@ -50,6 +52,18 @@ const WANDER_HZ = [0.23 / SR, 0.61 / SR];
 const UNI_HZ = 0.17 / SR; // unison voices: one slow sine each, rate rising per voice
 const WANDER_RATE = 8 * CONTROL_RATE;
 const SEMI = 0.057762265046662105; // ln(2) / 12: d(ratio)/d(semitone) at unison
+// Colour: LFOs run on the song position (periods in whole samples), so all
+// voices of a part share one chorus, phaser and tape transport.
+const CH_PERIOD = 106667; // chorus, 0.45 Hz
+const CH_BASE = 336; // 7 ms
+const CH_DEPTH = 120; // +-2.5 ms
+const CH_LEN = 512; // delay line (a power of two)
+const CH_ROT_C = dcos(TAU * CONTROL_RATE / CH_PERIOD), CH_ROT_S = dsin(TAU * CONTROL_RATE / CH_PERIOD);
+const PH_PERIOD = 160000; // phaser, 0.3 Hz
+const PH_LO = 250; // Hz, bottom of the phaser sweep
+const PH_OCT = 3.3; // octaves of sweep
+const WOW_PERIOD = 87273; // tape wow, 0.55 Hz
+const FLUTTER_PERIOD = 7385; // tape flutter, 6.5 Hz
 const CUT_WANDER = 3; // octaves of cutoff drift per semitone of pitch drift
 // Partials of the metal oscillator: six square waves at the inharmonic
 // ratios of a classic analog drum machine's cymbal and hi-hat circuit.
@@ -103,6 +117,12 @@ function osc(wave: number, p: number, dt: number, pw: number) {
     case WAVE.TRI: return 4 * (p < 0.5 ? p : 1 - p) - 1;
     default: return dsin(TAU * p); // SINE
   }
+}
+
+/** Phase in [0, 1) of an LFO with a period of p samples at song position n. */
+function lfo(n: number, p: number): number {
+  const q = n % p;
+  return (q < 0 ? q + p : q) / p;
 }
 
 export class Voice {
@@ -198,6 +218,16 @@ export class Voice {
   declare m3: number;
   declare mus1: number;
   declare mus2: number;
+  declare cb: Float64Array | null;
+  declare cdL: number;
+  declare cdR: number;
+  declare cfL: number;
+  declare lx: number;
+  declare ly: number;
+  declare cfR: number;
+  declare apx: Float64Array | null;
+  declare apA: number;
+  declare pos0: number;
   declare haas: number;
   declare haasR: boolean;
   declare hb: Float64Array | null;
@@ -331,6 +361,15 @@ export class Voice {
     // left side), from a short line that starts silent
     this.haas = Math.abs(s.haas | 0);
     this.haasR = s.haas > 0;
+    // colour: a chorus replaces the one-sided delay as the voice's width
+    this.cb = s.chorus > 0 ? new Float64Array(CH_LEN) : null;
+    if (this.cb || s.phaser > 0) this.haas = 0;
+    this.cdL = CH_BASE; this.cdR = CH_BASE; this.cfL = 0; this.cfR = 0;
+    const ch0 = this.cb ? TAU * lfo(start, CH_PERIOD) : 0;
+    this.lx = this.cb ? dcos(ch0) : 1; this.ly = this.cb ? dsin(ch0) : 0;
+    this.apx = s.phaser > 0 ? new Float64Array(8) : null; // four allpasses: x1, y1 each
+    this.apA = 0;
+    this.pos0 = start;
     this.hb = this.haas ? new Float64Array(this.haas) : null;
     this.pres = s.eqPres;
     this.p1 = 0; this.p2 = 0; this.p3 = 0; this.ps1 = 0; this.ps2 = 0;
@@ -434,6 +473,26 @@ export class Voice {
       }
       semis += this.wob;
     }
+    if (s.wow > 0) {
+      const n = this.pos0 + t;
+      semis += s.wow * (0.8 * dsin(TAU * lfo(n, WOW_PERIOD)) + 0.2 * dsin(TAU * lfo(n, FLUTTER_PERIOD)));
+    }
+    if (this.cb) {
+      // the LFO as a rotating phasor, started from the song position
+      const x = this.lx, z = this.ly;
+      this.lx = CH_ROT_C * x - CH_ROT_S * z;
+      this.ly = CH_ROT_S * x + CH_ROT_C * z;
+      const w = CH_DEPTH * z;
+      // delays split into whole samples and a fraction, held for the block
+      const dl = CH_BASE + w, dr = CH_BASE - w;
+      this.cdL = Math.floor(dl); this.cfL = dl - this.cdL;
+      this.cdR = Math.floor(dr); this.cfR = dr - this.cdR;
+    }
+    if (this.apx) {
+      const fc = PH_LO * dexp2(PH_OCT * (0.5 + 0.5 * dsin(TAU * lfo(this.pos0 + t, PH_PERIOD))));
+      const g = dtan(PI * fc / SR);
+      this.apA = (g - 1) / (g + 1);
+    }
     const inc = s.freq * dexp2(semis / 12) / SR;
     this.inc = s.wave === WAVE.NOISE ? clamp(inc, 0, 1) : clamp(inc, 0, 0.5);
 
@@ -500,7 +559,10 @@ export class Voice {
    * receives the voice's reverb send (mono).
    * Returns false once the voice has ended.
    */
-  render(L: Float64Array | null, R: Float64Array | null, from: number, to: number, out = true, S: Float64Array | null = null): boolean {
+  render(L: Float64Array | null, R: Float64Array | null, from: number, to: number, out = true, S0: Float64Array | null = null, S2: Float64Array | null = null): boolean {
+    const S = this.s.room && S2 ? S2 : S0; // drums send to the room
+    const phNorm = 1 / Math.sqrt(1 + this.s.phaser * this.s.phaser);
+    const chNorm = 1 / Math.sqrt(1 + this.s.chorus * this.s.chorus);
     const s = this.s;
     const wave = s.wave;
     const filter = s.filter;
@@ -508,6 +570,8 @@ export class Voice {
     const gr = s.gainR * s.velocity;
     const gs = S && s.send > 0 ? s.send * 0.5 * (gl + gr) : 0;
     const life = this.end - this.start;
+    // optional stages, read once per block
+    const phaser = this.apx !== null, chorus = this.cb !== null, warm = this.warm > 0;
 
     for (let i = from; i < to; i++) {
       const t = this.t;
@@ -612,7 +676,7 @@ export class Voice {
       }
 
       // a little saturation before the filter
-      if (this.warm > 0) {
+      if (warm) {
         const lim = this.warmLim;
         const x = y > lim ? lim : y < -lim ? -lim : y;
         y = this.warmG * x * (1 - this.warm * x * x);
@@ -690,8 +754,38 @@ export class Voice {
         y += this.pres * (y - v1 - v2);
       }
 
+      let wet = 0;
+      if (phaser) {
+        // four first-order allpasses; added on one side and subtracted on
+        // the other, so the moving notches of the two sides fill each other
+        // in and the voice keeps its loudness (and its mono sum)
+        const ap = this.apx!, a = this.apA;
+        let x = y;
+        for (let k = 0; k < 8; k += 2) {
+          const o = a * x + ap[k] - a * ap[k + 1];
+          ap[k] = x; ap[k + 1] = o;
+          x = o;
+        }
+        wet = s.phaser * x;
+      }
+
       y *= this.env;
       let yl = y, yr = y;
+      if (phaser) {
+        const w = wet * this.env, norm = phNorm;
+        yl = (y + w) * norm;
+        yr = (y - w) * norm;
+      }
+      if (chorus) {
+        // two taps swept against each other, one per side (a stereo chorus)
+        // (before the line has filled, the taps read its silent end)
+        const b = this.cb!, M = CH_LEN - 1;
+        b[t & M] = y;
+        const c = s.chorus * chNorm;
+        const a0 = b[(t - this.cdL) & M], b0 = b[(t - this.cdR) & M];
+        yl = y * chNorm + c * (a0 + this.cfL * (b[(t - this.cdL - 1) & M] - a0));
+        yr = y * chNorm + c * (b0 + this.cfR * (b[(t - this.cdR - 1) & M] - b0));
+      }
       if (this.hb) {
         const k = t % this.haas, d = this.hb[k];
         this.hb[k] = y;

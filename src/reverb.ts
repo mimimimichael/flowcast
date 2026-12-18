@@ -78,33 +78,61 @@ function channel(combs: Line[], allpasses: Line[], x: number): number {
   return y;
 }
 
+// Spaces (`fx`): the tail hears the send a little later (pre-delay), and
+// the drums have a room of their own: early reflections, a different set
+// per side, with a little of them fed into the tail. Both read a ring of
+// the last RING samples of the sends, so their output at n depends only on
+// the sends in [n - RING, n]; a rebuild starts a whole segment earlier.
+const RING = 2048; // a power of two, longer than every tap
+const PREDELAY = 1152; // 24 ms
+// three reflections per side: delays (samples) and gains
+const DL0 = 254, DL1 = 682, DL2 = 1790, RL0 = 0.22, RL1 = 0.16, RL2 = 0.1;
+const DR0 = 293, DR1 = 1133, DR2 = 1910, RR0 = 0.21, RR1 = 0.15, RR2 = 0.09;
+const ROOM_TAIL = 0.35; // share of the room send that also reaches the tail
+const ROOM_TAIL_TAP = 240; // 5 ms
+
 export class Reverb {
   declare a: Instance;
   declare b: Instance;
+  declare ps: Float64Array;
+  declare rs: Float64Array;
 
   constructor() {
     this.a = new Instance(); // started at an even segment
     this.b = new Instance(); // started at an odd segment
+    this.ps = new Float64Array(RING); // the send, for the pre-delay
+    this.rs = new Float64Array(RING); // the room send
   }
 
   /** Forget everything; the next sample must be the first of a segment. */
   reset() {
     this.a.reset();
     this.b.reset();
+    this.ps.fill(0);
+    this.rs.fill(0);
   }
 
   /**
    * Process send S[from..to) for absolute positions n0 + i and add the wet
    * signal into L and R.
    */
-  process(S: Float64Array, L: Float64Array, R: Float64Array, n0: number, from: number, to: number) {
+  process(S: Float64Array, L: Float64Array, R: Float64Array, n0: number, from: number, to: number, S2: Float64Array | null = null) {
+    const ps = this.ps, rs = this.rs, M = RING - 1;
     for (let i = from; i < to; i++) {
       const n = n0 + i;
       const seg = Math.floor(n / SEGMENT);
       const age = n - seg * SEGMENT;
       const even = (seg & 1) === 0;
       if (age === 0) (even ? this.a : this.b).reset(); // the new segment's instance starts fresh
-      const x = S[i];
+      let x = S[i];
+      if (S2) {
+        const w = n & M;
+        ps[w] = x;
+        rs[w] = S2[i];
+        x = ps[(n - PREDELAY) & M] + ROOM_TAIL * rs[(n - ROOM_TAIL_TAP) & M];
+        L[i] += (RL0 * rs[(n - DL0) & M] + RL1 * rs[(n - DL1) & M] + RL2 * rs[(n - DL2) & M]);
+        R[i] += (RR0 * rs[(n - DR0) & M] + RR1 * rs[(n - DR1) & M] + RR2 * rs[(n - DR2) & M]);
+      }
       const cur = even ? this.a : this.b, old = even ? this.b : this.a;
       const w = PI * 0.5 * age / SEGMENT;
       const gin = dsin(w), gout = dcos(w);

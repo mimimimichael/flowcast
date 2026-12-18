@@ -95,6 +95,12 @@ const FENV_SUSTAIN = 1; // filter sustain relative to the amp sustain
 const FENV_SETTLE = 0.5; // the cutoff a pluck settles to, in octaves below the patch's per octave of pluck
 const WANDER = 0.035; // semitones of slow analog pitch drift inside a note
 const WARM = 0.08; // gentle cubic saturation before the filter (oscillator synths)
+// Colour (`fx`): a chorus on pads, a phaser on arps, tape wow on
+// lo-fi patches, and the drums in a room of their own.
+const CHORUS: Record<string, number> = { pad: 0.7 };
+const CHORUS_SUSTAIN = 0.4; // only held pads: short chord stabs keep their one-sided delay
+const PHASER: Record<string, number> = { arp: 0.6 };
+const TAPE_WOW = 0.1; // semitones of wow and flutter on lo-fi patches
 const RESPOND = 0.75;
 const BACK_VEL = 0.6; // background melodic parts while another one leads
 const BACK_DAMP = 0.7;
@@ -185,6 +191,7 @@ export function compileScore(params: ParamsInput) {
   const studio = p.mix === 'studio';
   const polish = studio && !!p.polish;
   const expr = studio && !!p.expr;
+  const fx = studio && !!p.fx;
 
   // Voices that listen to each other (theory composer): the lead, the bass,
   // and responders (arps and chord stabs) that leave room for the lead.
@@ -871,6 +878,10 @@ export function compileScore(params: ParamsInput) {
       wander,
       warm,
       scatter: expr && !c.melodic ? 1 : 0,
+      chorus: fx && c.waveId !== WAVE.PLUCK && c.waveId !== WAVE.MODAL && c.sustain >= CHORUS_SUSTAIN ? CHORUS[c.role] || 0 : 0,
+      phaser: fx && c.waveId <= WAVE.TRI ? PHASER[c.role] || 0 : 0,
+      wow: fx && c.melodic && (c.crush > 0 || c.hold > 1) ? TAPE_WOW : 0,
+      room: fx && !c.melodic ? 1 : 0,
       crush: c.crush,
       hold: c.hold,
       velocity: note.v * fb,
@@ -910,7 +921,7 @@ export function compileScore(params: ParamsInput) {
       wave: WAVE.NOISE, freq: SR, pitchAmt: 0, pitchDecay: 0.05, arp: null, arpLen: 16, slide: 0, slideLen: 0,
       vibDepth: 0, vibRate: 0, vibDelay: 0, pw: 0.5, pwmDepth: 0, pwmRate: 0,
       attack: gate / SR, decay: 1, sustain: 1, release: 0.05, gate,
-      filter: FILTER.BP, cutoff: 300, reso: 0.6, envMod: 0, fDecay: 0, fSus: 0, wander: 0, warm: 0, scatter: 0, crush: 0, hold: 1, velocity: 1, gainL: g, gainR: g,
+      filter: FILTER.BP, cutoff: 300, reso: 0.6, envMod: 0, fDecay: 0, fSus: 0, wander: 0, warm: 0, scatter: 0, chorus: 0, phaser: 0, wow: 0, room: 0, crush: 0, hold: 1, velocity: 1, gainL: g, gainR: g,
       noiseSeed: hash(seed, -3, step), model: 0, tone: 0.5, unison: 1, spread: 0, sub: 0, noise: 0, drive: 0, fmRatio: 1, fmAmt: 0,
       bursts: 0, wobble: 5.5, wobblePeriod: 2 * gate, duck: 0, send: studio ? 0.4 * p.space : 0, phase: 0, click: 0, eqHp: polish ? 200 : 0, eqPres: 0, eqMud: 0, haas: 0,
     };
@@ -999,6 +1010,7 @@ export function compileScore(params: ParamsInput) {
     duck: p.duck,
     duckLen,
     reverb: studio && p.space > 0,
+    spaces: fx, // the reverb's drum room and pre-delay
     bus: polish,
     gain: p.master * (studio ? STUDIO_GAIN : 1),
     stepAt,

@@ -161,6 +161,9 @@ export const GLOBAL_KNOBS = [
   // appended in format 16: expression (every hit its own, velocity shapes the
   // sound, a filter envelope of its own, analog drift inside the note)
   ['expr', BOOL, true],
+  // appended in format 17: colour (chorus, phaser and tape on the parts that
+  // suit them; a room for the drums and a pre-delay for the rest)
+  ['fx', BOOL, true],
 ] as const satisfies readonly KnobDef[];
 
 export const CHANNEL_KNOBS = [
