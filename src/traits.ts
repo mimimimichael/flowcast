@@ -239,6 +239,9 @@ const T: Record<string, string> = {
   'sweep pad': 'modern-synth timeless | dark | saturated | techno downtempo | texture',
   'clarinet': 'acoustic timeless | warm woody | pristine | organic downtempo | melody',
   'pan pipe': 'acoustic timeless | airy hollow | pristine | organic downtempo | melody',
+  'violin': 'orchestral timeless | warm bright | pristine | organic downtempo | melody',
+  'cello': 'orchestral timeless | warm dark | pristine | organic downtempo | melody',
+  'low strings': 'orchestral timeless | warm dark | pristine | downtempo organic | chords texture',
   'stage piano': 'acoustic 70s | warm bright | saturated | downtempo house organic | chords melody',
 };
 

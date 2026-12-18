@@ -128,6 +128,19 @@ const BODIES = [
   [[230, 0.6], [520, 0.6], [1150, 0.4]],
   [[58, 1], [112, 0.7], [230, 0.4]],
 ];
+// Bowed strings (`wave: 'bowed'`, picked by `model`): players, their spread
+// in cents, and the body's resonances [Hz, gain] (the main air and wood
+// modes and the bridge hill of a violin, a cello, and a section on violin
+// bodies).
+export const BOWED_MODELS: [string, number, number, number[][]][] = [
+  ['violin', 1, 0, [[280, 1], [460, 0.8], [1050, 0.6], [2700, 0.5]]],
+  ['cello', 1, 0, [[100, 1], [205, 0.8], [440, 0.6], [1250, 0.4]]],
+  ['section', 3, 9, [[280, 1], [460, 0.8], [1050, 0.6], [2700, 0.45]]],
+  ['low section', 3, 7, [[100, 1], [205, 0.8], [440, 0.6], [1250, 0.4]]],
+];
+const BOW_JITTER = 0.05; // semitones of bow-to-string pitch jitter (low-passed noise)
+const BOW_NOISE = 0.06; // rosin noise
+const BOWED_BODY = 2.5; // the body is most of a bowed string's colour
 const BODY_Q = 0.12; // SVF damping of the resonances (Q about 8)
 const BODY_MIX = 1.5; // the band-pass peaks at 1 / BODY_Q: about 1.4 times the string at the strongest resonance
 
@@ -254,6 +267,12 @@ export class Voice {
   declare bPer: number;
   declare body: Float64Array | null;
   declare bodyG: number[] | null;
+  declare bodyMix: number;
+  declare wPh2: Float64Array | null;
+  declare wMul: Float64Array | null;
+  declare wJit: Float64Array | null;
+  declare wLp: number;
+  declare wA: number;
   declare oMax: number;
   declare perc: number;
   declare percK: number;
@@ -396,14 +415,26 @@ export class Voice {
     this.bLev = null; this.bMax = 0; this.bBr = 0; this.bCh = 0; this.bChK = 0; this.bComb = null; this.bBreath = 0; this.bPer = 0;
     if (s.wave === WAVE.BLOWN) this.initBlown();
     // a body under a plucked string: three resonances (ic1, ic2, a1, a2, a3 each)
-    const bm = s.wave === WAVE.PLUCK ? BODIES[s.model % BODIES.length] : null;
+    const bowed = s.wave === WAVE.BOWED ? BOWED_MODELS[s.model % BOWED_MODELS.length] : null;
+    const bm = bowed ? bowed[3] : s.wave === WAVE.PLUCK ? BODIES[s.model % BODIES.length] : null;
     this.bodyG = bm ? bm.map(r => r[1]) : null;
+    this.bodyMix = bowed ? BOWED_BODY : BODY_MIX;
     this.body = null;
     if (bm) {
-      this.body = new Float64Array(15);
-      for (let r = 0; r < 3; r++) {
+      this.body = new Float64Array(5 * bm.length);
+      for (let r = 0; r < bm.length; r++) {
         const g = dtan(PI * bm[r][0] / SR), a1 = 1 / (1 + g * (g + BODY_Q));
         this.body[5 * r + 2] = a1; this.body[5 * r + 3] = g * a1; this.body[5 * r + 4] = g * g * a1;
+      }
+    }
+    // bowed: players with their own phase, spread and jitter
+    this.wPh2 = null; this.wMul = null; this.wJit = null; this.wLp = 0; this.wA = 1;
+    if (bowed) {
+      const n = bowed[1];
+      this.wPh2 = new Float64Array(n); this.wMul = new Float64Array(n); this.wJit = new Float64Array(n);
+      for (let u = 0; u < n; u++) {
+        this.wPh2[u] = (u * 0.6180339887498949 + s.phase) % 1;
+        this.wMul[u] = n > 1 ? dexp2(bowed[2] * (2 * u / (n - 1) - 1) / 1200) : 1;
       }
     }
     // formant filter: three band-passes at a vowel's formants
@@ -606,6 +637,19 @@ export class Voice {
         this.ms![i] = k * dsin(TAU * f);
       }
     }
+    if (this.wJit) {
+      // each player's pitch wanders with the bow (low-passed noise), and
+      // bow pressure (`tone`, following the envelope) sets the brightness
+      const j = this.wJit;
+      for (let u = 0; u < j.length; u++) {
+        let x = this.xs;
+        x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+        this.xs = x;
+        j[u] += 0.15 * (((x >>> 8) & 0xffffff) / 8388608 - 1 - j[u]);
+      }
+      const fc = s.freq * (2 + 14 * clamp(s.tone, 0, 1) * (0.4 + 0.6 * this.env));
+      this.wA = clamp(TAU * fc / SR, 0, 1);
+    }
     if (this.bLev) {
       this.bMax = Math.min(8, Math.floor(0.9 / Math.max(this.inc, 1e-9)));
       this.bPer = Math.min(BREATH_LEN - 2, 1 / Math.max(this.inc, 1e-9));
@@ -705,11 +749,34 @@ export class Voice {
     return y;
   }
 
-  /** The body under a plucked string: three resonances added to it. */
+  /**
+   * One sample of bowed strings: a band-limited saw per player (the
+   * Helmholtz motion of a bowed string), each with its own jitter, plus
+   * rosin noise, through a one-pole low-pass set by the bow pressure. The
+   * body resonances follow in render.
+   */
+  bowedSample(dt: number): number {
+    const ph = this.wPh2!, mul = this.wMul!, jit = this.wJit!, n = ph.length;
+    let y = 0;
+    for (let u = 0; u < n; u++) {
+      const d = dt * mul[u] * (1 + SEMI * BOW_JITTER * jit[u]);
+      const q = ph[u];
+      y += osc(WAVE.SAW, q, d, 0.5);
+      ph[u] = q + d >= 1 ? q + d - 1 : q + d;
+    }
+    let x = this.xs;
+    x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+    this.xs = x;
+    y = y / (n > 1 ? 1.7320508075688772 : 1) + BOW_NOISE * (((x >>> 8) & 0xffffff) / 8388608 - 1);
+    this.wLp += this.wA * (y - this.wLp);
+    return this.wLp;
+  }
+
+  /** The body under a plucked or bowed string: its resonances added to it. */
   bodySample(y: number): number {
     const bd = this.body!, g = this.bodyG!;
     let o = 0;
-    for (let r = 0; r < 3; r++) {
+    for (let r = 0; r < g.length; r++) {
       const j = 5 * r;
       const v3 = y - bd[j + 1];
       const v1 = bd[j + 2] * bd[j] + bd[j + 3] * v3;
@@ -718,7 +785,7 @@ export class Voice {
       bd[j + 1] = 2 * v2 - bd[j + 1];
       o += g[r] * v1;
     }
-    return y + BODY_MIX * BODY_Q * o;
+    return y + this.bodyMix * BODY_Q * o;
   }
 
   /**
@@ -798,6 +865,8 @@ export class Voice {
         y = this.tineSample(p, dt);
       } else if (wave === WAVE.BLOWN) {
         y = this.blownSample(p, t);
+      } else if (wave === WAVE.BOWED) {
+        y = this.bowedSample(dt);
       } else if (wave === WAVE.METAL) {
         const ph = this.mPh!;
         y = 0;
