@@ -37,7 +37,7 @@ export const MELODY_CONTOURS = [
 ];
 
 /** Onset rows and note lengths of a rhythm cell cut to `rows` (8 or 16). */
-export function rhythmCell(i, rows) {
+export function rhythmCell(i: number, rows: number) {
   const s = MELODY_RHYTHMS[i].slice(0, rows);
   const out = [];
   for (let r = 0; r < rows; r++) {

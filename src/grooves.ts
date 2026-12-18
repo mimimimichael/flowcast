@@ -13,7 +13,7 @@
 //
 // Append-only: the order decides which groove a theme gets.
 
-export const GROOVES = {
+export const GROOVES: Record<string, Record<string, string>[]> = {
   house: [
     { kick: 'X...X...X...X...', snare: '....X.......X...', hat: 'xoXoxoXoxoXoxoXo', ohat: '..X...X...X...X.', perc: '...x.....x..x...', bass: '..0-..0-..0-..0-' },
     { kick: 'X...X...X...X...', snare: '....X.......X...', hat: '..X...X...X...X.', perc: 'x..x..x...x..x..', bass: '0..0..0.0..0..5.' },
@@ -93,12 +93,12 @@ export const GROOVES = {
 export const BEATS = ['off', ...Object.keys(GROOVES)];
 
 // Which line a role plays when its own is missing.
-const ALIAS = { clap: 'snare', snare: 'clap' };
+const ALIAS: Record<string, string> = { clap: 'snare', snare: 'clap' };
 
 /** The line for a role in a groove, or null. */
-export function grooveLine(groove, role) {
+export function grooveLine(groove: Record<string, string>, role: string): string | null {
   return groove[role] || groove[ALIAS[role]] || null;
 }
 
 // Bass digits: chord-scale steps above the root (the octave is added by the caller).
-export const BASS_STEP = { 0: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6 };
+export const BASS_STEP: Record<string, number> = { 0: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6 };

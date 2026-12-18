@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PALETTES, HARMONIES, parseChord, parseProgression, chordScale, voiceLead, paletteFor } from '../src/harmony.js';
-import { SCALES, resolveParams } from '../src/schema.js';
-import { compileScore } from '../src/score.js';
-import { PRESETS } from '../src/presets.js';
+import { PALETTES, HARMONIES, parseChord, parseProgression, chordScale, voiceLead, paletteFor } from '../src/harmony.ts';
+import { SCALES, resolveParams } from '../src/schema.ts';
+import { compileScore } from '../src/score.ts';
+import { PRESETS } from '../src/presets.ts';
 
 test('every progression in the library parses', () => {
   let n = 0;

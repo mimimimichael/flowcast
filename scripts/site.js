@@ -30,7 +30,7 @@ const replace = (from, to) => {
 // A content hash in the module URL: a phone that still holds yesterday's
 // page in its cache can never pair it with today's engine, or vice versa.
 const build = createHash('sha256').update(readFileSync(out + 'flowcast.js')).digest('hex').slice(0, 10);
-replace("from '../src/flowcast.js'", `from './flowcast.js?v=${build}'`);
+replace("from '../src/flowcast.ts'", `from './flowcast.js?v=${build}'`);
 // The version on screen: commit and its date (UTC), so a reload shows at a
 // glance whether the new deploy arrived.
 const git = cmd => { try { return execSync(`git ${cmd}`, { cwd: root, encoding: 'utf8' }).trim(); } catch { return ''; } };

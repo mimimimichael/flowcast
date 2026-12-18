@@ -2,11 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderRange, sha256, firstDiff, SLOW } from './helpers.js';
 import { TORTURE } from './fixtures.js';
-import { SR } from '../src/constants.js';
-import { DEFAULT_PARAMS, GLOBAL_KNOBS, CHANNEL_KNOBS, resolveParams, fromRegister, registerCount, toRegister } from '../src/schema.js';
-import { encodeParams, decodeParams } from '../src/share.js';
-import { compileScore } from '../src/score.js';
-import { hash } from '../src/prng.js';
+import { SR } from '../src/constants.ts';
+import { DEFAULT_PARAMS, GLOBAL_KNOBS, CHANNEL_KNOBS, resolveParams, fromRegister, registerCount, toRegister } from '../src/schema.ts';
+import { encodeParams, decodeParams } from '../src/share.ts';
+import { compileScore } from '../src/score.ts';
+import { hash } from '../src/prng.ts';
 
 const N0 = 987_654_321 * 1000 + 4242;
 

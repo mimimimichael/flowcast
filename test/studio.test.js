@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderRange, sha256, firstDiff } from './helpers.js';
-import { SR } from '../src/constants.js';
-import { SEGMENT } from '../src/reverb.js';
-import { PRESETS } from '../src/presets.js';
-import { resolveParams } from '../src/schema.js';
-import { decodeParams } from '../src/share.js';
+import { SR } from '../src/constants.ts';
+import { SEGMENT } from '../src/reverb.ts';
+import { PRESETS } from '../src/presets.ts';
+import { resolveParams } from '../src/schema.ts';
+import { decodeParams } from '../src/share.ts';
 
 const P = resolveParams({ ...PRESETS.find(x => x.name === 'dub techno'), space: 1 });
 

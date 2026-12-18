@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { dsin, dcos, dtan, dexp2, mtof } from '../src/math.js';
-import { hash, rand, seedOf } from '../src/prng.js';
+import { dsin, dcos, dtan, dexp2, mtof } from '../src/math.ts';
+import { hash, rand, seedOf } from '../src/prng.ts';
 
 test('dsin/dcos/dtan are accurate', () => {
   for (let x = -50; x <= 50; x += 0.0137) {

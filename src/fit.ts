@@ -11,7 +11,7 @@
 /** Note lengths (rows) melodic sounds are measured at. */
 export const FIT_GATES = [0.5, 1, 2, 4, 8, 16];
 
-export const FIT = {
+export const FIT: Record<string, Record<string, number[]>> = {
   kick: {
     'boom kick': [0.95, 0, -15, 0.33],
     'chip kick': [0.75, 0, -20, 0.21],

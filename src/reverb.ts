@@ -14,7 +14,7 @@
 // (Schroeder/Moorer, freeverb tunings scaled to 48 kHz), the right channel
 // slightly longer for width. Plain + and * only.
 
-import { dsin, dcos, PI } from './math.js';
+import { dsin, dcos, PI } from './math.ts';
 
 export const SEGMENT = 32768; // samples (0.68 s at 48 kHz)
 
@@ -26,7 +26,11 @@ const DAMP = 0.3;
 const WET = 0.4;
 
 class Line {
-  constructor(n) {
+  declare buf: Float64Array;
+  declare i: number;
+  declare lp: number;
+
+  constructor(n: number) {
     this.buf = new Float64Array(n);
     this.i = 0;
     this.lp = 0;
@@ -34,6 +38,11 @@ class Line {
 }
 
 class Instance {
+  declare cl: Line[];
+  declare cr: Line[];
+  declare al: Line[];
+  declare ar: Line[];
+
   constructor() {
     this.cl = COMBS.map(n => new Line(n));
     this.cr = COMBS.map(n => new Line(n + SPREAD));
@@ -48,7 +57,7 @@ class Instance {
   }
 }
 
-function channel(combs, allpasses, x) {
+function channel(combs: Line[], allpasses: Line[], x: number): number {
   let y = 0;
   for (let k = 0; k < combs.length; k++) {
     const c = combs[k];
@@ -70,6 +79,9 @@ function channel(combs, allpasses, x) {
 }
 
 export class Reverb {
+  declare a: Instance;
+  declare b: Instance;
+
   constructor() {
     this.a = new Instance(); // started at an even segment
     this.b = new Instance(); // started at an odd segment
@@ -85,7 +97,7 @@ export class Reverb {
    * Process send S[from..to) for absolute positions n0 + i and add the wet
    * signal into L and R.
    */
-  process(S, L, R, n0, from, to) {
+  process(S: Float64Array, L: Float64Array, R: Float64Array, n0: number, from: number, to: number) {
     for (let i = from; i < to; i++) {
       const n = n0 + i;
       const seg = Math.floor(n / SEGMENT);

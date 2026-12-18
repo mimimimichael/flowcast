@@ -3,12 +3,12 @@
 //   node scripts/render.js [out.wav] [seconds] [isoTimeOrEpochMs|now] [paramString]
 //
 // Without a start time it renders "now", i.e. what the radio is playing.
-// A parameter string (see src/share.js) selects another station.
+// A parameter string (see src/share.ts) selects another station.
 
 import { writeFileSync } from 'node:fs';
-import { Engine } from '../src/engine.js';
-import { SR, EPOCH_MS } from '../src/constants.js';
-import { decodeParams } from '../src/share.js';
+import { Engine } from '../src/engine.ts';
+import { SR, EPOCH_MS } from '../src/constants.ts';
+import { decodeParams } from '../src/share.ts';
 
 const out = process.argv[2] || 'flowcast.wav';
 const seconds = Number(process.argv[3] || 30);

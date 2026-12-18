@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderRange, sha256 } from './helpers.js';
-import { SR } from '../src/constants.js';
-import { PRESETS } from '../src/presets.js';
-import { resolveParams } from '../src/schema.js';
+import { SR } from '../src/constants.ts';
+import { PRESETS } from '../src/presets.ts';
+import { resolveParams } from '../src/schema.ts';
 import { lufs, spectrum } from '../scripts/critic.js';
 
 const N0 = 987_654_321 * 1000 + 4321; // not on a chunk line

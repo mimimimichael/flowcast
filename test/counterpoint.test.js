@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveParams } from '../src/schema.js';
-import { compileScore } from '../src/score.js';
-import { PRESETS } from '../src/presets.js';
+import { resolveParams } from '../src/schema.ts';
+import { compileScore } from '../src/score.ts';
+import { PRESETS } from '../src/presets.ts';
 
 const station = name => {
   const p = resolveParams({ ...PRESETS.find(x => x.name === name), arrange: 0, variation: 0, drift: 0 });

@@ -6,16 +6,39 @@
 // [name, values, default] hold an index into `values`.
 //
 // resolveParams() snaps every value onto this grid. That makes a params
-// object and its shareable string (src/share.js) render bit-identically, and
+// object and its shareable string (src/share.ts) render bit-identically, and
 // it means every knob has a finite number of positions with a fixed effect.
 
-import { WAVE_NAMES, FILTER_NAMES } from './constants.js';
-import { PRESETS } from './presets.js';
-import { PATCHES, PATCH_NAMES, KIT_NAMES, SOUND_KNOBS, kitPatch, genPatch } from './patches.js';
-import { HARMONIES } from './harmony.js';
-import { BEATS } from './grooves.js';
+import { WAVE_NAMES, FILTER_NAMES } from './constants.ts';
+import { PRESETS } from './presets.ts';
+import { PATCHES, PATCH_NAMES, KIT_NAMES, SOUND_KNOBS, kitPatch, genPatch } from './patches.ts';
+import { HARMONIES } from './harmony.ts';
+import { BEATS } from './grooves.ts';
 
-export const SCALES = {
+/** A numeric knob: [name, lo, hi, div, default]; its value is a register r / div. */
+export type NumKnob = readonly [name: string, lo: number, hi: number, div: number, dflt: number];
+/** An enum knob: [name, values, default]; its register is an index into values. */
+export type EnumKnob = readonly [name: string, values: readonly KnobValue[], dflt: KnobValue];
+export type KnobDef = NumKnob | EnumKnob;
+export type KnobValue = number | string | boolean;
+
+type Widen<V> = V extends string ? string : V extends boolean ? boolean : V;
+type ValueOf<D> = D extends NumKnob ? number : D extends readonly [string, readonly (infer V)[], unknown] ? Widen<V> : never;
+type KnobObject<T extends readonly KnobDef[]> = { -readonly [D in T[number] as D[0]]: ValueOf<D> };
+
+/** A resolved channel: every channel knob on its grid. */
+export type Channel = KnobObject<typeof CHANNEL_KNOBS>;
+/** Resolved params: every knob on its grid (see resolveParams). */
+export type Params = KnobObject<typeof GLOBAL_KNOBS> & { seed: string; channels: Channel[] };
+/** What resolveParams accepts: any subset of the knobs, plus whatever else a preset carries. */
+export type ParamsInput = Partial<Omit<Params, 'seed' | 'channels'>> & {
+  seed?: string | number;
+  channels?: ChannelInput[];
+  [extra: string]: unknown;
+};
+export type ChannelInput = Partial<Channel> & { [extra: string]: unknown };
+
+export const SCALES: Record<string, number[]> = {
   major: [0, 2, 4, 5, 7, 9, 11],
   minor: [0, 2, 3, 5, 7, 8, 10],
   dorian: [0, 2, 3, 5, 7, 9, 10],
@@ -44,7 +67,7 @@ export const FORMS = ['A', 'AB', 'AABA', 'AABB', 'ABAC', 'AAAB', 'ABCD', 'ABAB']
 
 // Arpeggio tables in semitones. 'chord' and 'chord7' follow the scale and
 // the current chord (stacked thirds on the note's scale degree).
-export const ARPS = {
+export const ARPS: Record<string, number[] | 'chord' | 'chord7' | null> = {
   off: null,
   chord: 'chord',
   chord7: 'chord7',
@@ -61,7 +84,7 @@ export const ARPS = {
 
 // Fixed 16-row rhythm grids ('x' = hit). 'euclid' (the default) uses
 // `pulses` over `steps` instead. `rotate` shifts either.
-export const RHYTHMS = {
+export const RHYTHMS: Record<string, string | null> = {
   euclid: null,
   four: 'x...x...x...x...',
   backbeat: '....x.......x...',
@@ -87,7 +110,7 @@ export const RHYTHMS = {
 // Append-only (enum registers). clap, ohat (open hat) and perc are drum roles.
 export const ROLES = ['kick', 'snare', 'hat', 'bass', 'lead', 'arp', 'pad', 'clap', 'ohat', 'perc'];
 export const PATCH_CHOICES = ['custom', 'kit', 'gen', ...PATCH_NAMES];
-const BOOL = [false, true];
+const BOOL = [false, true] as const;
 
 export const GLOBAL_KNOBS = [
   ['bpm', 40, 240, 1, 124],
@@ -135,7 +158,7 @@ export const GLOBAL_KNOBS = [
   ['polish', BOOL, true],
   // appended in format 15: the planner
   ['plan', BOOL, true],
-];
+] as const satisfies readonly KnobDef[];
 
 export const CHANNEL_KNOBS = [
   // pattern
@@ -215,92 +238,92 @@ export const CHANNEL_KNOBS = [
   ['motion', 0, 1, 100, 0],
   ['grit', 0, 1, 100, 0],
   ['wet', 0, 1, 100, 0],
-];
+] as const satisfies readonly KnobDef[];
 
 export const MAX_CHANNELS = 8;
 
-export const isEnum = def => Array.isArray(def[1]);
+export const isEnum = (def: KnobDef): def is EnumKnob => Array.isArray(def[1]);
 
 /** Snap a value onto the knob's grid (default when missing or invalid). */
-export function quantize(def, v) {
-  if (isEnum(def)) return def[1].includes(v) ? v : def[2];
+export function quantize(def: KnobDef, v: unknown): KnobValue {
+  if (isEnum(def)) return def[1].includes(v as KnobValue) ? (v as KnobValue) : def[2];
   const [, lo, hi, div, dflt] = def;
   if (typeof v === 'boolean') v = +v;
   if (typeof v !== 'number' || !Number.isFinite(v)) v = dflt;
-  return Math.round((v < lo ? lo : v > hi ? hi : v) * div) / div;
+  return Math.round(((v as number) < lo ? lo : (v as number) > hi ? hi : (v as number)) * div) / div;
 }
 
 /** Integer register value of a (quantized) knob value, counted from 0. */
-export function toRegister(def, v) {
-  return isEnum(def) ? def[1].indexOf(v) : Math.round(v * def[3]) - Math.round(def[1] * def[3]);
+export function toRegister(def: KnobDef, v: KnobValue): number {
+  return isEnum(def) ? def[1].indexOf(v) : Math.round((v as number) * def[3]) - Math.round(def[1] * def[3]);
 }
 
 /** Inverse of toRegister. */
-export function fromRegister(def, r) {
+export function fromRegister(def: KnobDef, r: number): KnobValue {
   return isEnum(def) ? def[1][r] : (r + Math.round(def[1] * def[3])) / def[3];
 }
 
 /** Number of positions of a knob. */
-export function registerCount(def) {
+export function registerCount(def: KnobDef): number {
   return isEnum(def) ? def[1].length : Math.round(def[2] * def[3]) - Math.round(def[1] * def[3]) + 1;
 }
 
-export const KNOB = Object.fromEntries([...GLOBAL_KNOBS, ...CHANNEL_KNOBS].map(d => [d[0], d]));
-const SOUND = new Set(SOUND_KNOBS);
+export const KNOB: Record<string, KnobDef> = Object.fromEntries([...GLOBAL_KNOBS, ...CHANNEL_KNOBS].map(d => [d[0], d]));
+const SOUND = new Set<string>(SOUND_KNOBS);
 
 /** Sound knob values of a channel's patch ({} for 'custom'). */
-export function patchValues(patch, role, patchSeed, kit) {
+export function patchValues(patch: string, role: string, patchSeed: number, kit: string): Record<string, KnobValue> {
   if (patch === 'kit') patch = kitPatch(kit, role);
   else if (patch === 'gen') return genPatch(role, patchSeed);
   return PATCHES[patch] || {};
 }
 
 // Layers, top wins: the channel's own values, its patch, knob defaults.
-function resolveChannel(c = {}, kit) {
-  const r = {};
+function resolveChannel(c: ChannelInput = {}, kit: string): Channel {
+  const r: Record<string, KnobValue> = {};
   for (const k of ['role', 'patch', 'patchSeed']) r[k] = quantize(KNOB[k], c[k]);
-  const pv = patchValues(r.patch, r.role, r.patchSeed, kit);
+  const pv = patchValues(r.patch as string, r.role as string, r.patchSeed as number, kit);
   for (const def of CHANNEL_KNOBS) {
     const k = def[0];
     if (!(k in r)) r[k] = quantize(def, c[k] !== undefined ? c[k] : pv[k]);
   }
   // keep knob order stable
-  const o = {};
+  const o: Record<string, KnobValue> = {};
   for (const def of CHANNEL_KNOBS) o[def[0]] = r[def[0]];
-  return o;
+  return o as Channel;
 }
 
 /** Fill in defaults and snap every knob onto its grid. Idempotent. */
-export function resolveParams(p = {}) {
-  const r = { seed: String(p.seed ?? PRESETS[0].seed) };
+export function resolveParams(p: ParamsInput = {}): Params {
+  const r: Record<string, unknown> = { seed: String(p.seed ?? PRESETS[0].seed) };
   for (const def of GLOBAL_KNOBS) r[def[0]] = quantize(def, p[def[0]]);
-  const chans = Array.isArray(p.channels) ? p.channels : PRESETS[0].channels;
-  r.channels = chans.slice(0, MAX_CHANNELS).map(c => resolveChannel(c, r.kit));
-  return r;
+  const chans: ChannelInput[] = Array.isArray(p.channels) ? p.channels : PRESETS[0].channels;
+  r.channels = chans.slice(0, MAX_CHANNELS).map(c => resolveChannel(c, r.kit as string));
+  return r as Params;
 }
 
 /**
  * Load a channel's patch: drop its sound knobs so the patch's values (or
  * defaults) apply again. A 'custom' channel keeps its values.
  */
-export function reloadChannel(c, kit) {
+export function reloadChannel(c: ChannelInput, kit: string): Channel {
   if (c.patch === 'custom') return resolveChannel(c, kit);
-  const o = {};
+  const o: ChannelInput = {};
   for (const k in c) if (!SOUND.has(k)) o[k] = c[k];
   return resolveChannel(o, kit);
 }
 
 /** Params with channel `ch` switched to another patch (or role, or patchSeed). */
-export function setPatch(params, ch, patch, extra = {}) {
+export function setPatch(params: ParamsInput, ch: number, patch: string, extra: ChannelInput = {}): Params {
   const p = resolveParams(params);
   p.channels[ch] = reloadChannel({ ...p.channels[ch], patch, ...extra }, p.kit);
   return p;
 }
 
 /** Params with another kit: every channel on patch 'kit' loads its new instrument. */
-export function setKit(params, kit) {
+export function setKit(params: ParamsInput, kit: string): Params {
   const p = resolveParams(params);
-  p.kit = quantize(KNOB.kit, kit);
+  p.kit = quantize(KNOB.kit, kit) as string;
   p.channels = p.channels.map(c => (c.patch === 'kit' ? reloadChannel(c, p.kit) : c));
   return p;
 }
