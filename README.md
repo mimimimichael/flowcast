@@ -42,7 +42,9 @@ fingerprint panel (under *expert*) shows a checksum for every second of
 audio; matching checksums mean bit-identical output.
 
 The main view is built around the Artist: the display leads with the genre
-(the arrows step through them, a tap opens the picker, one column per family),
+(the arrows step through the styles, a tap opens the picker: one column per
+genre family, each style with its tempo and a line on how it sounds; *in style*
+and *in family* roll a new station inside either),
 then says what the Artist plays now, what comes next and when the next track starts; below sit the station
 (seed, home key and tempo), how much the Artist moves (steady, live,
 restless), the kit (a new kit for the genre, leaned by era, warmth and
