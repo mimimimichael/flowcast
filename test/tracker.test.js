@@ -69,13 +69,15 @@ const rowsOf = (score, from, n) => Array.from({ length: n }, (_, k) => JSON.stri
 
 test('variation 0 repeats a pattern exactly, variation 1 does not', () => {
   // form A, one pattern per section: every section of a theme plays the same pattern
-  const base = { ...DEFAULT_PARAMS, drift: 0, form: 'A', patternBars: 2, sectionBars: 2, evolve: 4, progression: 4,
+  const base = { ...DEFAULT_PARAMS, drift: 0, form: 'A', patternBars: 2, sectionBars: 2, evolve: 4, progression: 4, arrange: 0, phrase: false,
     channels: DEFAULT_PARAMS.channels.map(c => ({ ...c, presence: 1, fill: 0 })) };
+  // the 4-bar progression runs on across the 2-bar sections, so the material
+  // repeats with the progression, 4 bars (64 rows) later
   const start = 16 * 8 * 100; // theme boundary (8 bars of 16 rows per theme)
   const loop = compileScore({ ...base, variation: 0 });
-  assert.deepEqual(rowsOf(loop, start, 32), rowsOf(loop, start + 32, 32));
+  assert.deepEqual(rowsOf(loop, start, 32), rowsOf(loop, start + 64, 32));
   const vary = compileScore({ ...base, variation: 1 });
-  assert.notDeepEqual(rowsOf(vary, start, 32), rowsOf(vary, start + 32, 32));
+  assert.notDeepEqual(rowsOf(vary, start, 32), rowsOf(vary, start + 64, 32));
 });
 
 test('euclidean rhythm places pulses evenly', () => {
@@ -164,4 +166,17 @@ test('phrase grammar: the critic finds repetition and changes on the grid', asyn
   assert.ok(avg('offGrid4') <= 0.1, `offGrid4 ${avg('offGrid4')}`);
   const free = list.map(p => scoreMetrics({ ...p, phrase: false }, 2));
   assert.ok(free.reduce((s, x) => s + x.rep8, 0) / free.length < avg('rep8') - 0.2, 'the grammar is what repeats');
+});
+
+test('a progression longer than a section plays to its end', () => {
+  // 16 bars of chords (8 units of 2 bars) in 8-bar sections: every chord is heard
+  const p = { ...DEFAULT_PARAMS, drift: 0, sectionBars: 8, chordBars: 2, evolve: 4, conduct: 0, progression: -1, harmony: 'trance', scale: 'minor' };
+  const sc = compileScore(p);
+  for (let theme = 0; theme < 6; theme++) {
+    const bar0 = theme * 4 * 8;
+    const prog = sc.context(bar0 * 16).h.prog;
+    const heard = new Set();
+    for (let b = 0; b < 32; b++) heard.add(sc.context((bar0 + b) * 16).chord);
+    assert.equal(heard.size, prog.chords.length, `theme ${theme}: ${heard.size} of ${prog.chords.length} chords`);
+  }
 });
