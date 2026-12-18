@@ -85,3 +85,14 @@ test('presets differ from each other', SLOW, () => {
   const hashes = PRESETS.map(p => { const r = renderRange(resolveParams(p), N0, SR / 2); return sha256(r.L, r.R); });
   assert.equal(new Set(hashes).size, PRESETS.length);
 });
+
+test('old knob names still load: groove (number) is feel, beat is groove', () => {
+  const old = resolveParams({ groove: 0.4, beat: 'house' });
+  assert.equal(old.feel, 0.4);
+  assert.equal(old.groove, 'house');
+  assert.equal(old.beat, undefined);
+  const now = resolveParams({ feel: 0.4, groove: 'house' });
+  assert.deepEqual(old, now);
+  assert.deepEqual(resolveParams(now), now);
+  assert.equal(resolveParams({ groove: 0.7 }).groove, 'off');
+});

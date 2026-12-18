@@ -252,7 +252,7 @@ chord root. Arps play the chord's own tones (7ths and 9ths included).
 
 `src/grooves.ts` holds one-bar grooves per palette: a line per role (`X`
 accent, `x` hit, `o` ghost for drums; chord members `0` `3` `5` `7` `8`
-with `-` holds for the bass). With `beat` set, a theme picks a groove by
+with `-` holds for the bass). With `groove` set, a theme picks a groove by
 hash and pattern letters after A take the next ones. A part's density still
 adds a few extra hits on top (at 30 %).
 
@@ -278,7 +278,7 @@ theme group (`HOOK_THEMES` themes), so the same hook returns over several
 chord progressions. All of it is still a pure function of (seed, part,
 theme, letter).
 
-With `groove`, velocities get a per-role accent table, snare patterns get
+With `feel`, velocities get a per-role accent table, snare patterns get
 ghost notes, and some roles are delayed by a few milliseconds. Delays are
 never negative and are shorter than the shortest row minus the largest
 swing, so steps stay in order; within a step, events are sorted by start

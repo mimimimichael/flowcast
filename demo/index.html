@@ -261,7 +261,7 @@
           <button id="reset" class="touch" title="Back to the station's default settings"><span class="led"></span>reset</button>
         </div>
         <label class="pick"><span class="lbl">genre</span><span class="dmsel"><canvas class="dm"></canvas><select id="preset" title="Genre or preset"></select></span></label>
-        <label class="pick"><span class="lbl">kit</span><span class="dmsel"><canvas class="dm"></canvas><select id="kit" title="Kit: swaps the instruments of every channel set to patch 'kit'"></select></span></label>
+        <label class="pick"><span class="lbl">kit</span><span class="dmsel"><canvas class="dm"></canvas><select id="kit" title="Kit: swaps the patches of every part set to patch 'kit'"></select></span></label>
       </div>
     </div>
   </section></div>
@@ -272,7 +272,7 @@
       <div id="drums"></div>
     </section>
     <section class="sec">
-      <h2>parts <small>an instrument per musical job</small></h2>
+      <h2>parts <small>a patch per musical job</small></h2>
       <div id="parts" class="parts"></div>
     </section>
     <section class="sec">
@@ -646,8 +646,8 @@ function faders(root) {
 }
 
 // ---- knobs: generated from the schema ----------------------------------------
-const GROUPS = { role: 'instrument', on: 'pattern', octave: 'pitch', wave: 'oscillator', attack: 'envelope', filter: 'filter', drive: 'drive & lo-fi', level: 'mix & echo' };
-// Table order: the instrument first, new synthesis knobs next to their kin.
+const GROUPS = { role: 'patch', on: 'pattern', octave: 'pitch', wave: 'oscillator', attack: 'envelope', filter: 'filter', drive: 'drive & lo-fi', level: 'mix & echo' };
+// Table order: the patch first, new synthesis knobs next to their kin.
 const ORDER = ['role', 'patch', 'patchSeed', 'gain', 'on', 'rhythm', 'pulses', 'steps', 'rotate', 'density', 'presence', 'fill', 'gate', 'mono', 'range', 'leap',
   'octave', 'note', 'detune', 'arp', 'arpDir', 'arpSpeed', 'glide', 'glideTime', 'vibDepth', 'vibRate', 'vibDelay', 'pitchAmt', 'pitchDecay',
   'wave', 'pw', 'pwmDepth', 'pwmRate', 'unison', 'spread', 'sub', 'noise', 'fmRatio', 'fmAmt',
@@ -680,12 +680,12 @@ const PAD_NAMES = { kick: 'kick', snare: 'snare', clap: 'clap', hat: 'closed hat
 const MACROS = [['bright', 'Tone'], ['motion', 'Motion'], ['grit', 'Grit'], ['wet', 'Space']];
 const ROLE_COLORS = { bass: 'var(--red)', lead: 'var(--orange)', arp: 'var(--yellow)', pad: '#4f7fb8' };
 const KNOB = Object.fromEntries(CHANNEL_KNOBS.map(d => [d[0], d]));
-// An instrument picker: the categories that suit the role first, then the rest.
-function instrumentSelect(c, i) {
+// A patch picker: the categories that suit the role first, then the rest.
+function patchSelect(c, i) {
   const own = ROLE_CATEGORIES[c.role] || [];
   const cats = DRUM_ROLES[c.role] ? [...own, ...PADS.filter(x => !own.includes(x))] : [...own, ...CATEGORIES.filter(x => !own.includes(x))];
   const opt = n => `<option value="${n}" ${n === c.patch ? 'selected' : ''}>${n}</option>`;
-  return `<div class="window"><span class="dmsel"><canvas class="dm"></canvas><select data-patch="${i}" aria-label="instrument"><option value="kit" ${c.patch === 'kit' ? 'selected' : ''}>kit: ${KITS.find(k => k.name === params.kit)[c.role] || '-'}</option>` +
+  return `<div class="window"><span class="dmsel"><canvas class="dm"></canvas><select data-patch="${i}" aria-label="patch"><option value="kit" ${c.patch === 'kit' ? 'selected' : ''}>kit: ${KITS.find(k => k.name === params.kit)[c.role] || '-'}</option>` +
     cats.map(cat => `<optgroup label="${cat}${own.includes(cat) ? '' : ' (other)'}">${patchesIn(cat).map(opt).join('')}</optgroup>`).join('') +
     (c.patch === 'gen' || c.patch === 'custom' ? opt(c.patch) : '') + '</select></span></div>';
 }
@@ -699,12 +699,12 @@ function renderTracks() {
   params.channels.forEach((c, i) => {
     if (DRUM_ROLES[c.role]) {
       drums += `<div class="strip ${c.on ? '' : 'off'}"><div class="head"><input type="checkbox" data-on="${i}" ${c.on ? 'checked' : ''} aria-label="on">${PAD_NAMES[c.role]}</div>` +
-        `${instrumentSelect(c, i)}${control(KNOB.rhythm, c.rhythm, `data-ch="${i}" data-name="rhythm" aria-label="rhythm"`)}` +
+        `${patchSelect(c, i)}${control(KNOB.rhythm, c.rhythm, `data-ch="${i}" data-name="rhythm" aria-label="rhythm"`)}` +
         `<div class="knob-row">${knob('level', 'Level', c, i)}${knob('bright', 'Tone', c, i)}${knob('wet', 'Space', c, i)}</div></div>`;
     } else {
       parts += `<div class="part ${c.on ? '' : 'off'}"><div class="head"><input type="checkbox" data-on="${i}" ${c.on ? 'checked' : ''} aria-label="on">part ${i + 1} <em>${c.role}</em>` +
         `<span class="tag" style="background:${ROLE_COLORS[c.role] || 'var(--ink-dim)'}"></span></div>` +
-        instrumentSelect(c, i) + `<div class="knob-row">${knob('level', 'Level', c, i)}${MACROS.map(([n, l]) => knob(n, l, c, i)).join('')}</div></div>`;
+        patchSelect(c, i) + `<div class="knob-row">${knob('level', 'Level', c, i)}${MACROS.map(([n, l]) => knob(n, l, c, i)).join('')}</div></div>`;
     }
   });
   $('drums').innerHTML = drums || '<div class="hint">no drums in this station</div>';
@@ -732,8 +732,8 @@ function renderTracks() {
 const GLOBAL_GROUPS = [
   ['Drift: change as a constant', ['drift', 'driftRate', 'swapRate', 'tempoDrift']],
   ['Tempo & key', ['bpm', 'key', 'scale', 'swing', 'ticks']],
-  ['Conductor', ['conduct', 'plan', 'phrase', 'arrange', 'motif', 'groove', 'density', 'variation', 'evolve']],
-  ['Song', ['form', 'composer', 'harmony', 'beat', 'progression', 'patternBars', 'sectionBars', 'chordBars']],
+  ['Conductor', ['conduct', 'plan', 'phrase', 'arrange', 'motif', 'feel', 'density', 'variation', 'evolve']],
+  ['Song', ['form', 'composer', 'harmony', 'groove', 'progression', 'patternBars', 'sectionBars', 'chordBars']],
   ['Mix', ['master', 'mix', 'polish', 'space', 'duck', 'duckTime']],
 ];
 const HIDDEN_GLOBALS = ['kit']; // on the transport panel
@@ -780,7 +780,7 @@ function renderControls() {
   faders(gl);
 
   const t = $('channels');
-  let html = `<tr><th></th>${params.channels.map((c, i) => `<th>ch ${i + 1}</th>`).join('')}</tr>`;
+  let html = `<tr><th></th>${params.channels.map((c, i) => `<th>part ${i + 1}</th>`).join('')}</tr>`;
   KNOB_ORDER.forEach(k => {
     const def = CHANNEL_KNOBS[k];
     if (GROUPS[def[0]]) html += `<tr><td class="grp" colspan="${params.channels.length + 1}">${GROUPS[def[0]]}</td></tr>`;
@@ -792,7 +792,7 @@ function renderControls() {
     el.oninput = () => {
       const c = params.channels[el.dataset.c];
       if (LOADS.includes(def[0])) {
-        // loading an instrument resets the sound knobs to the patch
+        // loading a patch resets the sound knobs to the patch
         params = setPatch(params, +el.dataset.c, def[0] === 'patch' ? readControl(def, el) : c.patch, { [def[0]]: readControl(def, el) });
         apply(true);
         renderControls();

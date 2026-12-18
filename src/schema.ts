@@ -13,7 +13,7 @@ import { WAVE_NAMES, FILTER_NAMES } from './constants.ts';
 import { PRESETS } from './presets.ts';
 import { PATCHES, PATCH_NAMES, KIT_NAMES, SOUND_KNOBS, kitPatch, genPatch } from './patches.ts';
 import { HARMONIES } from './harmony.ts';
-import { BEATS } from './grooves.ts';
+import { GROOVE_PALETTES } from './grooves.ts';
 
 /** A numeric knob: [name, lo, hi, div, default]; its value is a register r / div. */
 export type NumKnob = readonly [name: string, lo: number, hi: number, div: number, dflt: number];
@@ -133,14 +133,14 @@ export const GLOBAL_KNOBS = [
   ['arrange', 0, 1, 100, 1],
   ['duck', 0, 1, 100, 0],
   ['duckTime', 0.05, 1, 100, 0.25],
-  // appended in format 4: motifs and groove
+  // appended in format 4: motifs and feel (was `groove`; the register keeps its place)
   ['motif', 0, 1, 100, 1],
-  ['groove', 0, 1, 100, 1],
+  ['feel', 0, 1, 100, 1],
   // appended in format 5: theory composer and harmony library
   ['composer', ['tracker', 'theory'], 'theory'],
   ['harmony', HARMONIES, 'auto'],
-  // appended in format 6: groove library
-  ['beat', BEATS, 'off'],
+  // appended in format 6: groove library (was `beat`; the register keeps its place)
+  ['groove', GROOVE_PALETTES, 'off'],
   // appended in format 7: studio mix and reverb
   ['mix', ['raw', 'studio'], 'studio'],
   ['space', 0, 1, 100, 0.4],
@@ -296,8 +296,27 @@ function resolveChannel(c: ChannelInput = {}, kit: string): Channel {
   return o as Channel;
 }
 
+/**
+ * Old knob names, still accepted: `groove` as a number was the feel knob,
+ * `beat` was the groove library. A string `groove` is already the new knob.
+ */
+function renamed(p: ParamsInput): ParamsInput {
+  if (p.beat === undefined && (p.groove === undefined || typeof p.groove === 'string')) return p;
+  const o: ParamsInput = { ...p };
+  if (o.groove !== undefined && typeof o.groove !== 'string') {
+    if (o.feel === undefined) o.feel = o.groove as unknown as number;
+    delete o.groove;
+  }
+  if (o.beat !== undefined) {
+    if (o.groove === undefined) o.groove = o.beat as string;
+    delete o.beat;
+  }
+  return o;
+}
+
 /** Fill in defaults and snap every knob onto its grid. Idempotent. */
 export function resolveParams(p: ParamsInput = {}): Params {
+  p = renamed(p);
   const r: Record<string, unknown> = { seed: String(p.seed ?? PRESETS[0].seed) };
   for (const def of GLOBAL_KNOBS) r[def[0]] = quantize(def, p[def[0]]);
   const chans: ChannelInput[] = Array.isArray(p.channels) ? p.channels : PRESETS[0].channels;

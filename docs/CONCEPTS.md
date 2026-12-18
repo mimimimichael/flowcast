@@ -54,9 +54,9 @@ a late joiner never heard it. In return it knows the future. So:
 | --- | --- | --- | --- | --- |
 | **Curator** | station | genre, kit, scale, tempo, which patches fit together | `shuffle.ts`, `presets.ts`, `match.ts`, `fit.ts` | `seed`, preset, `kit`, `patch` |
 | **Planner** | set, track | tracks of two arcs; key, tempo and patch swaps per track; the change budget | `score.ts` (`plan`, `trackKey`) | `plan`, `tempoDrift`, `swapRate` |
-| **Conductor** | arc | the arc plan: where breakdown and drops sit, which parts join in which order, key lift | `score.ts` (`planOf`) | `conduct` |
+| **Conductor** | arc | the arc plan: where breakdown and drops sit, which parts join in which order, key lift | `score.ts` (`arcPlanOf`) | `conduct` |
 | **Arranger** | section | section kinds, energy, build-up devices | `score.ts` (`kind`, `arrangement`, `riserSpec`) | `arrange`, `sectionBars` |
-| **Composer** | theme | progression, chord scales, voicings, melody, cells and hook, grooves | `harmony.ts`, `melody.ts`, `grooves.ts`, `score.ts` | `composer`, `harmony`, `beat`, `motif`, `groove`, `evolve`, `form`, `patternBars` |
+| **Composer** | theme | progression, chord scales, voicings, melody, cells and hook, grooves | `harmony.ts`, `melody.ts`, `grooves.ts`, `score.ts` | `composer`, `harmony`, `groove`, `motif`, `feel`, `evolve`, `form`, `patternBars` |
 | **Performer** | phrase, bar | turnarounds, mute jams, mutations, the foreground part, wandering macros | `score.ts` (`wander`, `macrosAt`, `jamMuted`, `phraseMove`, `foreground`) | `drift`, `driftRate`, `phrase`, `variation` |
 | **Ear** (offline) | corpus | how produced and how balanced the stream is; never runs in the stream | `scripts/critic.js`, `scripts/fit.js` | none |
 
@@ -108,14 +108,14 @@ refers to them by index. (Planned; not in the code yet.)
 | Term | Meaning |
 | --- | --- |
 | **progression** | chords as roman numerals |
-| **palette** | a named group of progressions, grooves or melodies (`harmony`, `beat`). Replaces the loose use of "style" |
+| **palette** | a named group of progressions, grooves or melodies (`harmony`, `groove`). Replaces the loose use of "style" |
 | **chord scale** | the scale a line moves on under one chord |
 | **voicing** | the notes of a chord as pads and stabs play it |
 | **line** | the notes one part plays across a pattern |
 | **cell** | a motif unit: half a pattern, at most a bar |
 | **hook** | pattern A's cell, returning across themes |
-| **groove** | a one-bar drum or bass line from the groove library |
-| **feel** | accents, ghost notes and micro-timing (today the `groove` knob) |
+| **groove** | a one-bar drum or bass line from the groove library; the `groove` knob picks its palette |
+| **feel** | accents, ghost notes and micro-timing (the `feel` knob) |
 | **turnaround** | the varied 4th and 8th bar of a phrase |
 | **riser**, **roll** | build-up devices |
 
@@ -172,16 +172,14 @@ Plans have tension, sections have energy.
 | arrangement (for the whole structure) | **arrangement** means section kinds only |
 | stream (for the worker's chunks) | **render-ahead** |
 
-## Planned code renames
+## Renamed knobs
 
-Decided, not done yet. Knob renames keep the old name as an alias in the
-schema, so every share string still loads and the golden renders stay bit
-for bit.
+Share strings store knobs by position, so they never saw the old names.
+`resolveParams` still accepts the old names in a params object: a number
+under `groove` is the feel, and `beat` is the groove palette.
 
-| Today | Becomes |
+| Old | New |
 | --- | --- |
-| knob `groove` | `feel` |
+| knob `groove` (0..1) | `feel` |
 | knob `beat` | `groove` |
 | `planOf(arc)` | `arcPlanOf(arc)` |
-| demo label "instrument" | "patch" |
-| demo label "channel" | "part" |

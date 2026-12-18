@@ -54,7 +54,7 @@ export function genreOf(params: ParamsInput): number {
     let s = 0;
     for (const k in q) if (k !== 'channels' && q[k as keyof Params] === p[k as keyof Params]) s += 1;
     if (q.harmony === p.harmony) s += 2;
-    if (q.beat === p.beat) s += 2;
+    if (q.groove === p.groove) s += 2;
     if (q.kit === p.kit) s += 2;
     if (p.bpm >= g.bpmRange[0] && p.bpm <= g.bpmRange[1]) s += 3;
     if (g.scales.includes(p.scale)) s += 1;

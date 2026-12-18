@@ -10,7 +10,7 @@ const FAR = 16 * 200_000;
 
 test('micro-timing keeps late joins and block sizes bit-exact, even at extreme tempo and swing', () => {
   const p = resolveParams({
-    ...PRESETS.find(x => x.name === 'uk garage'), bpm: 240, swing: 0.75, groove: 1,
+    ...PRESETS.find(x => x.name === 'uk garage'), bpm: 240, swing: 0.75, feel: 1,
   });
   const n0 = compileScore(p).stepStart(FAR) + 1234;
   const total = 3 * SR;
@@ -51,10 +51,10 @@ test('the lead plays a hook that comes back in the next theme', () => {
   assert.ok(same >= half - 4, r);
 });
 
-test('snares get ghost notes and accents with groove, none without', () => {
+test('snares get ghost notes and accents with feel, none without', () => {
   const base = { bpm: 120, arrange: 0, channels: [{ role: 'snare', patch: 'kit', rhythm: 'backbeat', density: 0 }] };
-  const vels = groove => {
-    const score = compileScore({ ...base, groove });
+  const vels = feel => {
+    const score = compileScore({ ...base, feel });
     const v = new Set();
     for (let s = FAR; s < FAR + 256; s++) for (const c of [score.cells(s)[0]]) if (Array.isArray(c)) for (const n of c) v.add(n.vel);
     return v;

@@ -37,7 +37,7 @@ test('the studio mix is wider and louder than the raw mix', () => {
 
 test('strings from older formats play with the current engine', () => {
   const p = decodeParams('AhQACA');
-  for (const k of ['mix', 'composer', 'beat', 'arrange', 'conduct']) assert.notEqual(p[k], undefined, k);
+  for (const k of ['mix', 'composer', 'groove', 'arrange', 'conduct']) assert.notEqual(p[k], undefined, k);
   assert.equal(p.mix, 'studio');
   assert.equal(p.composer, 'theory');
 });
