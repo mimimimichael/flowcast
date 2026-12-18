@@ -26,15 +26,15 @@ test('density layers the bass, lead and pad, at the same power', () => {
 test('layer off, octave and a patch name', () => {
   let p = resolveParams({ ...PRESETS.find(x => x.name === 'nu disco'), conduct: 0, dense: false });
   const lead = p.channels.findIndex(c => c.role === 'lead');
-  const n = events(p).length;
-  const off = events({ ...p, dense: true, channels: p.channels.map(c => ({ ...c, layer: 'off' })) });
+  const n = events(p, 32).length;
+  const off = events({ ...p, dense: true, channels: p.channels.map(c => ({ ...c, layer: 'off' })) }, 32);
   assert.equal(off.length, n, 'off everywhere is no layer at all');
   p = setPatch(p, lead, p.channels[lead].patch, { layer: 'octave' });
-  const oct = events(p);
+  const oct = events(p, 32);
   assert.ok(oct.length > n, 'octave adds the lead an octave up');
   const withPatch = setPatch(p, lead, p.channels[lead].patch, { layer: 'trumpet' });
   assert.equal(withPatch.channels[lead].layer, 'trumpet');
-  assert.ok(events(withPatch).some(e => e.spec.wave === 12), 'the trumpet plays along');
+  assert.ok(events(withPatch, 32).some(e => e.spec.wave === 12), 'the trumpet plays along');
 });
 
 test('the layer knob survives a shared string', () => {

@@ -27,7 +27,8 @@ test('colour: a late joiner hears exactly the same chorus, phaser, room and pre-
 
 test('colour: the chorus widens the pads, the phaser the arps', SLOW, () => {
   for (const [name, role] of [['night drive', 'pad'], ['chillwave', 'arp']]) {
-    const p = solo({ ...preset(name), polish: false, space: 0 }, role);
+    // conduct 0: the home patch (an arc may swap the pad to a unison patch, which gets no chorus)
+    const p = solo({ ...preset(name), polish: false, space: 0, conduct: 0 }, role);
     const on = renderRange(p, N0, 4 * SR), off = renderRange({ ...p, fx: false }, N0, 4 * SR);
     assert.ok(spectrum(on.L, on.R).corrHigh < spectrum(off.L, off.R).corrHigh - 0.05, `${name} ${role} wider`);
   }
