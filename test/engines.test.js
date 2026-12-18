@@ -39,8 +39,8 @@ const base = () => ({
   eqHp: 0, eqPres: 0, eqMud: 0, haas: 0, drive: 0, warm: 0, crush: 0, hold: 1, noise: 0, sub: 0, unison: 1,
 });
 
-test('engines: tine and blown voices are in tune and finite', () => {
-  for (const [wave, models] of [[WAVE.TINE, 3], [WAVE.BLOWN, 3]]) {
+test('engines: tine, blown, bowed, brass, sung and piano voices are in tune and finite', () => {
+  for (const [wave, models] of [[WAVE.TINE, 3], [WAVE.BLOWN, 3], [WAVE.BOWED, 4], [WAVE.BRASS, 4], [WAVE.VOICE, 4], [WAVE.PIANO, 4]]) {
     for (let model = 0; model < models; model++) {
       for (const freq of [110, 440, 1046.5]) {
         const y = play({ ...base(), wave, model, tone: 0.6, freq });

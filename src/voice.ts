@@ -7,7 +7,7 @@
 // halfway through a note.
 
 import { SR, WAVE, FILTER } from './constants.ts';
-import { PI, TAU, dsin, dcos, dtan, dexp2, decayCoef, clamp, softclip } from './math.ts';
+import { PI, TAU, dsin, tsin, tsin01, dcos, dtan, dexp2, decayCoef, clamp, softclip } from './math.ts';
 
 /**
  * Everything a voice needs to play one note, resolved by the score: a pure
@@ -128,6 +128,58 @@ const BODIES = [
   [[230, 0.6], [520, 0.6], [1150, 0.4]],
   [[58, 1], [112, 0.7], [230, 0.4]],
 ];
+// Bowed strings (`wave: 'bowed'`, picked by `model`): players, their spread
+// in cents, and the body's resonances [Hz, gain] (the main air and wood
+// modes and the bridge hill of a violin, a cello, and a section on violin
+// bodies).
+export const BOWED_MODELS: [string, number, number, number[][]][] = [
+  ['violin', 1, 0, [[280, 1], [460, 0.8], [1050, 0.6], [2700, 0.5]]],
+  ['cello', 1, 0, [[100, 1], [205, 0.8], [440, 0.6], [1250, 0.4]]],
+  ['section', 3, 9, [[280, 1], [460, 0.8], [1050, 0.6], [2700, 0.45]]],
+  ['low section', 3, 7, [[100, 1], [205, 0.8], [440, 0.6], [1250, 0.4]]],
+];
+// Brass (`wave: 'brass'`, picked by `model`): players, spread in cents, the
+// bell's resonances [Hz, gain], and the most FM index the lips reach.
+export const BRASS_MODELS: [string, number, number, number[][], number][] = [
+  ['trumpet', 1, 0, [[1250, 1], [2600, 0.6]], 5],
+  ['trombone', 1, 0, [[550, 1], [1150, 0.6]], 4],
+  ['section', 3, 7, [[900, 1], [2000, 0.6]], 4.5],
+  ['muted', 1, 0, [[1500, 1.6], [3000, 0.4]], 3],
+];
+const INV_TAU_V = 0.15915494309189535; // 1 / (2 pi): the FM index in cycles
+const LIP_TIME = 0.03; // seconds for the lips to follow the breath
+const SCOOP = -0.6; // semitones the note starts below
+const SCOOP_TIME = 0.035; // seconds
+const BLAT = 0.25; // noise at the onset
+const BRASS_BODY = 1.5;
+// Voices (`wave: 'voice'`, picked by `model`): singers, their spread in
+// cents, breath (aspiration noise while the glottis is open) and the open
+// quotient (share of the cycle the folds are apart). The source is the
+// derivative of a Rosenberg glottal pulse, shaped by the formant filter.
+export const VOICE_MODELS: [string, number, number, number, number][] = [
+  ['solo', 1, 0, 0.04, 0.6],
+  ['ensemble', 4, 12, 0.06, 0.6],
+  ['breathy', 1, 0, 0.3, 0.75],
+  ['low ensemble', 4, 9, 0.05, 0.5],
+];
+// Acoustic pianos (`wave: 'piano'`, picked by `model`): the string's
+// stiffness (inharmonicity B at middle C), the detune in cents between the
+// strings of a note, where the hammer strikes (as a share of the string,
+// which silences every partial at a multiple of its inverse), and the
+// soundboard's resonances [Hz, gain].
+export const PIANO_MODELS: [string, number, number, number, number[][]][] = [
+  ['grand', 0.0004, 1.2, 1 / 8, [[110, 0.8], [240, 0.6], [560, 0.5], [1400, 0.3]]],
+  ['upright', 0.0008, 2.5, 1 / 7, [[150, 0.9], [330, 0.7], [800, 0.4], [1900, 0.25]]],
+  ['honky tonk', 0.0006, 14, 1 / 8, [[150, 0.9], [330, 0.7], [800, 0.4], [1900, 0.25]]],
+  ['felt', 0.0004, 1, 1 / 9, [[110, 0.8], [240, 0.6], [560, 0.5], [1400, 0.3]]],
+];
+const PIANO_PARTIALS = 10; // per string
+const PIANO_BODY = 1;
+const VOICE_JITTER = 0.03; // semitones of pitch jitter per singer
+const VOICE_SHIMMER = 0.12; // amplitude jitter per singer
+const BOW_JITTER = 0.05; // semitones of bow-to-string pitch jitter (low-passed noise)
+const BOW_NOISE = 0.06; // rosin noise
+const BOWED_BODY = 2.5; // the body is most of a bowed string's colour
 const BODY_Q = 0.12; // SVF damping of the resonances (Q about 8)
 const BODY_MIX = 1.5; // the band-pass peaks at 1 / BODY_Q: about 1.4 times the string at the strongest resonance
 
@@ -254,6 +306,23 @@ export class Voice {
   declare bPer: number;
   declare body: Float64Array | null;
   declare bodyG: number[] | null;
+  declare bodyMix: number;
+  declare wPh2: Float64Array | null;
+  declare wMul: Float64Array | null;
+  declare wJit: Float64Array | null;
+  declare vTp: number;
+  declare vTe: number;
+  declare vA: number;
+  declare vB: number;
+  declare vBreath: number;
+  declare wLp: number;
+  declare wA: number;
+  declare rMp: Float64Array | null;
+  declare rLip: number;
+  declare rLipK: number;
+  declare rIdx: number;
+  declare rBlat: number;
+  declare rBlatK: number;
   declare oMax: number;
   declare perc: number;
   declare percK: number;
@@ -387,6 +456,7 @@ export class Voice {
     // modal resonators: decaying partials as rotating phasors
     this.mx = null; this.my = null; this.mc = null; this.ms = null; this.mk = null; this.mr = null; this.mn = 0;
     if (s.wave === WAVE.MODAL) this.initModal();
+    if (s.wave === WAVE.PIANO) this.initPiano();
     // drawbar organ: harmonics of the 16' pitch by Chebyshev recursion
     this.oPh = 0; this.oLev = null; this.oMax = 0; this.perc = 0; this.percK = 0;
     if (s.wave === WAVE.ORGAN) this.initOrgan();
@@ -396,14 +466,45 @@ export class Voice {
     this.bLev = null; this.bMax = 0; this.bBr = 0; this.bCh = 0; this.bChK = 0; this.bComb = null; this.bBreath = 0; this.bPer = 0;
     if (s.wave === WAVE.BLOWN) this.initBlown();
     // a body under a plucked string: three resonances (ic1, ic2, a1, a2, a3 each)
-    const bm = s.wave === WAVE.PLUCK ? BODIES[s.model % BODIES.length] : null;
+    const bowed = s.wave === WAVE.BOWED ? BOWED_MODELS[s.model % BOWED_MODELS.length] : null;
+    const brass = s.wave === WAVE.BRASS ? BRASS_MODELS[s.model % BRASS_MODELS.length] : null;
+    const piano = s.wave === WAVE.PIANO ? PIANO_MODELS[s.model % PIANO_MODELS.length] : null;
+    const bm = bowed ? bowed[3] : brass ? brass[3] : piano ? piano[4] : s.wave === WAVE.PLUCK ? BODIES[s.model % BODIES.length] : null;
     this.bodyG = bm ? bm.map(r => r[1]) : null;
+    this.bodyMix = bowed ? BOWED_BODY : brass ? BRASS_BODY : piano ? PIANO_BODY : BODY_MIX;
     this.body = null;
     if (bm) {
-      this.body = new Float64Array(15);
-      for (let r = 0; r < 3; r++) {
+      this.body = new Float64Array(5 * bm.length);
+      for (let r = 0; r < bm.length; r++) {
         const g = dtan(PI * bm[r][0] / SR), a1 = 1 / (1 + g * (g + BODY_Q));
         this.body[5 * r + 2] = a1; this.body[5 * r + 3] = g * a1; this.body[5 * r + 4] = g * g * a1;
+      }
+    }
+    // bowed: players with their own phase, spread and jitter
+    this.wPh2 = null; this.wMul = null; this.wJit = null; this.wLp = 0; this.wA = 1;
+    this.rMp = null; this.rLip = 0; this.rLipK = 0; this.rIdx = 0; this.rBlat = 0; this.rBlatK = 0;
+    if (brass) {
+      this.rMp = new Float64Array(brass[1]);
+      this.rLipK = 1 - decayCoef(LIP_TIME * SR);
+      this.rIdx = brass[4] * (0.3 + 0.7 * clamp(s.tone, 0, 1));
+      this.rBlat = BLAT * clamp(s.tone, 0, 1);
+      this.rBlatK = decayCoef(SCOOP_TIME * SR);
+    }
+    const voice = s.wave === WAVE.VOICE ? VOICE_MODELS[s.model % VOICE_MODELS.length] : null;
+    this.vTp = 0; this.vTe = 0; this.vA = 0; this.vB = 0; this.vBreath = 0;
+    if (voice) {
+      // opening takes 65 % of the open phase, closing (the sharp part) 35 %
+      const oq = voice[4], tp = 0.65 * oq, tn = 0.35 * oq;
+      this.vTp = tp; this.vTe = tp + tn; this.vA = PI / tp; this.vB = PI / (2 * tn);
+      this.vBreath = voice[3] * (0.5 + clamp(s.tone, 0, 1));
+    }
+    const players = bowed || brass || voice;
+    if (players) {
+      const n = players[1];
+      this.wPh2 = new Float64Array(n); this.wMul = new Float64Array(n); this.wJit = new Float64Array(n);
+      for (let u = 0; u < n; u++) {
+        this.wPh2[u] = (u * 0.6180339887498949 + s.phase) % 1;
+        this.wMul[u] = n > 1 ? dexp2(players[2] * (2 * u / (n - 1) - 1) / 1200) : 1;
       }
     }
     // formant filter: three band-passes at a vowel's formants
@@ -499,6 +600,48 @@ export class Voice {
     for (let i = 0; i < n; i++) this.mx[i] *= g;
   }
 
+  /**
+   * A piano note as two strings of stiff-string partials (f_n = n f sqrt(1 +
+   * B n^2), so the upper partials run sharp), played by the modal
+   * resonators: the hammer's hardness (`tone`, which velocity drives) sets
+   * how fast the partials fall off with n, the strike point notches some
+   * out, upper partials die sooner, and the two strings beat against each
+   * other, which gives the piano's two-stage decay.
+   */
+  initPiano() {
+    const s = this.s;
+    const m = PIANO_MODELS[s.model % PIANO_MODELS.length];
+    const felt = m[0] === 'felt';
+    const hard = clamp(s.tone, 0, 1) * (felt ? 0.4 : 1);
+    // stiffer strings up the keyboard (a straight line through middle C)
+    const B = m[1] * clamp(0.3 + 0.7 * s.freq / 261.63, 0.3, 6);
+    const P = PIANO_PARTIALS, n = 2 * P;
+    this.mn = n;
+    this.mx = new Float64Array(n); this.my = new Float64Array(n);
+    this.mc = new Float64Array(n); this.ms = new Float64Array(n);
+    this.mk = new Float64Array(n);
+    const r: number[] = [];
+    const roll = 0.6 + 2.2 * (1 - hard); // dB per octave-ish slope, as an exponent of 2 per partial
+    let norm = 0;
+    for (let k = 0; k < P; k++) {
+      const h = k + 1;
+      const ratio = h * Math.sqrt((1 + B * h * h) / (1 + B)); // the fundamental stays in tune
+      const strike = Math.abs(dsin(PI * h * m[3]));
+      const amp = (h === 1 ? 1 : dexp2(-roll * (h - 1) * 0.5)) * (0.15 + 0.85 * strike);
+      const decay = decayCoef(s.decay * SR / (1 + 0.35 * k));
+      for (let st = 0; st < 2; st++) {
+        const i = 2 * k + st;
+        r.push(ratio * dexp2((st ? 0.5 : -0.5) * m[2] / 1200));
+        this.mx[i] = amp * (st ? 0.6 : 0.4); // the strings are struck a little unevenly
+        this.mk[i] = decay;
+      }
+      norm += amp;
+    }
+    this.mr = r;
+    const g = 1 / Math.max(1, 0.6 * norm);
+    for (let i = 0; i < n; i++) this.mx[i] *= g;
+  }
+
   initTine() {
     const s = this.s;
     const m = TINE_MODELS[s.model % TINE_MODELS.length];
@@ -589,6 +732,7 @@ export class Voice {
       const g = dtan(PI * fc / SR);
       this.apA = (g - 1) / (g + 1);
     }
+    if (this.rMp) semis += SCOOP * dexp2(-t / (SCOOP_TIME * SR) * 6.643856189774724);
     if (this.bLev) semis += BLOW_DIP * dexp2(-t / (BLOW_RISE * SR) * 6.643856189774724); // -40 dB after BLOW_RISE
     const inc = s.freq * dexp2(semis / 12) / SR;
     this.inc = s.wave === WAVE.NOISE ? clamp(inc, 0, 1) : clamp(inc, 0, 0.5);
@@ -605,6 +749,19 @@ export class Voice {
         this.mc![i] = k * dcos(TAU * f);
         this.ms![i] = k * dsin(TAU * f);
       }
+    }
+    if (this.wJit) {
+      // each player's pitch wanders with the bow (low-passed noise), and
+      // bow pressure (`tone`, following the envelope) sets the brightness
+      const j = this.wJit;
+      for (let u = 0; u < j.length; u++) {
+        let x = this.xs;
+        x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+        this.xs = x;
+        j[u] += 0.15 * (((x >>> 8) & 0xffffff) / 8388608 - 1 - j[u]);
+      }
+      const fc = s.freq * (2 + 14 * clamp(s.tone, 0, 1) * (0.4 + 0.6 * this.env));
+      this.wA = clamp(TAU * fc / SR, 0, 1);
     }
     if (this.bLev) {
       this.bMax = Math.min(8, Math.floor(0.9 / Math.max(this.inc, 1e-9)));
@@ -705,11 +862,95 @@ export class Voice {
     return y;
   }
 
-  /** The body under a plucked string: three resonances added to it. */
+  /**
+   * One sample of bowed strings: a band-limited saw per player (the
+   * Helmholtz motion of a bowed string), each with its own jitter, plus
+   * rosin noise, through a one-pole low-pass set by the bow pressure. The
+   * body resonances follow in render.
+   */
+  bowedSample(dt: number): number {
+    const ph = this.wPh2!, mul = this.wMul!, jit = this.wJit!, n = ph.length;
+    let y = 0;
+    for (let u = 0; u < n; u++) {
+      const d = dt * mul[u] * (1 + SEMI * BOW_JITTER * jit[u]);
+      const q = ph[u];
+      y += osc(WAVE.SAW, q, d, 0.5);
+      ph[u] = q + d >= 1 ? q + d - 1 : q + d;
+    }
+    let x = this.xs;
+    x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+    this.xs = x;
+    y = y / (n > 1 ? 1.7320508075688772 : 1) + BOW_NOISE * (((x >>> 8) & 0xffffff) / 8388608 - 1);
+    this.wLp += this.wA * (y - this.wLp);
+    return this.wLp;
+  }
+
+  /**
+   * One sample of brass: per player a sine phase-modulated by its own pitch
+   * (1:1, the classic FM brass) with an index that follows the breath
+   * through the lips, so louder is brighter; a blat of noise at the onset.
+   * The bell's resonances follow in render.
+   */
+  brassSample(dt: number): number {
+    this.rLip += this.rLipK * (this.env - this.rLip);
+    const idx = this.rIdx * this.rLip * INV_TAU_V;
+    const ph = this.wPh2!, mp = this.rMp!, mul = this.wMul!, jit = this.wJit!, n = ph.length;
+    let y = 0;
+    for (let u = 0; u < n; u++) {
+      const d = dt * mul[u] * (1 + SEMI * BOW_JITTER * jit[u]);
+      y += tsin(ph[u] + idx * tsin01(mp[u]));
+      let q = ph[u] + d;
+      if (q >= 1) q -= 1;
+      ph[u] = q;
+      let r = mp[u] + d;
+      if (r >= 1) r -= 1;
+      mp[u] = r;
+    }
+    y /= n > 1 ? 1.7320508075688772 : 1;
+    if (this.rBlat > 1e-4) {
+      let x = this.xs;
+      x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+      this.xs = x;
+      y += this.rBlat * (((x >>> 8) & 0xffffff) / 8388608 - 1);
+      this.rBlat *= this.rBlatK;
+    }
+    return y;
+  }
+
+  /**
+   * One sample of voice: per singer the derivative of a glottal pulse (a
+   * smooth opening, a sharp closing that carries the brightness, then
+   * closed), with its pitch and loudness jittering a little, and breath
+   * while the folds are open. The formant filter makes the vowel.
+   */
+  voiceSample(dt: number): number {
+    const ph = this.wPh2!, mul = this.wMul!, jit = this.wJit!, n = ph.length;
+    const tp = this.vTp, te = this.vTe, a = this.vA, b = this.vB, nb = 1 / b;
+    let y = 0, open = 0;
+    for (let u = 0; u < n; u++) {
+      const d = dt * mul[u] * (1 + SEMI * VOICE_JITTER * jit[u]);
+      const q = ph[u];
+      let g: number;
+      if (q < tp) { g = 0.5 * a * nb * tsin(a * INV_TAU_V * q); open++; } else if (q < te) { g = -tsin(b * INV_TAU_V * (q - tp)); open++; } else g = 0;
+      // the closing ends in a jump back to 0: band-limit it
+      let c = q - te;
+      if (c < 0) c += 1;
+      g += 0.5 * blep(c, d);
+      y += g * (1 + VOICE_SHIMMER * jit[u]);
+      ph[u] = q + d >= 1 ? q + d - 1 : q + d;
+    }
+    let x = this.xs;
+    x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+    this.xs = x;
+    y += this.vBreath * (open / n) * (((x >>> 8) & 0xffffff) / 8388608 - 1);
+    return y * (n > 1 ? 0.9 : 2.5); // about as loud as a saw through the formants
+  }
+
+  /** The body under a plucked or bowed string, or a brass bell: its resonances added. */
   bodySample(y: number): number {
     const bd = this.body!, g = this.bodyG!;
     let o = 0;
-    for (let r = 0; r < 3; r++) {
+    for (let r = 0; r < g.length; r++) {
       const j = 5 * r;
       const v3 = y - bd[j + 1];
       const v1 = bd[j + 2] * bd[j] + bd[j + 3] * v3;
@@ -718,7 +959,7 @@ export class Voice {
       bd[j + 1] = 2 * v2 - bd[j + 1];
       o += g[r] * v1;
     }
-    return y + BODY_MIX * BODY_Q * o;
+    return y + this.bodyMix * BODY_Q * o;
   }
 
   /**
@@ -771,7 +1012,7 @@ export class Voice {
         b[w] = this.ksG * ((1 - this.ksD) * y + this.ksD * this.ksPrev);
         this.ksPrev = y;
         this.ksW = w + 1 === N ? 0 : w + 1;
-      } else if (wave === WAVE.MODAL) {
+      } else if (wave === WAVE.MODAL || wave === WAVE.PIANO) {
         const x = this.mx!, z = this.my!, c = this.mc!, sn = this.ms!;
         y = 0;
         for (let i = 0; i < this.mn; i++) {
@@ -798,6 +1039,12 @@ export class Voice {
         y = this.tineSample(p, dt);
       } else if (wave === WAVE.BLOWN) {
         y = this.blownSample(p, t);
+      } else if (wave === WAVE.BOWED) {
+        y = this.bowedSample(dt);
+      } else if (wave === WAVE.VOICE) {
+        y = this.voiceSample(dt);
+      } else if (wave === WAVE.BRASS) {
+        y = this.brassSample(dt);
       } else if (wave === WAVE.METAL) {
         const ph = this.mPh!;
         y = 0;
