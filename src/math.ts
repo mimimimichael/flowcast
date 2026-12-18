@@ -76,3 +76,25 @@ export function softclip(x: number): number {
 export function clamp(x: number, lo: number, hi: number): number {
   return x < lo ? lo : x > hi ? hi : x;
 }
+
+// sin(2 pi c) for c in cycles, from a table with linear interpolation (max
+// abs error ~3e-7, under the 16-bit floor): about four times cheaper than
+// dsin, for oscillators that need many sines per sample. The table is built
+// with dsin, so it is the same in every engine.
+const TABLE_BITS = 12, TABLE_SIZE = 1 << TABLE_BITS;
+const SINE_TABLE = new Float64Array(TABLE_SIZE + 2); // one spare: c - floor(c) can round up to 1
+for (let i = 0; i <= TABLE_SIZE + 1; i++) SINE_TABLE[i] = dsin(TAU * i / TABLE_SIZE);
+export function tsin(c: number): number {
+  const f = (c - Math.floor(c)) * TABLE_SIZE;
+  const i = f | 0;
+  const a = SINE_TABLE[i];
+  return a + (f - i) * (SINE_TABLE[i + 1] - a);
+}
+
+/** tsin for a phase already in [0, 1). */
+export function tsin01(c: number): number {
+  const f = c * TABLE_SIZE;
+  const i = f | 0;
+  const a = SINE_TABLE[i];
+  return a + (f - i) * (SINE_TABLE[i + 1] - a);
+}

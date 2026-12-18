@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { dsin, dcos, dtan, dexp2, mtof } from '../src/math.ts';
+import { dsin, dcos, dtan, dexp2, mtof, tsin, tsin01 } from '../src/math.ts';
 import { hash, rand, seedOf } from '../src/prng.ts';
 
 test('dsin/dcos/dtan are accurate', () => {
@@ -50,4 +50,14 @@ test('audio path uses only deterministic Math functions', () => {
     }
     assert.ok(!code.includes('**'), `${f} uses the ** operator`);
   }
+});
+
+test('tsin follows dsin within 1e-6, for any phase', () => {
+  for (let k = 0; k < 20000; k++) {
+    const c = (k * 0.7548776662466927) % 7 - 3.5;
+    assert.ok(Math.abs(tsin(c) - dsin(2 * Math.PI * c)) < 1e-6, `c ${c}`);
+    const u = c - Math.floor(c);
+    assert.equal(tsin01(u), tsin(u));
+  }
+  assert.ok(Number.isFinite(tsin(-1e-17)), 'a phase that rounds up to 1');
 });

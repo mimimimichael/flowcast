@@ -7,7 +7,7 @@
 // halfway through a note.
 
 import { SR, WAVE, FILTER } from './constants.ts';
-import { PI, TAU, dsin, dcos, dtan, dexp2, decayCoef, clamp, softclip } from './math.ts';
+import { PI, TAU, dsin, tsin, tsin01, dcos, dtan, dexp2, decayCoef, clamp, softclip } from './math.ts';
 
 /**
  * Everything a voice needs to play one note, resolved by the score: a pure
@@ -146,6 +146,7 @@ export const BRASS_MODELS: [string, number, number, number[][], number][] = [
   ['section', 3, 7, [[900, 1], [2000, 0.6]], 4.5],
   ['muted', 1, 0, [[1500, 1.6], [3000, 0.4]], 3],
 ];
+const INV_TAU_V = 0.15915494309189535; // 1 / (2 pi): the FM index in cycles
 const LIP_TIME = 0.03; // seconds for the lips to follow the breath
 const SCOOP = -0.6; // semitones the note starts below
 const SCOOP_TIME = 0.035; // seconds
@@ -892,12 +893,12 @@ export class Voice {
    */
   brassSample(dt: number): number {
     this.rLip += this.rLipK * (this.env - this.rLip);
-    const idx = this.rIdx * this.rLip;
+    const idx = this.rIdx * this.rLip * INV_TAU_V;
     const ph = this.wPh2!, mp = this.rMp!, mul = this.wMul!, jit = this.wJit!, n = ph.length;
     let y = 0;
     for (let u = 0; u < n; u++) {
       const d = dt * mul[u] * (1 + SEMI * BOW_JITTER * jit[u]);
-      y += dsin(TAU * ph[u] + idx * dsin(TAU * mp[u]));
+      y += tsin(ph[u] + idx * tsin01(mp[u]));
       let q = ph[u] + d;
       if (q >= 1) q -= 1;
       ph[u] = q;
@@ -930,7 +931,7 @@ export class Voice {
       const d = dt * mul[u] * (1 + SEMI * VOICE_JITTER * jit[u]);
       const q = ph[u];
       let g: number;
-      if (q < tp) { g = 0.5 * a * nb * dsin(a * q); open++; } else if (q < te) { g = -dsin(b * (q - tp)); open++; } else g = 0;
+      if (q < tp) { g = 0.5 * a * nb * tsin(a * INV_TAU_V * q); open++; } else if (q < te) { g = -tsin(b * INV_TAU_V * (q - tp)); open++; } else g = 0;
       // the closing ends in a jump back to 0: band-limit it
       let c = q - te;
       if (c < 0) c += 1;
