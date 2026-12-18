@@ -5,6 +5,10 @@
 //   node scripts/bench.js --json bench.json   also write the numbers as JSON
 //   node scripts/bench.js --base ../main      compare against another checkout
 //
+// Each side is the engine as it ships: src/ bundled by esbuild (what the
+// browser runs), not the sources Node would load, so a .js base and a .ts
+// head compare like for like.
+//
 // With --base, both engines render every preset in alternating rounds on the
 // same machine (the fastest of the rounds counts), so runner speed cancels
 // out. The run fails when the total render time is more than --budget
@@ -13,8 +17,10 @@
 // alternating rounds, fastest counts) before it fails the run: on a shared CI
 // runner one round of one preset can be off by 25 % either way.
 
-import { existsSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { build } from 'esbuild';
 import { pathToFileURL } from 'node:url';
 
 const args = process.argv.slice(2);
@@ -26,12 +32,20 @@ const JSON_OUT = opt('--json', null);
 const BASE = opt('--base', null);
 const CONFIRM = 6;
 
+const tmp = mkdtempSync(join(tmpdir(), 'flowcast-bench-'));
+let bundles = 0;
 async function load(dir) {
-  // a base checkout may predate the TypeScript sources
-  const url = p => pathToFileURL(resolve(dir, existsSync(resolve(dir, p + '.ts')) ? p + '.ts' : p + '.js')).href;
-  const [{ Engine }, { SR, EPOCH_MS }, { PRESETS }, { resolveParams }] = await Promise.all(
-    ['src/engine', 'src/constants', 'src/presets', 'src/schema'].map(p => import(url(p))));
-  return { Engine, SR, EPOCH_MS, PRESETS, resolveParams };
+  // extensionless imports: a base checkout may predate the .ts sources
+  const out = join(tmp, `engine-${bundles++}.mjs`);
+  await build({
+    stdin: {
+      contents: `export { Engine } from './src/engine';\nexport { SR, EPOCH_MS } from './src/constants';\n`
+        + `export { PRESETS } from './src/presets';\nexport { resolveParams } from './src/schema';\n`,
+      resolveDir: resolve(dir),
+    },
+    bundle: true, format: 'esm', target: 'es2020', outfile: out, logLevel: 'error',
+  });
+  return import(pathToFileURL(out).href);
 }
 
 // One fixed moment, so every run renders the same music.
