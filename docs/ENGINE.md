@@ -186,10 +186,16 @@ loops repeat bar-exact and every change waits for a phrase line. Phrases are
 8 bars on the absolute bar grid.
 
 - **Placed variation**: `variation` no longer re-rolls rows each time a
-  pattern plays. Only the 4th and 8th bar of a phrase turn around, from a
-  variant pattern keyed by the theme, the pattern letter and the bar's place
-  in the phrase, so a turnaround is the same each time the phrase comes
-  back. The chance per row is three times `variation`, inside those bars.
+  pattern plays. Only the 4th and 8th bar of a phrase turn around, and a
+  turnaround varies the bar it replaces instead of pasting in rows from
+  elsewhere: the 4th bar moves the last melodic note a step (a third for
+  lines without chord snapping) or runs an arp the other way; the 8th also
+  leads into the next bar with a pickup note, a snare or clap pickup, a hat
+  run, or a kick that leaves out the last beat. The bass keeps its notes and
+  only anticipates the next downbeat. Keyed by the theme, the pattern
+  letter and the bar's place in the phrase, so a turnaround is the same each
+  time the phrase comes back. The chance per bar is four times `variation`
+  in the 4th bar and six times in the 8th.
 - **Changes on phrase lines**: mute jams sit out whole phrases, arp and
   percussion shifts hold for a phrase, and the thinning of hats, percussion
   and arps keeps one shape per phrase.
@@ -298,10 +304,29 @@ With `motif`, a pattern of a bass, lead or chord-stab part is a phrase of
 motif cells (half the pattern, at most one bar). The cell is generated like
 a pattern, from hashes; later cells repeat it or vary it (up a third, down a
 step, inverted, two rows later). A lead's odd cells end on the fifth, its
-last cell on the root. Pattern A's cell is keyed by the station and the
-theme group (`HOOK_THEMES` themes), so the same hook returns over several
-chord progressions. All of it is still a pure function of (seed, part,
-theme, letter).
+last cell on the root.
+
+The material builds on what came before:
+
+- **Answers.** Every letter of a theme is built on the theme's hook cell.
+  Pattern A states it; B, C, ... restate it moved up or down a third, up a
+  fifth or (a lead) mirrored, and end open, so the form reads as question
+  and answer and leads back to A. A bass plays its hook cell as it is in
+  every letter, on A's groove line: its notes are the chord's ground.
+- **Themes keep half.** The hook cell has two keys: its rhythm changes on
+  even theme lines, its pitches (contour and start, or the walk of a
+  non-theory cell) on odd ones (`hookKeys`). The groove library splits the
+  same way: kick, snare and clap change on even theme lines, hats,
+  percussion and bass on odd ones. A new theme (a new track with the
+  Planner) always keeps half of what it follows, like a DJ mixing the next
+  record in over the last one's groove.
+- **The hook's arc.** In a breakdown the lead and chord stabs quote pattern
+  A: its first note every half bar, held until the next. In a drop they
+  play A in every slot, whatever the form says, so the drop delivers the
+  hook the breakdown announced. Grooves keep the form.
+
+All of it is still a pure function of (seed, part, theme, letter, section
+kind).
 
 With `feel`, velocities get a per-role accent table, snare patterns get
 ghost notes, and some roles are delayed by a few milliseconds. Delays are
