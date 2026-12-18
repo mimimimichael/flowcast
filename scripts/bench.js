@@ -48,14 +48,18 @@ async function load(dir) {
   return import(pathToFileURL(out).href);
 }
 
-// One fixed moment, so every run renders the same music.
+// One fixed moment, so every run renders the same music. The conductor is
+// off (conduct 0): its patch swaps draw from the whole sound pool, so any
+// new or refitted patch would change which sounds a preset plays here and
+// the comparison would measure that draw instead of the engine. With it off
+// every part plays its home patch and the whole band is in.
 const AT = Date.parse('2026-06-01T12:00:00Z');
 
 function time(lib, preset) {
   const { Engine, SR, EPOCH_MS, resolveParams } = lib;
   const n0 = Math.round((AT - EPOCH_MS) * SR / 1000), frames = SECONDS * SR;
   const L = new Float32Array(128), R = new Float32Array(128);
-  const engine = new Engine(resolveParams(preset));
+  const engine = new Engine(resolveParams({ ...preset, conduct: 0 }));
   const t = performance.now();
   for (let i = 0; i < frames; i += 128) engine.render(L, R, n0 + i, 128);
   return performance.now() - t;
