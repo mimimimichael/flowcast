@@ -54,7 +54,7 @@ thirds ahead of the playhead. The *live* key and the scrub rail (or a drag
 on the plan) look up to an hour back or ahead; only the view moves, the
 sound stays on the clock.
 
-The demo is styled as an 80s hi-fi unit (satin and polished aluminium,
+The demo is styled as an 80s hi-fi unit (brushed graphite and polished chrome,
 smoked glass, blue-green dot-matrix displays, linear faders) and is tuned for
 iPad in portrait and landscape. Tap a display to pick a genre, kit or
 instrument. It is also a home screen app: on iPad or iPhone open

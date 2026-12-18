@@ -293,6 +293,44 @@
     text-shadow: 0 0 6px rgba(105,245,220,.6); border: 0; border-radius: 4px; padding: 15px 24px; min-height: 0; text-transform: none;
     box-shadow: 0 0 0 3px #b9bdc2, 0 0 0 4px rgba(0,0,0,.4), 0 14px 30px rgba(0,0,0,.5); }
   #update[hidden] { display: none; }
+
+  /* ---- graphite: the deck in dark anodised aluminium ---------------------------------------
+     The smoked glass and the deck used to meet as black on near-white. The deck now takes
+     the glass's darkness in brushed graphite; polished keys, fader caps and trim stay chrome,
+     like the black hi-fi of the late 80s. Lettering turns light and sits a hair proud. */
+  :root {
+    --satin: linear-gradient(180deg, #3a3d41 0%, #2c2f33 100%);
+    --ink: #d3d6d9; --ink-2: #9ea3a8; --ink-3: #757a80;
+    --engrave: 0 -1px 0 rgba(0,0,0,.6);
+  }
+  .deck, header.plate { background: var(--brush), var(--sheen), var(--satin); background-size: 1200px 300px, 220% 100%, auto;
+    background-blend-mode: soft-light, overlay, normal; }
+  header.plate { box-shadow: inset 0 -1px 0 rgba(0,0,0,.55), 0 1px 0 rgba(255,255,255,.08); }
+  .band { background: linear-gradient(180deg, #15171a 0%, #2a2d31 45%, #4a4e53 100%); box-shadow: 0 1px 0 rgba(255,255,255,.08), 0 -1px 0 rgba(0,0,0,.5); }
+  .logo b { color: #e4e6e8; text-shadow: var(--engrave); }
+  .logo i, .links, .links a, #build { color: var(--ink-3); text-shadow: var(--engrave); }
+  .sec > h2, .head, .group h3, h2.sub, details.service > summary { color: #c9cdd1; text-shadow: var(--engrave); }
+  .sec > h2 small, .head em, .group .hint2, .hint, .p .state, .group .kn .ends, .group .sel > .kl, .fl > .kl { color: var(--ink-3); text-shadow: var(--engrave); }
+  .p .state b { color: var(--ink-2); }
+  .sec > h2::after { background: rgba(0,0,0,.55); box-shadow: 0 1px 0 rgba(255,255,255,.07); }
+  .kn > .kl { color: #b4b9be; text-shadow: var(--engrave); }
+  .kn > output { color: var(--ink-3); }
+  .strip, .part, .group, .p { background: linear-gradient(180deg, rgba(0,0,0,.22), rgba(0,0,0,.1));
+    box-shadow: inset 0 1px 2px rgba(0,0,0,.55), inset 0 0 0 1px rgba(0,0,0,.25), 0 1px 0 rgba(255,255,255,.07); }
+  .p.pinned { box-shadow: inset 0 1px 2px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,59,36,.35), 0 1px 0 rgba(255,255,255,.07); }
+  input[type=range]::-webkit-slider-runnable-track { background: #0e0f11; box-shadow: inset 0 1px 2px rgba(0,0,0,.95), 0 1px 0 rgba(255,255,255,.1); }
+  input[type=range]::-moz-range-track { background: #0e0f11; box-shadow: inset 0 1px 2px rgba(0,0,0,.95), 0 1px 0 rgba(255,255,255,.1); }
+  .slotwrap::before { background: #0e0f11; box-shadow: inset 0 1px 2px rgba(0,0,0,.95), 0 1px 0 rgba(255,255,255,.1); }
+  .slotwrap input[type=range]::-webkit-slider-runnable-track { background: transparent; box-shadow: none; }
+  .slotwrap input[type=range]::-moz-range-track { background: transparent; box-shadow: none; }
+  .window, .win { background: linear-gradient(180deg, #121416 0%, #3c4045 100%); box-shadow: 0 1px 0 rgba(255,255,255,.08); }
+  input[type=text] { box-shadow: inset 0 2px 5px rgba(0,0,0,.95), 0 0 0 2px #1a1c1f, 0 1px 0 2px rgba(255,255,255,.08); }
+  .deck button { box-shadow: 0 0 0 1px rgba(0,0,0,.7), inset 0 1px 0 #fff, 0 3px 6px -1px rgba(0,0,0,.7); }
+  #channels th { color: var(--ink-2); border-bottom-color: rgba(255,255,255,.12); }
+  #channels td.grp { color: var(--ink); }
+  #channels select { color: var(--ink); border-bottom-color: rgba(255,255,255,.2); }
+  #channels select option, #channels select optgroup { color: #26282b; }
+  #channels output { color: var(--ink-3); }
 </style>
 </head>
 <body>
