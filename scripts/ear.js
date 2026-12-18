@@ -15,6 +15,7 @@
 //            near 0 tonal, about 0.5 and up noise
 //   pitch    drums: MIDI note of the strongest partial from 30 to 150 ms
 //            (what a tuned kick or tom sounds at); pitched patches: 0
+// Drums are also measured in every variant of src/variants.ts.
 // It also prints a coverage report: how many sounds each slot has per
 // lineage, so thin corners of the library show.
 //
@@ -27,6 +28,7 @@ import { compileScore } from '../src/score.ts';
 import { PATCH_NAMES } from '../src/patches.ts';
 import { CATALOGUE, ROLE_CATEGORIES } from '../src/library.ts';
 import { TRAITS } from '../src/traits.ts';
+import { VARIANTS, hasVariants, variantKnobs } from '../src/variants.ts';
 import { resolveParams, setPatch } from '../src/schema.ts';
 import { SR } from '../src/constants.ts';
 
@@ -74,14 +76,15 @@ function roleOf(slot) {
     || Object.keys(ROLE_CATEGORIES).find(r => ROLE_CATEGORIES[r].includes(slot));
 }
 
-/** One note of patch `name`, rendered solo: [L, R]. */
-function note(name) {
+/** One note of patch `name` (in variant `v`, if given), rendered solo: [L, R]. */
+function note(name, v) {
   const slot = CATALOGUE[name].category, role = roleOf(slot), drum = TRAITS[name].drum;
   const base = resolveParams({ seed: 'ear', arrange: 0, conduct: 0, drift: 0, tempoDrift: 0, mix: 'studio', space: 0, duck: 0, form: 'A',
     channels: [{ role, rhythm: 'four', density: 0, pan: 0.5, presence: 1, echo: 0 }] });
   const p = setPatch(base, 0, name);
   p.channels[0].pan = 0.5;
   p.channels[0].echo = 0;
+  if (v) Object.assign(p.channels[0], variantKnobs(name, v));
   const sc = compileScore(p);
   const out = [];
   for (let step = 0; step < 64 && !out.length; step++) sc.events(step, out);
@@ -91,15 +94,15 @@ function note(name) {
     spec.freq = 440 * 2 ** (((REF[role] ?? 69) - 69) / 12);
     spec.gate = HOLD;
   }
-  const v = new Voice(spec, 0, 0);
-  const len = Math.min(MAX, v.end);
+  const voice = new Voice(spec, 0, 0);
+  const len = Math.min(MAX, voice.end);
   const L = new Float64Array(len), R = new Float64Array(len);
-  v.render(L, R, 0, len);
+  voice.render(L, R, 0, len);
   return [L, R];
 }
 
-function measure(name) {
-  const [L, R] = note(name);
+function measure(name, v) {
+  const [L, R] = note(name, v);
   const n = L.length, M = new Float64Array(n);
   for (let i = 0; i < n; i++) M[i] = (L[i] + R[i]) / 2;
   // 5 ms RMS envelope
@@ -158,7 +161,10 @@ function measure(name) {
 
 const check = process.argv.includes('--check');
 const table = {};
-for (const name of PATCH_NAMES) table[name] = measure(name);
+for (const name of PATCH_NAMES) {
+  table[name] = measure(name);
+  if (hasVariants(name)) for (const v of VARIANTS) if (variantKnobs(name, v)) table[`${name}:${v}`] = measure(name, v);
+}
 
 // coverage: sounds per slot and lineage
 const slots = [...new Set(PATCH_NAMES.map(n => CATALOGUE[n].category))];
@@ -177,6 +183,7 @@ const text = `// What every patch does, measured one note at a time by the Ear. 
 //
 // [attack ms, length ms, centroid Hz, punch dB, noise 0..1, pitch]
 // pitch: drums only, the MIDI note they sound at; 0 for pitched patches.
+// Drums also have one row per variant (src/variants.ts), as 'name:variant'.
 
 /** Measured descriptors of a patch. */
 export type Descriptors = { attack: number; length: number; centroid: number; punch: number; noise: number; pitch: number };
@@ -185,14 +192,14 @@ const D: Record<string, number[]> = {
 ${rows.join('\n')}
 };
 
-/** Descriptors of a patch, or null if it was not measured. */
-export function descriptorsOf(name: string): Descriptors | null {
-  const d = D[name];
+/** Descriptors of a patch (or of a variant, with \`variant\`), or null if it was not measured. */
+export function descriptorsOf(name: string, variant?: string): Descriptors | null {
+  const d = D[variant ? \`\${name}:\${variant}\` : name];
   if (!d) return null;
   return { attack: d[0], length: d[1], centroid: d[2], punch: d[3], noise: d[4], pitch: d[5] };
 }
 
-/** Names of every measured patch. */
+/** Keys of every measurement: patch names and 'name:variant'. */
 export const MEASURED = Object.keys(D);
 `;
 const file = `${root}src/descriptors.ts`;
@@ -203,5 +210,5 @@ if (check) {
   }
 } else {
   writeFileSync(file, text);
-  console.log(`src/descriptors.ts: ${PATCH_NAMES.length} patches`);
+  console.log(`src/descriptors.ts: ${Object.keys(table).length} sounds`);
 }
