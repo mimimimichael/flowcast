@@ -475,6 +475,35 @@ would, and every voice stays a pure function of its spec:
 Each part keeps its level in the mix within about 1.5 dB (median 0 dB over
 all genres), so the studio trims still hold.
 
+### Colour
+
+With `fx` on (studio mix), some parts get an effect of their own, and the
+reverb gives the drums a different space from the rest:
+
+- **Chorus on pads**: each voice writes into a 512-sample line and reads it
+  back at two delays (7 ms, swept +-2.5 ms in opposite directions at 0.45
+  Hz), one per side, mixed with the dry voice. It replaces the pads'
+  one-sided delay as their width.
+- **Stereo phaser on arps**: four first-order allpasses swept from 250 Hz
+  over 3.3 octaves at 0.3 Hz, added on one side and subtracted on the
+  other, so the notches move across the stereo field while the mono sum
+  and the loudness stay as they were.
+- **Tape wow and flutter** (0.55 Hz and 6.5 Hz, 10 cents together) on
+  melodic parts with lo-fi patches (bit crush or sample-and-hold).
+- **A room for the drums**: drums send into a second bus; the reverb adds
+  four early reflections per side (5 to 40 ms, different per side) and
+  feeds a little of it into the tail. Everything else reaches the tail
+  24 ms later (pre-delay), so leads and pads sit in a bigger space than the
+  drums.
+
+All LFOs run on the song position (whole-sample periods), so all voices of
+a part share one chorus, phaser and tape transport, and a late joiner
+rebuilds them exactly. The chorus phasor starts from the voice's start
+position and rotates at control rate. The room and pre-delay read a ring of
+the last 2048 samples of the sends; a rebuild starts a whole reverb segment
+earlier, so the ring is full by the first sample heard. Each part keeps its
+level within about 2 dB (median 0 dB over all genres); CPU cost about 6 %.
+
 Patches, kits and genres live in `src/patches.ts` and `src/presets.ts`.
 They only supply knob values, which `resolveParams` layers under the knobs a
 part sets itself. The AudioWorklet always receives resolved params, so
