@@ -18,9 +18,10 @@ const FLOPPY = 1_474_560;
 // (Dec 2026; engine bundles reset with the tine and blown engines, the
 // main bundle with the Curator and its library data: traits, descriptors;
 // raised for the bowed, brass, voice and piano engines, density and
-// the genre brief the Conductor's swaps read in the worklet)
+// the genre brief the Conductor's swaps read in the worklet, and the
+// genre tree with a blurb per style)
 const GZIP_BUDGET = {
-  'dist/flowcast.js': 107_000,
+  'dist/flowcast.js': 110_000,
   'dist/flowcast-worklet.js': 47_000,
   'dist/embed.js': 4_000,
   'dist/embed.esm.js': 4_000,

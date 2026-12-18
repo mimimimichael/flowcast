@@ -41,8 +41,9 @@ Open the demo in two browsers (or on two machines) and press *Play*. The
 fingerprint panel (under *expert*) shows a checksum for every second of
 audio; matching checksums mean bit-identical output.
 
-The main view is built around the Artist: the display says what it plays
-now, what comes next and when the next track starts; below sit the station
+The main view is built around the Artist: the display leads with the genre
+(the arrows step through them, a tap opens the picker, one column per family),
+then says what the Artist plays now, what comes next and when the next track starts; below sit the station
 (seed, home key and tempo), how much the Artist moves (steady, live,
 restless), the kit (a new kit for the genre, leaned by era, warmth and
 grit), the mix, and one strip per part with its sound, a pin that keeps it
@@ -54,7 +55,7 @@ thirds ahead of the playhead. The *live* key and the scrub rail (or a drag
 on the plan) look up to an hour back or ahead; only the view moves, the
 sound stays on the clock.
 
-The demo is styled as an 80s hi-fi unit (satin and polished aluminium,
+The demo is styled as an 80s hi-fi unit (brushed graphite and polished chrome,
 smoked glass, blue-green dot-matrix displays, linear faders) and is tuned for
 iPad in portrait and landscape. Tap a display to pick a genre, kit or
 instrument. It is also a home screen app: on iPad or iPhone open

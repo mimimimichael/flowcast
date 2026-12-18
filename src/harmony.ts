@@ -93,11 +93,20 @@ export const PALETTES: Record<string, [major: string[], minor: string[]]> = {
     'i7:2 iv7:2', 'i7 bVII7 bVI7 V7', 'iv7 v7 i7:2', 'i9 IV7', 'i7 bIIImaj7 iv7 V7', 'i7 iv9 bVIImaj7 bIIImaj7',
   ], [
     'Imaj7 ii7 iii7 ii7', 'ii7 iii7 IVmaj7 V7', 'Imaj7 IV7', 'vi7 ii7 V7 Imaj7', 'IVmaj7 V7 iii7 vi7', 'I7:2 IV7:2',
+  ]],  // melodic house and progressive: long, suspended, bittersweet minor
+  melodic: [[
+    'i:2 bVI:2', 'i bVI bIII bVII', 'i:2 iv:2', 'isus2 bVImaj7 bIIIadd9 bVII', 'i v bVI iv', 'bVI:2 bVII:2',
+    'i bIII iv bVI', '!i bVI bVII i', 'iadd9 bVII bVImaj7 iv7', 'i:3 bVII', 'iv i bVI bVII', 'i bVImaj7 bIII bVIIsus4',
+  ], [
+    'Iadd9 V vi IV', 'IVmaj7 V vi:2', 'vi IV I V', 'I:2 vi:2', 'IVadd9 Iadd9 V vi', 'vi:2 IVmaj7 V',
   ]],
 };
 
-// Append-only (enum register). 'auto' draws from every palette.
+// Append-only (enum register). 'auto' draws from the palettes it had when
+// it was introduced, so stations on 'auto' keep their progressions when a
+// palette is added; newer palettes (melodic) are only played by name.
 export const HARMONIES = ['auto', ...Object.keys(PALETTES)];
+const AUTO = HARMONIES.slice(1, HARMONIES.indexOf('melodic'));
 
 const NUMERALS: Record<string, number> = { I: 0, II: 2, III: 4, IV: 5, V: 7, VI: 9, VII: 11 };
 // Intervals above the root, by suffix; minor triads swap the third.
@@ -144,7 +153,7 @@ export function parseProgression(str: string): Progression {
 /** Progressions a station can draw from, parsed: by harmony knob and scale. */
 export function paletteFor(harmony: string, scaleName: string): Progression[] {
   const mode = MINOR_SCALES[scaleName] ? 0 : 1;
-  const names = harmony === 'auto' ? Object.keys(PALETTES) : [harmony];
+  const names = harmony === 'auto' ? AUTO : [harmony];
   const out: Progression[] = [];
   for (const n of names) for (const s of PALETTES[n][mode]) out.push(parseProgression(s));
   return out;

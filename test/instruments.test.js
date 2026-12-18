@@ -44,7 +44,7 @@ test('the library is consistent', () => {
   assert.equal(new Set(KIT_NAMES).size, KITS.length);
   for (const kit of KITS) for (const r of KIT_ROLES) assert.ok(PATCHES[kit[r]], `${kit.name}.${r} = ${kit[r]}`);
   for (const r of KIT_ROLES) assert.ok(ROLES.includes(r), r);
-  assert.equal(GENRES.length, 41);
+  assert.equal(GENRES.length, 48);
   // every patch is catalogued, in a known category with known tags
   for (const name of PATCH_NAMES) {
     const e = CATALOGUE[name];
