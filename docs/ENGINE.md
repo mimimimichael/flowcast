@@ -323,7 +323,8 @@ The material builds on what came before:
   Planner) always keeps half of what it follows, like a DJ mixing the next
   record in over the last one's groove.
 - **The hook's arc.** In a breakdown the lead and chord stabs quote pattern
-  A: its first note every half bar, held until the next. In a drop they
+  A: its first note every half bar, a lead holding it until the next (a
+  stab stays short). In a drop they
   play A in every slot, whatever the form says, so the drop delivers the
   hook the breakdown announced. Grooves keep the form.
 

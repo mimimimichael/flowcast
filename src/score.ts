@@ -753,9 +753,10 @@ export function compileScore(params: ParamsInput) {
     }
   }
 
-  // The hook as a breakdown quotes it: its first note every half bar, held
-  // until the next, so the breakdown announces what the drop will play.
-  function quoteOf(rows: Rows): Rows {
+  // The hook as a breakdown quotes it: its first note every half bar, a
+  // lead's held until the next (a stab stays a stab), so the breakdown
+  // announces what the drop will play.
+  function quoteOf(c: Chan, rows: Rows): Rows {
     const out: Rows = new Array(rows.length).fill(null);
     let prev = -1;
     for (let r0 = 0; r0 < rows.length; r0 += STEPS_PER_BAR / 2) {
@@ -763,10 +764,10 @@ export function compileScore(params: ParamsInput) {
       while (r < r0 + 4 && !rows[r]) r++;
       if (r === r0 + 4) continue;
       out[r] = rows[r]!.map(nt => ({ ...nt, v: 0.8, ...(nt.kd !== undefined ? { s: 1 } : {}) }));
-      if (prev >= 0) for (const nt of out[prev]!) nt.len = r - prev;
+      if (prev >= 0 && c.role === 'lead') for (const nt of out[prev]!) nt.len = r - prev;
       prev = r;
     }
-    if (prev >= 0) for (const nt of out[prev]!) nt.len = rows.length - prev;
+    if (prev >= 0 && c.role === 'lead') for (const nt of out[prev]!) nt.len = rows.length - prev;
     return out;
   }
 
@@ -782,7 +783,7 @@ export function compileScore(params: ParamsInput) {
     let rows = cache.get(ck);
     if (rows) return rows;
     rows = rawPattern(c, base);
-    if (quote) rows = quoteOf(rows);
+    if (quote) rows = quoteOf(c, rows);
     else if (p.variation > 0 && phrase) {
       // placed variation: only the 4th and 8th bar of a phrase turn around,
       // the same way every time the phrase comes back. A turnaround varies
