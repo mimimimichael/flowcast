@@ -11,7 +11,7 @@ const by = (pred, key) => mean(PATCH_NAMES.filter(pred).map(n => descriptorsOf(n
 
 test('every patch is measured, and only patches', () => {
   for (const n of PATCH_NAMES) assert.ok(descriptorsOf(n), `${n} is not measured: run npm run ear`);
-  for (const n of MEASURED) assert.ok(PATCH_NAMES.includes(n), `${n} is not a patch`);
+  for (const n of MEASURED) assert.ok(PATCH_NAMES.includes(n.split(':')[0]), `${n} is not a patch`);
 });
 
 test('the descriptor table is up to date', () => {

@@ -144,7 +144,7 @@ refers to them by index. (Planned; not in the code yet.)
 | **lineage** | the family of machines or instruments a patch comes from (analog box, chip, FM, tonewheel, acoustic, ...); the strongest glue in a kit |
 | **descriptors** | what a patch does, measured offline by the Ear: one note's attack, length, brightness (centroid), punch, noise and, for drums, pitch (`src/descriptors.ts`), and how it sits in each role (`src/fit.ts`: level, activity, low and high share) |
 | **brief** | what a genre wants its kit to feel like; the Curator assembles a kit from it (planned) |
-| **variant** | a patch with a small, named, deterministic offset (tuned, short, long, soft, hard) (planned) |
+| **variant** | a drum patch with a small, named, deterministic offset on its sound knobs: short, long, soft, hard, or tuned to the key (`src/variants.ts`); written as the part's own knobs, measured by the Ear |
 | **pin** | an Operator's choice of one part's patch that the Curator keeps (planned) |
 | **genre** | a preset made of a kit plus a style of composition |
 | **preset** | a numbered, append-only set of knob values: 6 classics and 32 genres |
