@@ -12,6 +12,8 @@ import { claimPlaybackSession } from './session.ts';
 
 export { Engine, Fingerprint } from './engine.ts';
 export { compileScore } from './score.ts';
+export { planAhead, trackBars, bpmAt, XFADE_BARS } from './plan.ts';
+export type { Plan, PlanTrack, PlanSection, PlanClip, PlanSwap, PlanPart, Phase } from './plan.ts';
 export {
   DEFAULT_PARAMS, SCALES, PROGRESSIONS, FORMS, ARPS, ROLES, RHYTHMS, GLOBAL_KNOBS, CHANNEL_KNOBS, MAX_CHANNELS,
   resolveParams, quantize, isEnum, setKit, setPatch, reloadChannel,

@@ -102,6 +102,15 @@ Planner (tracks and the change budget). The next sections describe each.
 All of them are pure functions of the seed, the knobs and a grid index, so
 they hold the determinism contract like the score does.
 
+Because of that the future is known: `planAhead(score, fromBar, bars)`
+(`src/plan.ts`) reads the Artist's decisions for any stretch of bars, past
+or future, without rendering audio: tracks with key and tempo, sections
+with their phase (groove, breakdown, drop, build) and energy, the
+foreground part, and per part the clips where it plays, its patch, its
+level (the drift field, and the crossfade of a melodic swap as two
+overlapping clips) and every new sound with the faculty that chose it.
+The demo draws it as the arrangement view.
+
 ### Arrangement
 
 Sections are grouped into arcs of at least 64 bars (or one theme, if that is
