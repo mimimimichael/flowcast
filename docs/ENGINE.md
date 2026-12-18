@@ -171,6 +171,13 @@ same thing:
   crossfade from the previous arc's patch over 16 bars (equal power, both
   voices play); bass and drum pads swap on the arc's first beat, like a
   DJ's EQ swap.
+- **Track faders** (with the conductor): a part's level moves like a fader
+  on a mixer, never jumps. Without the drift field, every melodic sound
+  change (bass included) is the old sound's track fading out while the new
+  one fades in over 4 bars, equal power. Pads, leads and arps the conductor
+  layers into a groove fade in over their first 2 bars, and a pad that sits
+  out the next groove section fades out over its last 2. Drums still cut on
+  the beat.
 
 ### Phrase grammar
 
