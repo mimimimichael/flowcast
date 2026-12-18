@@ -5,7 +5,9 @@
 //   node scripts/critic.js [--stations 40] [--audio] [--json] [knob=value ...]
 //
 // Score metrics (from the score, fast):
-//   rep8       share of melodic bars equal to the bar 8 bars earlier
+//   rep8       share of melodic bars equal to the bar 8 bars earlier, in the
+//              same section kind (a breakdown quotes the hook and a drop
+//              plays it, so they differ from the groove on purpose)
 //   offGrid4   share of change points (a part entering or leaving, a key or
 //              tempo move) that are not on a 4-bar line
 //   offGrid8   the same for 8-bar lines (build-ups of 2 or 4 bars count here)
@@ -47,7 +49,7 @@ export function scoreMetrics(params, arcs = 3, from = 2) {
   const chans = p.channels;
   let sounding = chans.map(() => []);
   let clashSteps = 0, melSteps = 0;
-  const masks = [], keys = [], tempos = [], sig = chans.map(() => []);
+  const masks = [], keys = [], tempos = [], kinds = [], sig = chans.map(() => []);
   for (let b = 0; b < bars; b++) {
     const bar = bar0 + b;
     const off = chans.map(() => 0), line = chans.map(() => []);
@@ -77,7 +79,7 @@ export function scoreMetrics(params, arcs = 3, from = 2) {
         if (now[a][0] !== now[z][0] && (iv === 1 || iv === 11) && (out(now[a][1]) || out(now[z][1]))) { clash = true; break; }
       }
       if (clash) clashSteps++;
-      if (i === 0) { keys.push(ctx.shift); tempos.push(sc.spsAt(s)); }
+      if (i === 0) { keys.push(ctx.shift); tempos.push(sc.spsAt(s)); kinds.push(ctx.kind); }
     }
     masks.push(off.map(o => (o < STEPS_PER_BAR / 2 ? 1 : 0)).join(''));
     line.forEach((x, k) => { sig[k].push(x.join(',')); });
@@ -93,7 +95,7 @@ export function scoreMetrics(params, arcs = 3, from = 2) {
   chans.forEach((c, k) => {
     if (!MELODIC[c.role]) return;
     for (let b = 8; b < bars; b++) {
-      if (!sig[k][b] || !sig[k][b - 8]) continue;
+      if (!sig[k][b] || !sig[k][b - 8] || kinds[b] !== kinds[b - 8]) continue;
       total++;
       if (sig[k][b] === sig[k][b - 8]) same++;
     }

@@ -194,8 +194,9 @@ loops repeat bar-exact and every change waits for a phrase line. Phrases are
   run, or a kick that leaves out the last beat. The bass keeps its notes and
   only anticipates the next downbeat. Keyed by the theme, the pattern
   letter and the bar's place in the phrase, so a turnaround is the same each
-  time the phrase comes back. The chance per bar is four times `variation`
-  in the 4th bar and six times in the 8th.
+  time the phrase comes back. The chance per bar is twice `variation` in
+  the 4th bar and three times in the 8th; with more `variation` the 4th bar
+  also leads on like the 8th.
 - **Changes on phrase lines**: mute jams sit out whole phrases, arp and
   percussion shifts hold for a phrase, and the thinning of hats, percussion
   and arps keeps one shape per phrase.
@@ -304,7 +305,8 @@ With `motif`, a pattern of a bass, lead or chord-stab part is a phrase of
 motif cells (half the pattern, at most one bar). The cell is generated like
 a pattern, from hashes; later cells repeat it or vary it (up a third, down a
 step, inverted, two rows later). A lead's odd cells end on the fifth, its
-last cell on the root.
+last cell on the root. With less `motif`, a cell may vary twice and the
+weak notes of later cells wander a step (ornaments).
 
 The material builds on what came before:
 

@@ -529,9 +529,11 @@ export function compileScore(params: ParamsInput) {
     const mirror = letter > 0 && lead && move === 0;
     for (let k = 0; k < n; k++) {
       let shift = move, flip = mirror, rot = 0;
-      if (k > 0 && rand(seed, ch + 12, mkey, k) < change) {
-        const t = floorDiv(rand(seed, ch + 13, mkey, k) * 4, 1);
-        if (bass) { /* bass lines repeat their cell as it is */ } else if (t === 3) rot = 2;
+      // a varied cell; with less `motif` a cell may vary twice
+      const vr = k > 0 ? rand(seed, ch + 12, mkey, k) : 1;
+      for (let j = 0; j < (vr < change ? 1 : 0) + (vr < change * change ? 1 : 0); j++) {
+        const t = floorDiv(rand(seed, ch + 13, mkey, k + 64 * j) * 4, 1);
+        if (bass) { /* bass lines repeat their cell as it is */ } else if (t === 3) rot += 2;
         else if (t === 2 && lead) flip = !flip;
         else shift += t === 0 ? 2 : t === 1 ? -1 : 1;
       }
@@ -600,9 +602,10 @@ export function compileScore(params: ParamsInput) {
     const move = letter ? ANSWER_MOVES[floorDiv(rand(seed, ch + 15, mkey, 0) * 4, 1)] : 0;
     for (let k = 0; k < n; k++) {
       let shift = move, flip = letter > 0 && move === 0, rot = 0;
-      if (k > 0 && rand(seed, ch + 12, mkey, k) < change) {
-        const t = floorDiv(rand(seed, ch + 13, mkey, k) * 4, 1);
-        if (t === 3) rot = 2;
+      const vr = k > 0 ? rand(seed, ch + 12, mkey, k) : 1;
+      for (let j = 0; j < (vr < change ? 1 : 0) + (vr < change * change ? 1 : 0); j++) {
+        const t = floorDiv(rand(seed, ch + 13, mkey, k + 64 * j) * 4, 1);
+        if (t === 3) rot += 2;
         else if (t === 2) flip = !flip;
         else shift += t === 0 ? 2 : -1;
       }
@@ -610,8 +613,11 @@ export function compileScore(params: ParamsInput) {
       let last = null as { r: number; nt: PatNote & { kd: number } } | null;
       rhythm.forEach((o, j) => {
         const r = mod(o.r + rot + c.rotate, cellRows);
-        const kd = fold((flip ? 2 * line[0] - line[j] : line[j]) + shift);
-        const nt = { d: 0, kd, s: r % 4 === 0 || o.len >= 4 ? 1 : 0, v: r % 4 === 0 ? 0.9 : 0.75, len: Math.max(o.len, Math.min(c.gate, 2)) };
+        const strong = r % 4 === 0 || o.len >= 4 ? 1 : 0;
+        // with less `motif`, weak notes of later cells wander a step (ornaments)
+        const orn = k > 0 && !strong && rand(seed, ch + 14, mkey, k * cellRows + r) < 0.25 * (1 - p.motif) ? (rand(seed, ch + 11, mkey, k * cellRows + r) < 0.5 ? 1 : -1) : 0;
+        const kd = fold((flip ? 2 * line[0] - line[j] : line[j]) + shift + orn);
+        const nt = { d: 0, kd, s: strong, v: r % 4 === 0 ? 0.9 : 0.75, len: Math.max(o.len, Math.min(c.gate, 2)) };
         rows[k * cellRows + r] = [nt];
         if (!last || r > last.r) last = { r, nt };
       });
@@ -786,8 +792,9 @@ export function compileScore(params: ParamsInput) {
         if (bar % 4 !== 3) continue;
         const end = bar % PHRASE_BARS === PHRASE_BARS - 1;
         const k = 0x200000 + base * 2 + (end ? 1 : 0);
-        if (!(rand(seed, c.index * 16 + 8, k, b) < Math.min(1, (end ? 6 : 4) * p.variation))) continue;
-        turnaround(c, rows, b * STEPS_PER_BAR, end, k);
+        if (!(rand(seed, c.index * 16 + 8, k, b) < Math.min(1, (end ? 3 : 2) * p.variation))) continue;
+        // with more variation the 4th bar leads on like the 8th more often
+        turnaround(c, rows, b * STEPS_PER_BAR, end || rand(seed, c.index * 16 + 7, k, b) < p.variation, k);
       }
     } else if (p.variation > 0) {
       const alt = rawPattern(c, -1 - inst);
