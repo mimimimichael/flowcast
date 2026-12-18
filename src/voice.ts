@@ -96,6 +96,41 @@ export const ORGAN_MODELS = [
 // harmonic of the 16' bar each drawbar sounds
 const DRAWBAR = [1, 3, 2, 4, 6, 8, 10, 12, 16];
 
+// Electric pianos (`wave: 'tine'`, picked by `model`): a sine phase-modulated
+// at `ratio` by an index that falls from a velocity-dependent peak to a
+// floor, a short metallic partial at `tine` times the pitch, and the
+// pickup's nonlinearity: [name, ratio, tine, pickup] (pickup > 0: even
+// harmonics of a magnetic pickup; < 0: odd harmonics of a reed's).
+export const TINE_MODELS: [string, number, number, number][] = [
+  ['tine', 1, 5.8, 0.25], ['reed', 1, 3.1, -0.35], ['digital', 1, 14, 0.05],
+];
+const TINE_FALL = 0.35; // seconds for the index to fall to its floor
+const TINE_RING = 0.025; // seconds of the metallic partial
+
+// Blown instruments (`wave: 'blown'`, picked by `model`): harmonic levels of
+// the steady tone, and how much breath (noise ringing at the pitch) sounds.
+export const BLOWN_MODELS: [string, number[], number][] = [
+  ['flute', [1, 0.35, 0.12, 0.05, 0.03, 0.015], 0.12],
+  ['clarinet', [1, 0.04, 0.55, 0.03, 0.32, 0.02, 0.16, 0.01], 0.04],
+  ['pan pipe', [1, 0.12, 0.05, 0.02], 0.2],
+];
+const CHIFF = 1.2; // extra brightness and breath at the onset
+const CHIFF_TIME = 0.04; // seconds
+const BLOW_DIP = -0.15; // semitones the pitch starts below, rising in BLOW_RISE
+const BLOW_RISE = 0.05;
+const BREATH_LEN = 2048; // breath comb line (a power of two, > SR / 30 Hz)
+
+// Bodies for plucked strings (`model` of a pluck, 0 = none): three
+// resonances [Hz, gain] of a guitar top, a banjo head, a bass body.
+const BODIES = [
+  null,
+  [[98, 0.9], [204, 0.7], [390, 0.4]],
+  [[230, 0.6], [520, 0.6], [1150, 0.4]],
+  [[58, 1], [112, 0.7], [230, 0.4]],
+];
+const BODY_Q = 0.12; // SVF damping of the resonances (Q about 8)
+const BODY_MIX = 1.5; // the band-pass peaks at 1 / BODY_Q: about 1.4 times the string at the strongest resonance
+
 // Formant filter vowels (a, e, i, o, u): three formant frequencies each.
 const VOWELS = [[730, 1090, 2440], [530, 1840, 2480], [270, 2290, 3010], [570, 840, 2410], [300, 870, 2240]];
 const FORMANT_GAIN = [1, 0.6, 0.3];
@@ -200,6 +235,25 @@ export class Voice {
   declare mn: number;
   declare oPh: number;
   declare oLev: Float64Array | null;
+  declare tI: number;
+  declare tFloor: number;
+  declare tIK: number;
+  declare tA: number;
+  declare tAK: number;
+  declare tP: number;
+  declare tRatio: number;
+  declare tTine: number;
+  declare tPick: number;
+  declare bLev: Float64Array | null;
+  declare bMax: number;
+  declare bBr: number;
+  declare bCh: number;
+  declare bChK: number;
+  declare bComb: Float64Array | null;
+  declare bBreath: number;
+  declare bPer: number;
+  declare body: Float64Array | null;
+  declare bodyG: number[] | null;
   declare oMax: number;
   declare perc: number;
   declare percK: number;
@@ -336,6 +390,22 @@ export class Voice {
     // drawbar organ: harmonics of the 16' pitch by Chebyshev recursion
     this.oPh = 0; this.oLev = null; this.oMax = 0; this.perc = 0; this.percK = 0;
     if (s.wave === WAVE.ORGAN) this.initOrgan();
+    // electric piano and blown instruments
+    this.tI = 0; this.tFloor = 0; this.tIK = 0; this.tA = 0; this.tAK = 0; this.tP = 0; this.tRatio = 1; this.tTine = 1; this.tPick = 0;
+    if (s.wave === WAVE.TINE) this.initTine();
+    this.bLev = null; this.bMax = 0; this.bBr = 0; this.bCh = 0; this.bChK = 0; this.bComb = null; this.bBreath = 0; this.bPer = 0;
+    if (s.wave === WAVE.BLOWN) this.initBlown();
+    // a body under a plucked string: three resonances (ic1, ic2, a1, a2, a3 each)
+    const bm = s.wave === WAVE.PLUCK ? BODIES[s.model % BODIES.length] : null;
+    this.bodyG = bm ? bm.map(r => r[1]) : null;
+    this.body = null;
+    if (bm) {
+      this.body = new Float64Array(15);
+      for (let r = 0; r < 3; r++) {
+        const g = dtan(PI * bm[r][0] / SR), a1 = 1 / (1 + g * (g + BODY_Q));
+        this.body[5 * r + 2] = a1; this.body[5 * r + 3] = g * a1; this.body[5 * r + 4] = g * g * a1;
+      }
+    }
     // formant filter: three band-passes at a vowel's formants
     this.fmt = s.filter === FILTER.FORMANT;
     this.fs = this.fmt ? new Float64Array(15) : null; // per formant: ic1, ic2, a1, a2, a3
@@ -429,6 +499,32 @@ export class Voice {
     for (let i = 0; i < n; i++) this.mx[i] *= g;
   }
 
+  initTine() {
+    const s = this.s;
+    const m = TINE_MODELS[s.model % TINE_MODELS.length];
+    const hard = clamp(s.tone, 0, 1);
+    this.tRatio = m[1]; this.tTine = m[2]; this.tPick = m[3];
+    this.tI = 0.6 + 3 * hard; // a harder hit barks
+    this.tFloor = 0.25 + 0.5 * hard;
+    this.tIK = decayCoef(TINE_FALL * SR);
+    this.tA = 0.3 * hard;
+    this.tAK = decayCoef(TINE_RING * SR);
+  }
+
+  initBlown() {
+    const s = this.s;
+    const m = BLOWN_MODELS[s.model % BLOWN_MODELS.length];
+    this.bLev = new Float64Array(9);
+    let norm = 0;
+    for (let h = 0; h < m[1].length; h++) { this.bLev[h + 1] = m[1][h]; norm += m[1][h]; }
+    for (let h = 1; h <= 8; h++) this.bLev[h] /= Math.max(1, 0.7 * norm);
+    this.bBr = 0.5 + clamp(s.tone, 0, 1); // breath pressure: brighter upper harmonics
+    this.bCh = CHIFF;
+    this.bChK = decayCoef(CHIFF_TIME * SR);
+    this.bBreath = m[2];
+    this.bComb = new Float64Array(BREATH_LEN);
+  }
+
   initOrgan() {
     const s = this.s;
     const reg = ORGAN_MODELS[s.model % ORGAN_MODELS.length][1];
@@ -493,6 +589,7 @@ export class Voice {
       const g = dtan(PI * fc / SR);
       this.apA = (g - 1) / (g + 1);
     }
+    if (this.bLev) semis += BLOW_DIP * dexp2(-t / (BLOW_RISE * SR) * 6.643856189774724); // -40 dB after BLOW_RISE
     const inc = s.freq * dexp2(semis / 12) / SR;
     this.inc = s.wave === WAVE.NOISE ? clamp(inc, 0, 1) : clamp(inc, 0, 0.5);
 
@@ -508,6 +605,10 @@ export class Voice {
         this.mc![i] = k * dcos(TAU * f);
         this.ms![i] = k * dsin(TAU * f);
       }
+    }
+    if (this.bLev) {
+      this.bMax = Math.min(8, Math.floor(0.9 / Math.max(this.inc, 1e-9)));
+      this.bPer = Math.min(BREATH_LEN - 2, 1 / Math.max(this.inc, 1e-9));
     }
     if (this.oLev) {
       // highest harmonic of the 16' pitch below 0.45 * SR
@@ -551,6 +652,73 @@ export class Voice {
         this.b3 = g * this.b2;
       }
     }
+  }
+
+  /** One sample of the electric piano: the index falls towards its floor, the tine rings briefly. */
+  tineSample(p: number, dt: number): number {
+    let y = dsin(TAU * p + this.tI * dsin(TAU * this.mp));
+    this.tI = this.tFloor + (this.tI - this.tFloor) * this.tIK;
+    let q = this.mp + dt * this.tRatio;
+    while (q >= 1) q -= 1;
+    this.mp = q;
+    if (this.tA > 1e-5) {
+      y += this.tA * dsin(TAU * this.tP);
+      this.tA *= this.tAK;
+      let r = this.tP + dt * this.tTine;
+      while (r >= 1) r -= 1;
+      this.tP = r;
+    }
+    // pickup: even (magnetic) or odd (reed) harmonics, both zero-mean on a sine
+    const k = this.tPick;
+    return k >= 0 ? y + k * (y * y - 0.5) : y * (1 - k) + k * y * y * y * 1.3333333333333333;
+  }
+
+  /**
+   * One sample of a blown instrument: the steady tone (harmonics by
+   * Chebyshev recursion), brighter at the onset, plus breath: noise ringing
+   * in a comb tuned to the pitch.
+   */
+  blownSample(p: number, t: number): number {
+    const th = TAU * p;
+    const s1 = dsin(th), c2 = 2 * dcos(th), lev = this.bLev!;
+    const br = this.bBr * (1 + this.bCh);
+    let a = 0, b = s1;
+    let y = lev[1] * s1;
+    let up = 1;
+    for (let h = 2; h <= this.bMax; h++) {
+      const sh = c2 * b - a;
+      up *= br;
+      y += lev[h] * (up < 2 ? up : 2) * sh;
+      a = b; b = sh;
+    }
+    let x = this.xs;
+    x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+    this.xs = x;
+    const nz = ((x >>> 8) & 0xffffff) / 8388608 - 1;
+    const cb = this.bComb!, M = BREATH_LEN - 1, d = this.bPer;
+    const di = Math.floor(d), f = d - di;
+    const c0 = cb[(t - di) & M];
+    const ring = nz + 0.85 * (c0 + f * (cb[(t - di - 1) & M] - c0));
+    cb[t & M] = ring;
+    y += this.bBreath * (1 + 2 * this.bCh) * 0.25 * ring;
+    this.bCh *= this.bChK;
+    return y;
+  }
+
+  /** The body under a plucked string: three resonances added to it. */
+  bodySample(y: number): number {
+    const bd = this.body!, g = this.bodyG!;
+    let o = 0;
+    for (let r = 0; r < 3; r++) {
+      const j = 5 * r;
+      const v3 = y - bd[j + 1];
+      const v1 = bd[j + 2] * bd[j] + bd[j + 3] * v3;
+      const v2 = bd[j + 1] + bd[j + 3] * bd[j] + bd[j + 4] * v3;
+      bd[j] = 2 * v1 - bd[j];
+      bd[j + 1] = 2 * v2 - bd[j + 1];
+      o += g[r] * v1;
+    }
+    return y + BODY_MIX * BODY_Q * o;
   }
 
   /**
@@ -626,6 +794,10 @@ export class Voice {
         let q = this.oPh + 0.5 * dt;
         if (q >= 1) q -= 1;
         this.oPh = q;
+      } else if (wave === WAVE.TINE) {
+        y = this.tineSample(p, dt);
+      } else if (wave === WAVE.BLOWN) {
+        y = this.blownSample(p, t);
       } else if (wave === WAVE.METAL) {
         const ph = this.mPh!;
         y = 0;
@@ -674,6 +846,8 @@ export class Voice {
         this.xs = x;
         y += this.white * (((x >>> 8) & 0xffffff) / 8388608 - 1 - y);
       }
+
+      if (this.body) y = this.bodySample(y);
 
       // a little saturation before the filter
       if (warm) {
