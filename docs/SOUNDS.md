@@ -58,6 +58,10 @@ Every patch also carries traits (`src/traits.ts`): its lineage (the
 family of machines or instruments it comes from), era, character, texture,
 the genre families it suits (the first is its home) and, for pitched
 patches, the jobs it can do. The Curator will assemble kits from them.
+The Ear measures one note of each patch (`npm run ear`,
+`src/descriptors.ts`): attack and length in ms, brightness as the
+spectral centroid in Hz, punch in dB, noise (0 tonal, about 0.5 and up
+noise) and, for drums, the MIDI note they sound at.
 
 | category | patches |
 | --- | --- |
@@ -422,9 +426,182 @@ patches, the jobs it can do. The Curator will assemble kits from them.
 | low choir | orchestral | timeless | dark, warm | pristine | house, downtempo | chords, texture |
 | grand piano | acoustic | timeless | warm, bright | pristine | downtempo, house, organic, electronica | chords, melody |
 | upright piano | acoustic | timeless | warm, woody | pristine | downtempo, house, organic | chords, melody |
-| honky tonk | acoustic | timeless | bright, gritty | saturated | house, organic | chords |
+| honky tonk | acoustic | timeless | bright, gritty | saturated | organic, house | chords |
 | felt piano | acoustic | timeless | dark, warm | pristine | downtempo, electronica | chords, melody |
 | stage piano | acoustic | 70s | warm, bright | saturated | downtempo, house, organic | chords, melody |
+
+| patch | attack ms | length ms | centroid Hz | punch dB | noise | pitch |
+| --- | --- | --- | --- | --- | --- | --- |
+| boom kick | 0 | 145 | 54 | 7.5 | 0.23 | 30 |
+| punch kick | 0 | 125 | 75 | 9 | 0.02 | 34 |
+| chip kick | 0 | 75 | 100 | 10.5 | 0.05 | 37.5 |
+| tracker kick | 0 | 120 | 63 | 9.5 | 0.07 | 34 |
+| hard kick | 0 | 130 | 98 | 8 | 0.14 | 37.5 |
+| soft kick | 0 | 105 | 57 | 10 | 0.03 | 34 |
+| deep kick | 5 | 130 | 45 | 8.5 | 0 | 30 |
+| tight kick | 0 | 75 | 78 | 11 | 0.04 | 37.5 |
+| lofi kick | 0 | 125 | 50 | 9 | 0.24 | 30 |
+| tone kick | 0 | 60 | 107 | 10.5 | 0.05 | 40 |
+| analog snare | 0 | 65 | 12366 | 12 | 0.57 | 55.5 |
+| crack snare | 0 | 80 | 12938 | 11 | 0.53 | 124.5 |
+| chip snare | 0 | 40 | 1650 | 13 | 0.42 | 52 |
+| tracker snare | 0 | 65 | 2366 | 12 | 0.14 | 84 |
+| gated snare | 0 | 130 | 1775 | 6 | 0.38 | 77 |
+| break snare | 0 | 60 | 13013 | 12 | 0.54 | 124.5 |
+| lofi snare | 5 | 60 | 677 | 11.5 | 0.6 | 47.5 |
+| white snare | 0 | 100 | 1950 | 9.5 | 0.35 | 91.5 |
+| rim shot | 0 | 20 | 1827 | 11.5 | 0.34 | 76 |
+| tone snare | 0 | 45 | 844 | 11.5 | 0.59 | 44.5 |
+| hand clap | 0 | 95 | 1185 | 12 | 0.53 | 64.5 |
+| big clap | 0 | 125 | 1118 | 9.5 | 0.49 | 77 |
+| chip clap | 0 | 55 | 1645 | 13 | 0.57 | 57 |
+| snap | 0 | 40 | 7029 | 13.5 | 0.58 | 102.5 |
+| metal hat | 0 | 20 | 14626 | 14 | 0.31 | 126.5 |
+| metal open | 5 | 125 | 14208 | 8 | 0.11 | 126.5 |
+| bright hat | 0 | 20 | 16663 | 14 | 0.54 | 130 |
+| bright open | 5 | 120 | 16363 | 9 | 0.37 | 136.5 |
+| noise hat | 0 | 20 | 15722 | 14 | 0.64 | 132 |
+| chip hat | 0 | 10 | 12730 | 14 | 0.67 | 130 |
+| tracker hat | 0 | 20 | 8897 | 14.5 | 0.45 | 116 |
+| tracker open | 5 | 105 | 8777 | 9 | 0.32 | 114.5 |
+| shaker | 15 | 45 | 6147 | 10 | 0.46 | 111 |
+| ride | 5 | 175 | 11377 | 7.5 | 0.06 | 110.5 |
+| soft hat | 0 | 15 | 6137 | 14.5 | 0.45 | 104.5 |
+| cowbell | 5 | 60 | 637 | 10 | 0.01 | 74 |
+| conga | 10 | 90 | 295 | 9.5 | 0 | 62 |
+| tom | 10 | 125 | 138 | 9 | 0.41 | 47.5 |
+| clave | 0 | 25 | 1782 | 12 | 0.7 | 93 |
+| zap | 0 | 65 | 697 | 10 | 0.16 | 59.5 |
+| blip | 0 | 30 | 2603 | 11.5 | 0.6 | 84 |
+| metal perc | 5 | 95 | 1736 | 9.5 | 0.09 | 92.5 |
+| acid bass | 10 | 505 | 91 | 9 | 0.11 | - |
+| acid square | 10 | 505 | 107 | 11 | 0.01 | - |
+| boom bass | 15 | 550 | 65 | 4 | 0 | - |
+| ladder bass | 5 | 520 | 93 | 7.5 | 0.27 | - |
+| reese bass | 335 | 540 | 108 | 2.5 | 0.13 | - |
+| wobble bass | 45 | 520 | 106 | 3 | 0.28 | - |
+| pulse bass | 5 | 515 | 128 | 7 | 0.13 | - |
+| tracker bass | 20 | 530 | 91 | 5.5 | 0.08 | - |
+| fm bass | 10 | 515 | 83 | 8.5 | 0.12 | - |
+| sub bass | 10 | 525 | 55 | 2 | 0.21 | - |
+| poly bass | 15 | 520 | 86 | 4 | 0.05 | - |
+| ebm bass | 0 | 50 | 95 | 14.5 | 0.32 | - |
+| chip bass | 5 | 510 | 73 | 2 | 0.01 | - |
+| wave bass | 15 | 505 | 240 | 5 | 0.1 | - |
+| disco bass | 15 | 515 | 118 | 7.5 | 0.24 | - |
+| dub bass | 15 | 545 | 57 | 3.5 | 0.01 | - |
+| psy bass | 0 | 35 | 68 | 16.5 | 0.51 | - |
+| sid lead | 5 | 525 | 1954 | 4 | 0 | - |
+| mono lead | 5 | 550 | 835 | 2.5 | 0 | - |
+| supersaw | 110 | 590 | 1123 | 1.5 | 0.01 | - |
+| square lead | 5 | 510 | 2006 | 2.5 | 0 | - |
+| duty lead | 5 | 510 | 2959 | 4 | 0 | - |
+| tracker lead | 10 | 575 | 983 | 4.5 | 0 | - |
+| fm bell | 5 | 375 | 3282 | 8 | 0 | - |
+| e-piano | 5 | 595 | 473 | 2.5 | 0 | - |
+| hoover | 60 | 570 | 884 | 1 | 0.01 | - |
+| rave stab | 0 | 85 | 647 | 12 | 0 | - |
+| synth brass | 110 | 600 | 400 | -3.5 | 0 | - |
+| whistle | 35 | 630 | 441 | 0 | 0 | - |
+| acid lead | 0 | 515 | 692 | 9.5 | 0 | - |
+| poly lead | 40 | 540 | 596 | 1.5 | 0 | - |
+| pluck | 0 | 55 | 524 | 14.5 | 0 | - |
+| chip arp | 0 | 510 | 1648 | 7.5 | 0 | - |
+| bell arp | 0 | 150 | 843 | 11 | 0 | - |
+| glass arp | 0 | 125 | 473 | 11.5 | 0 | - |
+| poly arp | 0 | 515 | 645 | 11 | 0 | - |
+| tracker arp | 0 | 535 | 665 | 9 | 0 | - |
+| marimba | 0 | 100 | 594 | 12.5 | 0 | - |
+| string machine | 315 | 965 | 454 | -24 | 0 | - |
+| poly pad | 265 | 885 | 365 | -24 | 0 | - |
+| warm pad | 390 | 975 | 223 | -32.5 | 0 | - |
+| glass pad | 450 | 1045 | 240 | -24 | 0 | - |
+| dub chord | 0 | 110 | 491 | 11.5 | 0 | - |
+| organ | 5 | 520 | 1128 | 0.5 | 0 | - |
+| choir | 320 | 830 | 754 | -15.5 | 0 | - |
+| chip pad | 275 | 525 | 787 | 1.5 | 0 | - |
+| tracker pad | 390 | 1100 | 345 | -20.5 | 0 | - |
+| drone | 565 | 1695 | 231 | -40 | 0 | - |
+| nylon guitar | 10 | 525 | 794 | 5 | 0 | - |
+| steel guitar | 0 | 525 | 1508 | 7.5 | 0 | - |
+| muted guitar | 10 | 90 | 1042 | 12 | 0.01 | - |
+| harp | 10 | 610 | 993 | 5.5 | 0 | - |
+| koto | 10 | 515 | 2034 | 6.5 | 0 | - |
+| pizzicato | 10 | 135 | 962 | 10.5 | 0.01 | - |
+| banjo | 0 | 240 | 4992 | 10.5 | 0.01 | - |
+| clav | 0 | 175 | 2675 | 10.5 | 0 | - |
+| sitar | 10 | 560 | 2353 | 4.5 | 0 | - |
+| dulcimer | 0 | 530 | 2167 | 8.5 | 0 | - |
+| upright bass | 0 | 410 | 561 | 8.5 | 0.06 | - |
+| pluck bass | 0 | 200 | 1034 | 9.5 | 0.12 | - |
+| fretless bass | 0 | 510 | 695 | 6.5 | 0.07 | - |
+| marimba bar | 0 | 345 | 441 | 7.5 | 0 | - |
+| vibraphone | 0 | 545 | 456 | 4 | 0 | - |
+| glockenspiel | 0 | 520 | 509 | 5.5 | 0 | - |
+| xylophone | 0 | 185 | 445 | 10.5 | 0 | - |
+| church bell | 0 | 790 | 401 | 4 | 0 | - |
+| tubular bell | 0 | 680 | 515 | 3 | 0 | - |
+| kalimba | 0 | 375 | 442 | 7 | 0 | - |
+| steel drum | 0 | 445 | 485 | 6.5 | 0 | - |
+| music box | 0 | 390 | 961 | 8.5 | 0 | - |
+| glass harp | 120 | 755 | 451 | -9 | 0 | - |
+| gamelan | 0 | 605 | 487 | 4 | 0 | - |
+| toy piano | 0 | 250 | 456 | 10 | 0 | - |
+| low tom | 5 | 105 | 110 | 12 | 0.25 | 42 |
+| mid tom | 10 | 115 | 135 | 10 | 0.19 | 47.5 |
+| high tom | 0 | 90 | 183 | 10.5 | 0.36 | 53 |
+| conga hi | 0 | 70 | 339 | 10.5 | 0.02 | 64 |
+| conga low | 0 | 60 | 255 | 12 | 0.12 | 57 |
+| bongo | 0 | 40 | 585 | 11 | 0.26 | 72 |
+| timpani | 0 | 125 | 151 | 14.5 | 0.29 | 46 |
+| tabla | 5 | 105 | 301 | 9 | 0.04 | 62 |
+| wood block | 0 | 30 | 1098 | 12.5 | 0.49 | 79 |
+| agogo | 5 | 70 | 1031 | 10 | 0.01 | 81 |
+| ride bell | 5 | 165 | 2370 | 9 | 0 | 86 |
+| crash | 5 | 245 | 15117 | 6 | 0.36 | 136.5 |
+| tambourine | 0 | 70 | 12353 | 10.5 | 0.42 | 120 |
+| tonewheel jazz | 50 | 520 | 476 | 0 | 0 | - |
+| tonewheel full | 5 | 520 | 2477 | 0 | 0 | - |
+| gospel organ | 50 | 530 | 595 | 0 | 0 | - |
+| ballad organ | 25 | 555 | 602 | 0.5 | 0 | - |
+| church organ | 50 | 680 | 1347 | -4.5 | 0 | - |
+| combo organ | 20 | 515 | 1003 | 1 | 0 | - |
+| flute organ | 10 | 535 | 441 | 0.5 | 0 | - |
+| wurli | 5 | 570 | 547 | 3.5 | 0 | - |
+| dx tine | 0 | 595 | 505 | 4 | 0 | - |
+| bell piano | 0 | 595 | 803 | 5.5 | 0 | - |
+| string ensemble | 315 | 745 | 384 | -26 | 0 | - |
+| synth strings | 250 | 690 | 300 | -26.5 | 0 | - |
+| brass section | 100 | 570 | 706 | -19.5 | 0 | - |
+| horn stab | 75 | 525 | 838 | -1.5 | 0 | - |
+| choir aah | 365 | 770 | 639 | -9.5 | 0 | - |
+| choir ooh | 360 | 845 | 393 | -27.5 | 0 | - |
+| vox lead | 275 | 535 | 551 | -2.5 | 0 | - |
+| talk bass | 0 | 515 | 592 | 5.5 | 0.31 | - |
+| flute | 45 | 555 | 609 | -4 | 0 | - |
+| ocarina | 25 | 545 | 718 | 1 | 0 | - |
+| reed lead | 20 | 550 | 1091 | 2 | 0 | - |
+| slap bass | 0 | 515 | 90 | 8.5 | 0.12 | - |
+| organ bass | 35 | 515 | 55 | 1 | 0.53 | - |
+| wind | 400 | 1200 | 505 | -17.5 | 0.2 | - |
+| crystal pad | 285 | 985 | 246 | -16.5 | 0.02 | - |
+| sweep pad | 490 | 1105 | 291 | -30.5 | 0 | - |
+| clarinet | 35 | 555 | 552 | -2 | 0 | - |
+| pan pipe | 25 | 570 | 720 | 1 | 0 | - |
+| violin | 80 | 605 | 788 | -8.5 | 0.01 | - |
+| cello | 110 | 645 | 670 | -11.5 | 0 | - |
+| low strings | 355 | 735 | 285 | -26.5 | 0 | - |
+| trumpet | 25 | 550 | 1296 | 1 | 0 | - |
+| trombone | 45 | 575 | 900 | -2 | 0 | - |
+| muted trumpet | 25 | 550 | 762 | 2 | 0 | - |
+| solo voice | 75 | 640 | 963 | -7.5 | 0 | - |
+| breathy vox | 80 | 680 | 476 | -8 | 0.03 | - |
+| low choir | 485 | 815 | 466 | -23 | 0 | - |
+| grand piano | 0 | 540 | 793 | 4.5 | 0 | - |
+| upright piano | 0 | 520 | 718 | 5.5 | 0 | - |
+| honky tonk | 0 | 515 | 843 | 8.5 | 0 | - |
+| felt piano | 0 | 550 | 641 | 4.5 | 0 | - |
+| stage piano | 0 | 585 | 609 | 2 | 0 | - |
 
 ## Genres
 

@@ -7,6 +7,7 @@ import { writeFileSync } from 'node:fs';
 import { PATCHES, KITS, KIT_ROLES } from '../src/patches.ts';
 import { CATALOGUE, PADS, CATEGORIES, patchesIn } from '../src/library.ts';
 import { TRAITS } from '../src/traits.ts';
+import { descriptorsOf } from '../src/descriptors.ts';
 import { PRESETS } from '../src/presets.ts';
 import { resolveParams } from '../src/schema.ts';
 import { encodeParams } from '../src/share.ts';
@@ -70,6 +71,10 @@ Every patch also carries traits (\`src/traits.ts\`): its lineage (the
 family of machines or instruments it comes from), era, character, texture,
 the genre families it suits (the first is its home) and, for pitched
 patches, the jobs it can do. The Curator will assemble kits from them.
+The Ear measures one note of each patch (\`npm run ear\`,
+\`src/descriptors.ts\`): attack and length in ms, brightness as the
+spectral centroid in Hz, punch in dB, noise (0 tonal, about 0.5 and up
+noise) and, for drums, the MIDI note they sound at.
 
 | category | patches |
 | --- | --- |
@@ -82,6 +87,10 @@ ${Object.entries(PATCHES).map(([n, p]) => `| ${n} | ${CATALOGUE[n].category} | $
 | patch | lineage | era | character | texture | families | uses |
 | --- | --- | --- | --- | --- | --- | --- |
 ${Object.keys(PATCHES).map(n => { const t = TRAITS[n]; return `| ${n} | ${t.lineage} | ${t.era} | ${t.character.join(', ')} | ${t.texture} | ${Object.keys(t.affinity).join(', ')} | ${t.uses.join(', ') || '-'} |`; }).join('\n')}
+
+| patch | attack ms | length ms | centroid Hz | punch dB | noise | pitch |
+| --- | --- | --- | --- | --- | --- | --- |
+${Object.keys(PATCHES).map(n => { const d = descriptorsOf(n); return `| ${n} | ${d.attack} | ${d.length} | ${d.centroid} | ${d.punch} | ${d.noise} | ${d.pitch || '-'} |`; }).join('\n')}
 
 ## Genres
 
