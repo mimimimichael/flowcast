@@ -39,14 +39,32 @@ function histogram(values: string[]): Record<string, number> {
 
 /** The brief of a genre, from the sounds its reference kit plays. */
 export function briefOf(genre: Genre): KitBrief {
-  const g = resolveParams(genre);
+  return briefOfSounds(resolveParams(genre), genre.family);
+}
+
+/**
+ * The brief of a station, from the sounds it plays; its family is the one
+ * those sounds suit best. Needs no preset list, so the score can use it on
+ * the audio thread.
+ */
+export function stationBrief(p: Params): KitBrief {
+  const aff: Record<string, number> = {};
+  for (const c of p.channels) {
+    const t = c.on ? TRAITS[soundOf(c, p.kit)] : undefined;
+    if (t) for (const f in t.affinity) aff[f] = (aff[f] || 0) + t.affinity[f];
+  }
+  const family = Object.keys(aff).sort((a, b) => aff[b] - aff[a] || (a < b ? -1 : 1))[0] || '';
+  return briefOfSounds(p, family);
+}
+
+function briefOfSounds(g: Params, family: string): KitBrief {
   const names = g.channels.filter(c => c.on).map(c => soundOf(c, g.kit)).filter(n => TRAITS[n]);
   const t = names.map(n => TRAITS[n]);
   const textures = new Set(t.map(x => x.texture));
   textures.add('pristine');
   textures.add('saturated');
   return {
-    family: genre.family,
+    family,
     lineage: histogram(t.map(x => x.lineage)),
     era: histogram(t.map(x => x.era)),
     character: histogram(t.flatMap(x => x.character)),

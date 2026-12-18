@@ -9,9 +9,8 @@ import { setPatch } from '../schema.ts';
 import { PATCHES, SOUND_KNOBS, kitPatch } from '../patches.ts';
 import { fits, isTuned, matchGain, paletteOf } from '../match.ts';
 import { ROLE_CATEGORIES, patchesIn } from '../library.ts';
-import { PRESETS, type Genre } from '../presets.ts';
 import { TRAITS } from '../traits.ts';
-import { belongs, briefOf, briefScore, genreOf, type KitBrief } from '../brief.ts';
+import { belongs, briefScore, stationBrief, type KitBrief } from '../brief.ts';
 import {
   BREAK, CACHE_LIMIT, DRIFT_SWAP, DROP, GROOVE, SWAP_ROLES, TRACK_ARCS, bits, floorDiv, mod,
   type ArcPlan, type Artist, type Part, type Stage,
@@ -44,13 +43,13 @@ export function createConductor<C extends Part>(st: Stage<C>, artist: Artist<C>)
     o.gain = matchGain(c.role, soundName(c), c.gain, name, o.gain, c.gate);
     return makeChan(o, c.index);
   }
-  // The station's genre brief, for the Curator's shortlists (built on first use).
+  // The station's brief, from the sounds it plays (built on first use).
   let brief: KitBrief | null = null;
-  const briefNow = () => (brief ||= briefOf(PRESETS[genreOf(p)] as Genre));
+  const briefNow = () => (brief ||= stationBrief(p));
   // Patches a part may switch to: every patch of its role that fits, with a
   // release no longer than lookback allows. A part whose patch the library
-  // knows only takes sounds that belong to the station's genre, the best
-  // SWAP_LIST of them by the genre's brief.
+  // knows only takes sounds that belong with the station's kit, the best
+  // SWAP_LIST of them by its brief.
   function swapCandidates(c: C): string[] {
     // a part tuned away from its patch keeps its patch
     if (c.patch !== 'custom' && c.patch !== 'gen' && isTuned(p.channels[c.index], setPatch(p, c.index, c.patch).channels[c.index], SOUND_KNOBS)) return [];
