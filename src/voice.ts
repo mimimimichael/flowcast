@@ -885,7 +885,7 @@ export class Voice {
     x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
     this.xs = x;
     y += this.vBreath * (open / n) * (((x >>> 8) & 0xffffff) / 8388608 - 1);
-    return y * (n > 1 ? 1.25 : 2.5); // about as loud as a saw through the formants
+    return y * (n > 1 ? 0.9 : 2.5); // about as loud as a saw through the formants
   }
 
   /** The body under a plucked or bowed string, or a brass bell: its resonances added. */

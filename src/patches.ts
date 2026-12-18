@@ -240,8 +240,8 @@ export const PATCHES: Record<string, Patch> = {
   'synth strings': { wave: 'pulse', pw: 0.3, pwmDepth: 0.2, pwmRate: 0.8, unison: 4, spread: 14, ...env(0.25, 1, 0.8, 0.7), filter: 'lp', cutoff: 2600, reso: 0.1, gain: 0.25 },
   'brass section': { wave: 'brass', model: 2, tone: 0.55, ...env(0.04, 0.4, 0.8, 0.2), filter: 'off', vibDepth: 0.05, vibRate: 5, vibDelay: 0.3, gain: 0.35 },
   'horn stab': { wave: 'brass', model: 2, tone: 0.8, ...env(0.01, 0.25, 0.3, 0.1), filter: 'off', gain: 0.56 },
-  'choir aah': { wave: 'voice', model: 1, ...env(0.4, 1, 0.9, 1), filter: 'formant', tone: 0, reso: 0.4, vibDepth: 0.08, vibRate: 5, gain: 0.62 },
-  'choir ooh': { wave: 'voice', model: 1, ...env(0.5, 1, 0.9, 1.2), filter: 'formant', tone: 1, reso: 0.5, vibDepth: 0.08, vibRate: 4.5, gain: 0.2 },
+  'choir aah': { wave: 'voice', model: 1, ...env(0.4, 1, 0.9, 1), filter: 'formant', tone: 0, reso: 0.4, vibDepth: 0.08, vibRate: 5, gain: 0.86 },
+  'choir ooh': { wave: 'voice', model: 1, ...env(0.5, 1, 0.9, 1.2), filter: 'formant', tone: 1, reso: 0.5, vibDepth: 0.08, vibRate: 4.5, gain: 0.28 },
   'vox lead': { wave: 'voice', model: 0, ...env(0.02, 0.4, 0.8, 0.2), filter: 'formant', tone: 0.25, reso: 0.5, wobble: 3, wobbleSteps: 16, vibDepth: 0.2, vibRate: 5.5, vibDelay: 0.15, gain: 2.55 },
   'talk bass': { wave: 'saw', sub: 0.3, ...env(0.002, 0.3, 0.6, 0.06), filter: 'formant', tone: 0.6, reso: 0.6, wobble: 6, wobbleSteps: 4, envMod: 2, gain: 3.65 },
 
@@ -268,7 +268,7 @@ export const PATCHES: Record<string, Patch> = {
   'muted trumpet': { wave: 'brass', model: 3, tone: 0.45, ...env(0.03, 0.5, 0.75, 0.15), filter: 'off', vibDepth: 0.08, vibRate: 5.5, vibDelay: 0.3, gain: 0.41 },
   'solo voice': { wave: 'voice', model: 0, ...env(0.08, 0.5, 0.85, 0.4), filter: 'formant', tone: 0.1, reso: 0.45, vibDepth: 0.15, vibRate: 5.2, vibDelay: 0.25, gain: 0.63 },
   'breathy vox': { wave: 'voice', model: 2, ...env(0.1, 0.6, 0.8, 0.5), filter: 'formant', tone: 0.6, reso: 0.35, vibDepth: 0.06, vibRate: 4.8, vibDelay: 0.3, gain: 0.64 },
-  'low choir': { wave: 'voice', model: 3, ...env(0.5, 1, 0.9, 1.2), filter: 'formant', tone: 0.75, reso: 0.45, vibDepth: 0.06, vibRate: 4.6, gain: 1.36 },
+  'low choir': { wave: 'voice', model: 3, ...env(0.5, 1, 0.9, 1.2), filter: 'formant', tone: 0.75, reso: 0.45, vibDepth: 0.06, vibRate: 4.6, gain: 1.89 },
   'stage piano': { wave: 'tine', model: 0, tone: 0.75, ...env(0.001, 2, 0.3, 0.3), filter: 'off', drive: 0.15, gain: 0.73 },
 };
 
