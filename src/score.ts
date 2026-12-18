@@ -31,31 +31,25 @@
 import { SR, STEPS_PER_BAR, WAVE, FILTER, WAVE_NAMES, FILTER_NAMES } from './constants.ts';
 import { hash, rand, seedOf } from './prng.ts';
 import { mtof, dsin, dcos, dexp2, clamp, PI } from './math.ts';
-import { SCALES, PROGRESSIONS, ARPS, RHYTHMS, resolveParams, setPatch, type Channel, type ParamsInput } from './schema.ts';
-import { PATCHES, SOUND_KNOBS, kitPatch } from './patches.ts';
-import { fits, isTuned, matchGain, paletteOf } from './match.ts';
-import { ROLE_CATEGORIES, patchesIn } from './library.ts';
+import { SCALES, PROGRESSIONS, ARPS, RHYTHMS, resolveParams, type Channel, type ParamsInput } from './schema.ts';
 import { paletteFor, chordScale, voiceLead, type Progression } from './harmony.ts';
 import type { VoiceSpec } from './voice.ts';
 import { MELODY_RHYTHMS, MELODY_CONTOURS, rhythmCell } from './melody.ts';
 import { GROOVES, grooveLine, BASS_STEP } from './grooves.ts';
+import { createArtist, GROOVE, BREAK, DROP, GAP, FORE, SWAP_ROLES, PHRASE_BARS, TRACK_ARCS, CACHE_LIMIT, floorDiv, mod } from './artist/index.ts';
 
 export { SCALES, PROGRESSIONS, FORMS, ARPS, ROLES, RHYTHMS, DEFAULT_PARAMS, resolveParams } from './schema.ts';
 
 const DRUM_NOTES: Record<string, number> = { kick: 33, snare: 96, hat: 120, clap: 110, ohat: 118, perc: 76 };
 const MELODIC: Record<string, number> = { bass: 1, lead: 1, arp: 1, pad: 1 };
 const MAX_TIE = 16; // rows: longest legato connection for a glide
-const CACHE_LIMIT = 512;
 
-// Arrangement: section kinds, their energy, and who sits out a breakdown.
-const GROOVE = 0, BREAK = 1, DROP = 2;
-const ENERGY = [0.7, 0.45, 1];
+// Arrangement: how loud sections play and who sits out a breakdown or a build.
 const BREAK_LIFT = 2.4; // what is left in a breakdown plays louder
 const DROP_LIFT = 1.12; // and a drop a touch louder than a groove (+1 dB)
 const BREAK_MUTE: Record<string, number> = { kick: 1, snare: 1, clap: 1, hat: 1, ohat: 1, perc: 1, bass: 1 };
 const TAIL_MUTE: Record<string, number> = { kick: 1, bass: 1 };
 const TAIL_BACK: Record<string, number> = { hat: 1, ohat: 1, perc: 1 }; // return during the build
-const GAP = 2; // silent rows right before a drop
 const RISER_LEVEL = 0.1;
 const ROLL_DENSITY: Record<string, number> = { 4: 1, 2: 0.7071067811865476, 1: 0.5 }; // 1/sqrt(hits per beat)
 
@@ -102,23 +96,12 @@ const FENV_SETTLE = 0.5; // the cutoff a pluck settles to, in octaves below the 
 const WANDER = 0.035; // semitones of slow analog pitch drift inside a note
 const WARM = 0.08; // gentle cubic saturation before the filter (oscillator synths)
 const RESPOND = 0.75;
-const PHRASE_BARS = 8;
 const BACK_VEL = 0.6; // background melodic parts while another one leads
 const BACK_DAMP = 0.7;
-// Conductor.
-const PLAN_CANDIDATES = 8;
+// Tempo map (the Planner keeps one tempo per track).
 const TEMPO_CYCLE = 16; // arcs before the tempo map repeats
 const TEMPO_SPAN = 8; // BPM an arc may sit off the home tempo at tempoDrift 1
-const KEY_MOVES = [5, -5, 7, 2, -2, 3];
-// The planner (`plan`): arcs group into tracks, like records in a DJ set.
-const TRACK_ARCS = 2; // divides TEMPO_CYCLE
-const TRACK_KEYS = [5, 0, -5]; // a track's key: home, or a fifth away either way (circle of fifths)
-const SWAP_ROLES: Record<string, number> = { lead: 1, arp: 1, pad: 1 };
-// The drift field also swaps these, hard on the first beat of an arc (a DJ's
-// EQ swap) where melodic parts crossfade.
-const DRIFT_SWAP: Record<string, number> = { bass: 0.25, hat: 0.3, ohat: 0.3, perc: 0.35 };
 const XFADE_BARS = 16; // crossfade of a melodic part into its new sound
-const MUTE_ROLES: Record<string, number> = { snare: 1, clap: 1, hat: 1, ohat: 1, perc: 1, lead: 1, arp: 1, pad: 1 }; // chance a responder rests where the lead starts a note
 const PAD_CENTER = 5; // pad voicings gather around this many semitones above the channel's key note
 const GHOST = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1]; // ghost note rows of a bar
 const GHOST_VEL = 0.3;
@@ -139,14 +122,6 @@ ACCENT.arp = ACCENT.lead;
 const LATE: Record<string, number> = { snare: 0.006, clap: 0.007, perc: 0.004 };
 const HAT_JITTER = 0.003;
 export const DUCK_ATTACK = 96; // samples (2 ms) for the sidechain to pull down
-
-function floorDiv(a: number, b: number): number {
-  return Math.floor(a / b);
-}
-
-function mod(a: number, b: number): number {
-  return ((a % b) + b) % b;
-}
 
 function arpOrder(offs: number[], dir: string): number[] {
   if (dir === 'down') return offs.slice().reverse();
@@ -177,8 +152,6 @@ export type Score = ReturnType<typeof compileScore>;
 export function compileScore(params: ParamsInput) {
   type Chan = ReturnType<typeof makeChan> & { responds?: boolean };
   type Ctx = ReturnType<typeof context>;
-  /** The conductor's plan of an arc: section kinds, layers, breakdown, key shifts, sound swaps. */
-  type ArcPlan = { kinds: number[]; layers: number[]; b: number; shift: number[]; swap: Map<number, Chan> };
   const p = resolveParams(params);
   const seed = seedOf(p.seed);
   const sps = Math.round(SR * 15 / p.bpm); // samples per row (16th) at the home tempo, integer
@@ -269,233 +242,21 @@ export function compileScore(params: ParamsInput) {
   const breakMute = chans.some(c => c.on && c.presence > 0 && !BREAK_MUTE[c.role]) ? BREAK_MUTE : { kick: 1 };
   const duckLen = p.duck > 0 ? Math.round(p.duckTime * SR) : 0;
 
-  // ---- the conductor (`conduct`) ------------------------------------------
-  // Plans each arc as a whole, the way a producer arranges a track: which
-  // sections are grooves, the breakdown and drops; which channels play in
-  // each groove, layered in one by one towards the breakdown; a key for the
-  // arc (and sometimes a lift for the last drop); and sometimes a new sound
-  // for one melodic channel. It draws several candidate plans from the seed
-  // and keeps the one whose energy follows a tension curve best while
-  // changing something, but not too much, from section to section. A plan
-  // is a pure function of (seed, arc), so it is computed, never replayed.
+  // ---- the Artist -----------------------------------------------------------
+  // Every decision about what plays when (the Planner's tracks, the
+  // Conductor's arc plans, the Arranger's sections, the Performer's drift
+  // field) comes from the Artist (src/artist/). The score renders it.
   const conduct = p.conduct > 0 && full;
-  const arcPlanCache = new Map<number, ArcPlan>();
-  const CORE: Record<string, number> = { kick: 1, bass: 1 };
   const drift = p.drift;
   // Phrase grammar (`phrase`): material repeats exactly inside a phrase of
   // PHRASE_BARS bars; variation is placed (turnarounds on the 4th and 8th
   // bar), and every change of the drift field lands on a phrase line.
   const phrase = !!p.phrase;
-
-  // ---- the drift field (`drift`) --------------------------------------------
-  // Smooth seeded value noise: a random walk a listener can join anywhere,
-  // since its value at a step is computed from the step alone.
-  function wander(key: number, step: number, bars: number) {
-    const x = step * p.driftRate / (bars * STEPS_PER_BAR);
-    const i = floorDiv(x, 1), f = x - i, s = f * f * (3 - 2 * f);
-    const a = rand(seed, -20, key, i), b = rand(seed, -20, key, i + 1);
-    return 2 * (a + (b - a) * s) - 1;
-  }
-  // Three walks on cycles that never line up (8, 21 and 55 bars).
-  const drifted = (key: number, step: number) => 0.5 * wander(key, step, 8) + 0.33 * wander(key + 1, step, 21) + 0.17 * wander(key + 2, step, 55);
-  /** A part's macros and level at a step: its own setting plus the drift. */
-  function macrosAt(c: Chan, step: number) {
-    if (drift <= 0) return { bright: c.bright, motion: c.motion, grit: c.grit, wet: c.wet, level: 1 };
-    const k = 1000 + c.index * 16;
-    return {
-      bright: clamp(c.bright + 0.5 * drift * drifted(k, step), -1, 1),
-      motion: c.melodic ? clamp(c.motion + 0.5 * drift * (drifted(k + 3, step) + 0.2), 0, 1) : c.motion,
-      grit: clamp(c.grit + 0.3 * drift * drifted(k + 6, step), 0, 1),
-      wet: clamp(c.wet + 0.4 * drift * (drifted(k + 9, step) + 0.4), 0, 1),
-      level: dexp2(0.35 * drift * drifted(k + 12, step)), // a hand on the fader, about +-1.5 dB
-    };
-  }
-  /** Mute jam: a part sits out a few bars now and then (bar-aligned). */
-  function jamMuted(c: Chan, step: number) {
-    if (drift <= 0 || !MUTE_ROLES[c.role]) return false;
-    if (planned && phrase) return phraseMove(step, 0) === c.index;
-    // phrase grammar: a part sits out whole phrases, never a stray bar
-    const unit = phrase ? PHRASE_BARS : 1;
-    const bar = floorDiv(step, unit * STEPS_PER_BAR) * unit * STEPS_PER_BAR;
-    return wander(2000 + c.index, bar, phrase ? 13 * PHRASE_BARS / 4 : 13) < -0.85 + 0.4 * drift;
-  }
-
-  const LIFT: Record<string, number> = { trance: 1, pop: 1, rave: 1, retro: 1 };
-
-  // Patches a melodic channel may switch to: what the kits use for its role,
-  // with a release no longer than lookback allows.
-  function swapRelease(c: Chan) {
-    return conduct && (SWAP_ROLES[c.role] || (drift > 0 && DRIFT_SWAP[c.role])) ? Math.max(c.release * 1.5, 0.3) : c.release;
-  }
-  // The sound a channel plays, and the station's style: what swaps must fit.
-  const soundName = (c: Chan) => (c.patch === 'kit' ? kitPatch(p.kit, c.role) : c.patch);
-  const styles = paletteOf(chans.filter(c => c.on).map(soundName));
-  /** Channel `c` wearing sound `name`, as loud as its own sound. */
-  function swapTo(c: Chan, name: string) {
-    const o = setPatch(p, c.index, name).channels[c.index];
-    o.gain = matchGain(c.role, soundName(c), c.gain, name, o.gain, c.gate);
-    return makeChan(o, c.index);
-  }
-  function swapCandidates(c: Chan): string[] {
-    const out: string[] = [];
-    // a channel tuned away from its patch keeps its sound
-    if (c.patch !== 'custom' && c.patch !== 'gen' && isTuned(p.channels[c.index], setPatch(p, c.index, c.patch).channels[c.index], SOUND_KNOBS)) return out;
-    for (const cat of ROLE_CATEGORIES[c.role] || []) {
-      for (const name of patchesIn(cat)) {
-        const pv = PATCHES[name];
-        if (name === c.patch) continue;
-        if (((pv.release as number | undefined) ?? 0.1) > swapRelease(c)) continue;
-        if (c.gate <= 2 && ((pv.attack as number | undefined) ?? 0.002) > 0.05) continue; // stabs stay snappy
-        if (!fits(c.role, soundName(c), name, styles, c.gate)) continue; // keeps style, feel and room
-        out.push(name);
-      }
-    }
-    return out.sort();
-  }
-
-  function arcPlanOf(arc: number): ArcPlan {
-    let plan = arcPlanCache.get(arc);
-    if (plan) return plan;
-    const E = arcLen;
-    const on = chans.filter(c => c.on && c.presence > 0);
-    // PLAN_CANDIDATES > 0, so some candidate always wins
-    let best: ArcPlan | null = null, bestCost = Infinity;
-    for (let j = 0; j < PLAN_CANDIDATES; j++) {
-      const r = (x: number) => rand(seed, -6, arc, j, x);
-      const b = E >= 5 && r(1) < 0.4 ? E - 3 : E - 2; // breakdown
-      const kinds = [];
-      for (let k = 0; k < E; k++) kinds.push(k < b ? GROOVE : k === b ? BREAK : DROP);
-      if (b >= 4 && r(2) < 0.5) kinds[floorDiv(b, 2)] = DROP; // an early peak
-      // layering: core channels, then the rest in a seeded order
-      const rest = on.filter(c => !CORE[c.role]).map(c => c.index)
-        .sort((x, y) => rand(seed, -7, arc, j, x) - rand(seed, -7, arc, j, y));
-      // a gentler conductor starts with more of the band already playing
-      const start = Math.min(rest.length, 1 + floorDiv(r(3) * 2, 1) + floorDiv((1 - p.conduct) * rest.length, 1));
-      const layers = [];
-      let mask = 0;
-      for (const c of on) if (CORE[c.role]) mask |= 1 << c.index;
-      for (let k = 0; k < E; k++) {
-        const g = kinds.slice(0, k + 1).filter(x => x === GROOVE).length - 1;
-        const n = Math.min(rest.length, start + floorDiv(g * (rest.length - start + 1), Math.max(1, b - 1)));
-        let m = mask;
-        for (let x = 0; x < n; x++) m |= 1 << rest[x];
-        layers.push(m);
-      }
-      // cost: distance from the tension curve, plus sameness and overload
-      let cost = 0;
-      const total = on.length || 1;
-      for (let k = 0; k < E; k++) {
-        const energy = kinds[k] === BREAK ? 0.35 : kinds[k] === DROP ? 1 : bits(layers[k]) / total;
-        const target = k < b ? 0.4 + 0.5 * k / Math.max(1, b - 1) : k === b ? 0.35 : 1;
-        cost += (energy - target) * (energy - target);
-        if (k > 0 && kinds[k] === GROOVE && kinds[k - 1] === GROOVE) {
-          const changes = bits(layers[k] ^ layers[k - 1]);
-          if (changes === 0) cost += 0.15;
-          if (changes > 2) cost += 0.1 * (changes - 2);
-        }
-      }
-      if (cost < bestCost) { bestCost = cost; best = { kinds, layers, b } as ArcPlan; }
-    }
-    // key: the arc may sit a fourth or fifth or a step away from home; a
-    // lift for the last drop in styles that like it
-    const kr = (x: number) => rand(seed, -8, arc, x);
-    const shift = planned ? trackKey(floorDiv(arc, TRACK_ARCS))
-      : arc % 2 && kr(1) < 0.5 * p.conduct ? KEY_MOVES[floorDiv(kr(2) * KEY_MOVES.length, 1)] : 0;
-    best!.shift = best!.kinds.map(() => shift);
-    // the planner keeps the lift for the last drop of a track
-    const liftHere = !planned || mod(arc, TRACK_ARCS) === TRACK_ARCS - 1;
-    if (liftHere && LIFT[p.harmony] && kr(3) < 0.35 * p.conduct) best!.shift[E - 1] += kr(4) < 0.5 ? 1 : 2;
-    best!.swap = new Map();
-    if (planned && mod(arc, TRACK_ARCS) !== 0) {
-      // a track keeps its sounds: the same swaps as its first arc
-      best!.swap = arcPlanOf(arc - mod(arc, TRACK_ARCS)).swap;
-    } else if (drift > 0) {
-      // the drift field: every part may wear another sound for this arc,
-      // melodic parts more often than the groove
-      for (const c of on) {
-        const chance = p.swapRate * p.conduct * (SWAP_ROLES[c.role] ? 0.9 : 1.6 * (DRIFT_SWAP[c.role] || 0));
-        if (!(rand(seed, -21, arc, c.index) < chance)) continue;
-        const cand = swapCandidates(c);
-        if (!cand.length) continue;
-        const name = cand[floorDiv(rand(seed, -22, arc, c.index) * cand.length, 1)];
-        best!.swap.set(c.index, swapTo(c, name));
-      }
-    }
-    // a new sound for one melodic channel
-    const swappable = on.filter(c => SWAP_ROLES[c.role]);
-    if (best!.swap.size === 0 && (!planned || mod(arc, TRACK_ARCS) === 0) && drift <= 0 && swappable.length && kr(5) < 0.5 * p.conduct) {
-      const c = swappable[floorDiv(kr(6) * swappable.length, 1)];
-      const cand = swapCandidates(c);
-      if (cand.length) {
-        const name = cand[floorDiv(kr(7) * cand.length, 1)];
-        best!.swap.set(c.index, swapTo(c, name));
-      }
-    }
-    plan = best!;
-    if (arcPlanCache.size >= CACHE_LIMIT) arcPlanCache.clear();
-    arcPlanCache.set(arc, plan);
-    return plan;
-  }
-
-  /**
-   * Key of a track (planner): a smooth seeded walk over home and the keys a
-   * fifth either way, so neighbouring tracks are at most a fifth apart and
-   * the set keeps coming home.
-   */
-  function trackKey(track: number) {
-    const x = track / 3, i = floorDiv(x, 1), f = x - i, sm = f * f * (3 - 2 * f);
-    const a = rand(seed, -31, i), b = rand(seed, -31, i + 1);
-    const v = 1.5 + (a + (b - a) * sm - 0.5) * TRACK_KEYS.length * p.conduct; // conduct 0: always home
-    return TRACK_KEYS[clamp(floorDiv(v, 1), 0, TRACK_KEYS.length - 1)];
-  }
-
-  /**
-   * The planner's change budget: per phrase at most one part sits out
-   * (`what` 0) and at most one line shifts (`what` 1). Returns the channel
-   * index, or -1. The part that leads the section never sits out.
-   */
-  const moveCache = new Map();
-  function phraseMove(step: number, what: number) {
-    const ph = floorDiv(step, PHRASE_BARS * STEPS_PER_BAR);
-    const key = ph * 2 + what;
-    let m = moveCache.get(key);
-    if (m !== undefined) return m;
-    const section = floorDiv(ph * PHRASE_BARS, p.sectionBars);
-    const fg = foreground(section);
-    const cand = chans.filter(c => c.on && c.presence > 0 && (what ? c.role === 'arp' || c.role === 'perc' : MUTE_ROLES[c.role] && c.index !== fg));
-    m = -1;
-    // a part only sits out a band of four or more
-    if (!what && chans.filter(c => c.on && c.presence > 0).length < 4) cand.length = 0;
-    if (cand.length && rand(seed, -32 - what, ph) < (what ? 0.6 : 0.5) * drift) m = cand[floorDiv(rand(seed, -34 - what, ph) * cand.length, 1)].index;
-    if (moveCache.size >= CACHE_LIMIT) moveCache.clear();
-    moveCache.set(key, m);
-    return m;
-  }
-
-  /** The channel as it sounds in an arc (its home sound or the arc's swap). */
-  function soundAt(c: Chan, arc: number) {
-    return conduct ? arcPlanOf(arc).swap.get(c.index) || c : c;
-  }
-
-  function bits(m: number) {
-    let n = 0;
-    for (; m; m &= m - 1) n++;
-    return n;
-  }
+  const artist = createArtist<Chan>({ p, seed, chans, leadCh, arcLen, tailRows, A, full, conduct, planned, phrase, drift, makeChan });
+  const { arcPlanOf, soundAt, swapRelease, layered, arrangement, presentIn, macrosAt, jamMuted, shiftOf, thinned, foreground } = artist;
 
   const lookback = Math.max(spsMax, ...chans.map(c => Math.ceil(c.maxRows * spsMax) + Math.round(swapRelease(c) * SR)),
     full ? tailRows * spsMax + Math.round(0.05 * SR) : 0, duckLen + DUCK_ATTACK) + 2 * spsMax;
-
-  /** Section kind: groove, breakdown or drop. */
-  function kind(section: number) {
-    if (A <= 0) return GROOVE;
-    if (conduct) return arcPlanOf(floorDiv(section, arcLen)).kinds[mod(section, arcLen)];
-    const arc = floorDiv(section, arcLen), k = section - arc * arcLen;
-    if (k === arcLen - 1) return DROP;
-    if (k === arcLen - 2) return BREAK;
-    if (k === 0) return GROOVE;
-    return hash(seed, -2, arc, k) < 0x60000000 ? DROP : GROOVE;
-  }
 
   // Theory composer: progressions from the harmony library, chord scales,
   // voice-led pad voicings (see harmony.ts), one set per theme.
@@ -578,31 +339,11 @@ export function compileScore(params: ParamsInput) {
     };
   }
 
-  // Where a step sits in the arrangement: section kind, energy (0..1), and
-  // the build-up progress q (0..1 over the tail before a drop, else -1).
-  function arrangement(section: number, barInSection: number, i: number) {
-    const kd = kind(section);
-    let q = -1, gap = false, energy = ENERGY[kd];
-    if (planned && kd === GROOVE) {
-      // the planner's tension arc: grooves warm up towards the breakdown
-      const pl = arcPlanOf(floorDiv(section, arcLen));
-      energy = 0.5 + 0.35 * mod(section, arcLen) / Math.max(1, pl.b - 1);
-    }
-    if (A > 0 && kd !== DROP && kind(section + 1) === DROP) {
-      const r = (barInSection - p.sectionBars) * STEPS_PER_BAR + i + tailRows;
-      if (r >= 0) {
-        q = r / tailRows;
-        energy += (1 - energy) * q;
-        gap = full && r >= tailRows - GAP;
-      }
-    }
-    return { kind: kd, energy, q, gap };
-  }
 
   // One pattern variant: an array of rows, each null or an array of notes
   // {d: degree rel. to chord root | m: MIDI note, v: velocity, len: rows}.
   // With `motif`, bass, lead and chord stabs are built from cells instead.
-  // Groove library (`beat`): the line a drum or bass channel plays in a
+  // Groove library (`groove`): the line a drum or bass channel plays in a
   // pattern, or null. A theme picks a groove; later pattern letters take the
   // next ones. A busy bass (density >= 0.5) keeps its own line.
   const grooves = p.groove !== 'off' ? GROOVES[p.groove] : null;
@@ -920,30 +661,6 @@ export function compileScore(params: ParamsInput) {
     return rows;
   }
 
-  // One foreground melodic part per section (lead, arp or stab riff); the
-  // others step back, a little softer and darker. -1: nobody competes.
-  const FORE: Record<string, number> = { lead: 1, arp: 1, pad: 1 };
-  const foreCache = new Map();
-  function foreground(section: number) {
-    let f = foreCache.get(section);
-    if (f !== undefined) return f;
-    const arc = floorDiv(section, arcLen);
-    const cand = chans.filter(c => c.on && FORE[c.role] && (c.role !== 'pad' || c.responds) && c.presence > 0 &&
-      presentIn(c, section) && (!conduct || (arcPlanOf(arc).layers[mod(section, arcLen)] >> c.index & 1) || kind(section) !== GROOVE));
-    f = -1;
-    if (cand.length > 1) {
-      const lead = cand.find(c => c === leadCh);
-      f = lead && rand(seed, -26, section) < 0.6 ? lead.index : cand[floorDiv(rand(seed, -27, section) * cand.length, 1)].index;
-    }
-    if (foreCache.size >= CACHE_LIMIT) foreCache.clear();
-    foreCache.set(section, f);
-    return f;
-  }
-
-  function presentIn(c: Chan, section: number) {
-    return c.presence >= 1 || rand(seed, c.index, section, 0, 7) < c.presence;
-  }
-
   /** Whether a channel plays at ctx: its presence, shaped by the arrangement. */
   function active(c: Chan, ctx: Ctx) {
     if (full) {
@@ -956,7 +673,7 @@ export function compileScore(params: ParamsInput) {
       if (ctx.kind === DROP) return c.presence > 0;
       // the conductor brings channels in layer by layer; once in, a channel
       // still sits out sections by its own presence
-      if (conduct && (arcPlanOf(floorDiv(ctx.section, arcLen)).layers[mod(ctx.section, arcLen)] >> c.index & 1) === 0) return false;
+      if (conduct && !layered(c, ctx.section)) return false;
     }
     if (ctx.kind === GROOVE && ctx.q < 0 && jamMuted(c, ctx.step)) return false;
     // a peak is the fullest part of the song: everyone who plays at all is in
@@ -976,21 +693,14 @@ export function compileScore(params: ParamsInput) {
     }
     let notes: PatNote[] | null;
     if (drift > 0 && (c.role === 'arp' || c.role === 'perc')) {
-      // mutation: every four bars the line may shift by a step or three
-      const w = phrase ? floorDiv(ctx.step, PHRASE_BARS * STEPS_PER_BAR) : floorDiv(ctx.step * p.driftRate, 4 * STEPS_PER_BAR);
-      const moves = planned && phrase ? phraseMove(ctx.step, 1) === c.index : rand(seed, -23, c.index, w) < 0.5 * drift;
-      const sh = moves ? 1 + floorDiv(rand(seed, -24, c.index, w) * 3, 1) : 0;
+      // mutation: the Performer may shift the line by a step or three
+      const sh = shiftOf(c, ctx.step);
       const pat = pattern(c, ctx);
       notes = pat[mod(ctx.row - sh, pat.length)];
     } else notes = pattern(c, ctx)[ctx.row];
     if (notes && drift > 0 && ctx.i % 4 !== 0 && (c.role === 'hat' || c.role === 'ohat' || c.role === 'perc' || c.role === 'arp')) {
       // mutation: thinning, waxing and waning, never on the beat
-      if (phrase) {
-        // the same bar shape for a whole phrase, its amount set at the phrase line
-        const ph = floorDiv(ctx.step, PHRASE_BARS * STEPS_PER_BAR);
-        const at = ph * PHRASE_BARS * STEPS_PER_BAR;
-        if (rand(seed, -25, c.index, ph * STEPS_PER_BAR + ctx.i) < 0.4 * drift * Math.max(0, wander(3000 + c.index, at, 11))) return null;
-      } else if (rand(seed, -25, c.index, ctx.step) < 0.4 * drift * Math.max(0, wander(3000 + c.index, ctx.step, 11))) return null;
+      if (thinned(c, ctx.step, ctx.i)) return null;
     }
     if (notes && theory && c.responds && leadCh && active(leadCh, ctx) && pattern(leadCh, ctx)[ctx.row] &&
         rand(seed, c.index * 16 + 5, ctx.theme * 16 + ctx.letter, ctx.row) < RESPOND) {
