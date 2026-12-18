@@ -9,7 +9,9 @@
 // same machine (the fastest of the rounds counts), so runner speed cancels
 // out. The run fails when the total render time is more than --budget
 // percent slower than the base (default 10), or any single preset more than
-// twice that.
+// twice that. A preset over its budget is measured again (CONFIRM more
+// alternating rounds, fastest counts) before it fails the run: on a shared CI
+// runner one round of one preset can be off by 25 % either way.
 
 import { existsSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -22,6 +24,7 @@ const ROUNDS = Number(opt('--rounds', 3));
 const BUDGET = Number(opt('--budget', 10));
 const JSON_OUT = opt('--json', null);
 const BASE = opt('--base', null);
+const CONFIRM = 6;
 
 async function load(dir) {
   // a base checkout may predate the TypeScript sources
@@ -81,7 +84,16 @@ if (base) {
   const both = Object.values(best).filter(b => b.base !== undefined);
   const total = (both.reduce((s, b) => s + b.head, 0) / both.reduce((s, b) => s + b.base, 0) - 1) * 100;
   console.log(`total render time vs base: ${total >= 0 ? '+' : ''}${total.toFixed(1)} % (budget +${BUDGET} %, +${2 * BUDGET} % per preset)`);
-  const slow = rows.filter(r => r['change %'] > 2 * BUDGET);
-  for (const r of slow) console.error(`${r.preset} is ${r['change %']} % slower than base`);
+  const slow = [];
+  for (const r of rows.filter(r => r['change %'] > 2 * BUDGET)) {
+    const b = best[r.preset];
+    const preset = side => (side === 'head' ? head : base).PRESETS.find(q => q.name === r.preset);
+    for (let k = 0; k < CONFIRM; k++) {
+      for (const [side, lib] of k % 2 ? [...libs].reverse() : libs) b[side] = Math.min(b[side], time(lib, preset(side)));
+    }
+    const change = +((b.head / b.base - 1) * 100).toFixed(1);
+    console.log(`${r.preset}: ${r['change %']} % slower in the first rounds, ${change} % after ${CONFIRM} more`);
+    if (change > 2 * BUDGET) { slow.push(r.preset); console.error(`${r.preset} is ${change} % slower than base`); }
+  }
   if (total > BUDGET || slow.length) process.exit(1);
 }
