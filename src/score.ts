@@ -177,7 +177,7 @@ export type ScoreEvent = { start: number; order: number; spec: VoiceSpec; kick: 
 export type Score = ReturnType<typeof compileScore>;
 
 export function compileScore(params: ParamsInput) {
-  type Chan = ReturnType<typeof makeChan> & { responds?: boolean };
+  type Chan = ReturnType<typeof makeChan> & { responds?: boolean; counter?: boolean };
   type Ctx = ReturnType<typeof context>;
   const p = resolveParams(params);
   const seed = seedOf(p.seed);
@@ -304,12 +304,17 @@ export function compileScore(params: ParamsInput) {
     }
     const pad = first('pad');
     if (pad) {
-      // an atmosphere: the pad an octave up, long notes, far back
-      add.push({ ...pad, role: 'pad', octave: pad.octave + 1, gate: Math.max(pad.gate, 8), arp: 'off',
+      // an atmosphere: the pad an octave up, far back (its own note lengths,
+      // so a held chord never rings into the next one)
+      add.push({ ...pad, role: 'pad', octave: pad.octave + 1, arp: 'off',
         level: pad.level * ATMO_LEVEL, wet: Math.min(1, pad.wet + 0.5), layer: 'off' });
     }
     // fewer unison voices than the part they come from: a supporting line
-    for (const c of add) chans.push(makeChan({ ...c, unison: Math.min(c.unison, 2) }, chans.length));
+    for (const c of add) {
+      const x: Chan = makeChan({ ...c, unison: Math.min(c.unison, 2) }, chans.length);
+      x.counter = c === add[0] && !!lead; // the counter line keeps to chord tones (midiOf)
+      chans.push(x);
+    }
   }
   // Phrase grammar (`phrase`): material repeats exactly inside a phrase of
   // PHRASE_BARS bars; variation is placed (turnarounds on the 4th and 8th
@@ -777,6 +782,37 @@ export function compileScore(params: ParamsInput) {
   }
 
   function midiOf(c: Chan, note: PatNote, ctx: Ctx) {
+    if (note.m !== undefined) return note.m;
+    if (c.counter && theory) {
+      // a counter line under the lead: chord tones only, so it can't rub
+      // against the lead or the pad a semitone away
+      const base = 12 * (c.octave + 1) + p.key + ctx.shift;
+      let pcs = ctx.h!.prog.chords[ctx.chord].tones.map(t => t % 12);
+      // and never a semitone (or major seventh) from what the lead and the
+      // bass are holding (their passing and approach notes)
+      for (const o of [leadCh, bassCh]) {
+        const op = o && o !== c ? soundingPc(o, ctx) : -1;
+        if (op < 0) continue;
+        const ok = pcs.filter(q => { const iv = mod(q + p.key + ctx.shift - op, 12); return iv !== 1 && iv !== 11; });
+        if (ok.length) pcs = ok;
+      }
+      return base + snap(melodicMidi(c, note, ctx) - base, pcs);
+    }
+    return melodicMidi(c, note, ctx);
+  }
+
+  /** Pitch class part `o` holds at ctx (its last onset still sounding, at most a bar back), or -1. */
+  function soundingPc(o: Chan, ctx: Ctx) {
+    for (let back = 0; back < STEPS_PER_BAR; back++) {
+      const octx = back ? context(ctx.step - back) : ctx;
+      if (!active(o, octx)) return -1;
+      const n = notesAt(o, octx);
+      if (n && n[0]) return n[0].len > back ? mod(melodicMidi(o, n[0], octx), 12) : -1;
+    }
+    return -1;
+  }
+
+  function melodicMidi(c: Chan, note: PatNote, ctx: Ctx) {
     if (note.m !== undefined) return note.m;
     const base = 12 * (c.octave + 1) + p.key + ctx.shift;
     if (!theory) return base + semis(ctx.chord + note.d!);

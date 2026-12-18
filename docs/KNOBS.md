@@ -147,7 +147,7 @@ sound exactly as they did.
 | `expr` | off, on | on | expression (studio mix): drum hits each a little different in pitch, decay and colour; velocity shapes tone, transient, FM and filter depth; bass, arps and leads get a filter envelope of their own; slow analog drift inside notes and unison copies; gentle saturation before the filter. Levels per part stay as without it. Off: every hit of the same note and velocity sounds the same |
 | `fx` | off, on | on | colour (studio mix): chorus on pads, a stereo phaser on arps, tape wow and flutter on lo-fi patches; drums get a room of their own (early reflections) and the rest of the reverb a 24 ms pre-delay. Levels per part stay as without it. Off: one shared reverb, no part effects |
 | `dense` | off, on | on | density (studio mix): bass and lead doubled an octave up, the pad's lowest voice an octave down, each at a level that keeps the part as loud as alone (see a part's `layer`) |
-| `extra` | off, on | on | extra tracks (with the conductor, studio mix): a counter line from the lead (or arp), a second percussion from the perc (or hat) and an atmosphere pad from the pad, layered in by the conductor like the station's own parts, so the number of parts playing varies through the arc |
+| `extra` | off, on | on | extra tracks (with the conductor, studio mix): a counter line from the lead (or arp) on chord tones, a second percussion from the perc (or hat) and an atmosphere pad from the pad, layered in by the conductor like the station's own parts, so the number of parts playing varies through the arc |
 
 ## Part
 

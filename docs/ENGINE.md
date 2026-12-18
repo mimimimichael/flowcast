@@ -180,9 +180,10 @@ same thing:
   the beat.
 - **Extra tracks** (`extra`): the station's 8 parts are the home band;
   the score derives up to three more from them: a counter line (the lead or
-  arp an octave lower, sparser, its own rhythm, on the other side), a second
-  percussion (the perc or hat with another rhythm, mirrored) and an
-  atmosphere (the pad an octave up, long notes, more reverb). They play at
+  arp an octave lower, sparser, its own rhythm, on the other side, on chord
+  tones only and never a semitone from what the lead or bass holds), a
+  second percussion (the perc or hat with another rhythm, mirrored) and an
+  atmosphere (the pad an octave up, more reverb). They play at
   0.7 (atmosphere 0.45) of their source, with at most two unison voices,
   never swap patches and are not doubled by `dense`. The conductor layers
   them in like any part, so how many parts play changes through the arc:
