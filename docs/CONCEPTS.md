@@ -120,7 +120,7 @@ knobs, not a profile.)
 | **voicing** | the notes of a chord as pads and stabs play it |
 | **line** | the notes one part plays across a pattern |
 | **cell** | a motif unit: half a pattern, at most a bar |
-| **hook** | pattern A's cell, returning across themes |
+| **hook** | pattern A's cell. Every letter of a theme answers it; a new theme keeps its rhythm or its pitches; a breakdown quotes it and a drop plays it |
 | **groove** | a one-bar drum or bass line from the groove library; the `groove` knob picks its palette |
 | **feel** | accents, ghost notes and micro-timing (the `feel` knob) |
 | **turnaround** | the varied 4th and 8th bar of a phrase |
