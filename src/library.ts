@@ -82,8 +82,8 @@ const C = {
   'clarinet': 'leads organic warm', 'pan pipe': 'leads organic clean', 'stage piano': 'keys warm 70s',
   'violin': 'leads organic warm', 'cello': 'leads organic dark', 'low strings': 'ensembles warm dark swelling',
   'trumpet': 'leads bright organic', 'trombone': 'leads warm organic', 'muted trumpet': 'leads dark organic',
-  'solo voice': 'leads warm organic', 'breathy vox': 'leads airy organic', 'low choir': 'ensembles dark swelling',
-  'grand piano': 'keys warm organic', 'upright piano': 'keys warm vintage', 'honky tonk': 'keys bright vintage', 'felt piano': 'keys dark organic',
+  'solo voice': 'leads warm organic', 'breathy vox': 'leads clean organic', 'low choir': 'ensembles dark swelling',
+  'grand piano': 'keys warm organic', 'upright piano': 'keys warm 70s', 'honky tonk': 'keys bright gritty 70s', 'felt piano': 'keys dark organic',
 };
 
 /** { category, tags } of a patch. */

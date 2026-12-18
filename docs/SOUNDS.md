@@ -71,12 +71,12 @@ patches, the jobs it can do. The Curator will assemble kits from them.
 | tom | high tom, low tom, mid tom, timpani, tom |
 | perc | agogo, blip, bongo, clave, conga, conga hi, conga low, cowbell, metal perc, rim shot, shaker, tabla, tambourine, wood block, zap |
 | bass | acid bass, acid square, boom bass, chip bass, disco bass, dub bass, ebm bass, fm bass, fretless bass, ladder bass, organ bass, pluck bass, poly bass, psy bass, pulse bass, reese bass, slap bass, sub bass, talk bass, tracker bass, upright bass, wave bass, wobble bass |
-| keys | ballad organ, bell piano, church organ, clav, combo organ, dx tine, e-piano, flute organ, gospel organ, organ, stage piano, tonewheel full, tonewheel jazz, wurli |
+| keys | ballad organ, bell piano, church organ, clav, combo organ, dx tine, e-piano, felt piano, flute organ, gospel organ, grand piano, honky tonk, organ, stage piano, tonewheel full, tonewheel jazz, upright piano, wurli |
 | mallets | bell arp, church bell, fm bell, gamelan, glass arp, glass harp, glockenspiel, kalimba, marimba, marimba bar, music box, steel drum, toy piano, tubular bell, vibraphone, xylophone |
 | plucks | banjo, chip arp, dulcimer, harp, koto, muted guitar, nylon guitar, pizzicato, pluck, poly arp, sitar, steel guitar, tracker arp |
-| leads | acid lead, clarinet, duty lead, flute, hoover, mono lead, ocarina, pan pipe, poly lead, reed lead, sid lead, square lead, supersaw, tracker lead, vox lead, whistle |
+| leads | acid lead, breathy vox, cello, clarinet, duty lead, flute, hoover, mono lead, muted trumpet, ocarina, pan pipe, poly lead, reed lead, sid lead, solo voice, square lead, supersaw, tracker lead, trombone, trumpet, violin, vox lead, whistle |
 | pads | chip pad, crystal pad, glass pad, poly pad, tracker pad, warm pad |
-| ensembles | brass section, choir, choir aah, choir ooh, string ensemble, string machine, synth brass, synth strings |
+| ensembles | brass section, choir, choir aah, choir ooh, low choir, low strings, string ensemble, string machine, synth brass, synth strings |
 | stabs | dub chord, horn stab, rave stab |
 | fx | drone, sweep pad, wind |
 
@@ -220,13 +220,13 @@ patches, the jobs it can do. The Curator will assemble kits from them.
 | wurli | keys | warm, 70s | arp, pad | tine |
 | dx tine | keys | digital, 80s |  | tine |
 | bell piano | keys | digital, bright |  | sine, FM 3.5:1 |
-| string ensemble | ensembles | warm, swelling | pad | saw x5, lp 3500 Hz |
+| string ensemble | ensembles | warm, swelling | pad | bowed, vibrato |
 | synth strings | ensembles | 80s, swelling |  | pulse x4, PWM, lp 2600 Hz |
-| brass section | ensembles | bright, 70s | lead | saw x3, lp 600 Hz |
-| horn stab | stabs | bright, 70s |  | saw x3, lp 500 Hz |
-| choir aah | ensembles | warm, swelling | pad | saw x4, formant 2000 Hz, vibrato |
-| choir ooh | ensembles | dark, swelling | pad | saw x4, formant 2000 Hz resonant, vibrato |
-| vox lead | leads | organic, modern | lead | saw x2, formant 2000 Hz resonant, wobble, vibrato |
+| brass section | ensembles | bright, 70s | lead | brass, vibrato |
+| horn stab | stabs | bright, 70s |  | brass |
+| choir aah | ensembles | warm, swelling | pad | voice, formant 2000 Hz, vibrato |
+| choir ooh | ensembles | dark, swelling | pad | voice, formant 2000 Hz resonant, vibrato |
+| vox lead | leads | organic, modern | lead | voice, formant 2000 Hz resonant, wobble, vibrato |
 | talk bass | bass | gritty, modern |  | saw, sub, formant 2000 Hz resonant, wobble |
 | flute | leads | organic, clean | lead | blown, vibrato |
 | ocarina | leads | organic, clean |  | blown, vibrato |
@@ -238,6 +238,19 @@ patches, the jobs it can do. The Curator will assemble kits from them.
 | sweep pad | fx | dark, swelling |  | saw x3, lp24 500 Hz, wobble |
 | clarinet | leads | organic, warm |  | blown, lp 2800 Hz, vibrato |
 | pan pipe | leads | organic, clean |  | blown, vibrato |
+| violin | leads | organic, warm |  | bowed, vibrato |
+| cello | leads | organic, dark |  | bowed, vibrato |
+| low strings | ensembles | warm, dark, swelling |  | bowed, vibrato |
+| trumpet | leads | bright, organic |  | brass, vibrato |
+| trombone | leads | warm, organic |  | brass, vibrato |
+| muted trumpet | leads | dark, organic |  | brass, vibrato |
+| solo voice | leads | warm, organic |  | voice, formant 2000 Hz, vibrato |
+| breathy vox | leads | clean, organic |  | voice, formant 2000 Hz, vibrato |
+| low choir | ensembles | dark, swelling |  | voice, formant 2000 Hz, vibrato |
+| grand piano | keys | warm, organic |  | piano |
+| upright piano | keys | warm, 70s |  | piano |
+| honky tonk | keys | bright, gritty, 70s |  | piano |
+| felt piano | keys | dark, organic |  | piano |
 | stage piano | keys | warm, 70s |  | tine, drive |
 
 | patch | lineage | era | character | texture | families | uses |
@@ -398,6 +411,19 @@ patches, the jobs it can do. The Curator will assemble kits from them.
 | sweep pad | modern-synth | timeless | dark | saturated | techno, downtempo | texture |
 | clarinet | acoustic | timeless | warm, woody | pristine | organic, downtempo | melody |
 | pan pipe | acoustic | timeless | airy, hollow | pristine | organic, downtempo | melody |
+| violin | orchestral | timeless | warm, bright | pristine | organic, downtempo | melody |
+| cello | orchestral | timeless | warm, dark | pristine | organic, downtempo | melody |
+| low strings | orchestral | timeless | warm, dark | pristine | downtempo, organic | chords, texture |
+| trumpet | orchestral | timeless | bright, metallic | pristine | organic, house | melody |
+| trombone | orchestral | timeless | warm | pristine | organic, house | melody |
+| muted trumpet | orchestral | timeless | dark, hollow | pristine | downtempo, organic | melody |
+| solo voice | orchestral | timeless | warm, airy | pristine | downtempo, house | melody |
+| breathy vox | modern-synth | modern | airy | pristine | downtempo, house | melody |
+| low choir | orchestral | timeless | dark, warm | pristine | house, downtempo | chords, texture |
+| grand piano | acoustic | timeless | warm, bright | pristine | downtempo, house, organic, electronica | chords, melody |
+| upright piano | acoustic | timeless | warm, woody | pristine | downtempo, house, organic | chords, melody |
+| honky tonk | acoustic | timeless | bright, gritty | saturated | house, organic | chords |
+| felt piano | acoustic | timeless | dark, warm | pristine | downtempo, electronica | chords, melody |
 | stage piano | acoustic | 70s | warm, bright | saturated | downtempo, house, organic | chords, melody |
 
 ## Genres
