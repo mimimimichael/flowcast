@@ -21,7 +21,7 @@ deterministic effect. Patches, kits and genres are just presets on top.
 > motifs with a recurring hook, and drums groove with accents, ghost notes
 > and micro-timing. Harmony comes from a curated library of progressions
 > (house, deep, trance, jazz, retro, ...) with chord scales, voice leading,
-> slash chords and pedal points; lead phrases come from a melody library and
+> slash chords and pedal points (a progression that leaves the station's scale plays in the nearest scale of its mode that it fits, so a dorian station does not flip its sixth on every borrowed chord); lead phrases come from a melody library and
 > avoid parallels with the bass; drums and bass lines come from a groove
 > library per style. A studio mix balances the roles, adds a deterministic
 > reverb, stereo width, drum transients and per-note analog tolerance.
