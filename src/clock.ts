@@ -8,6 +8,15 @@
 // NTP-style from several round trips, keeping the one with the lowest RTT.
 
 export class Clock {
+  declare offsetMs: number;
+  declare rttMs: number | null;
+  declare source: string;
+  declare allowDateHeader: boolean | undefined;
+  declare fetchImpl: typeof fetch | undefined;
+  declare samples: number | undefined;
+  declare rtt: number;
+  declare offset: number;
+
   constructor() {
     this.offsetMs = 0;
     this.rttMs = null;
@@ -25,12 +34,12 @@ export class Clock {
   }
 
   /** Map a performance.now() timestamp to true epoch ms. */
-  fromPerformance(perfMs) {
+  fromPerformance(perfMs: number): number {
     return performance.timeOrigin + perfMs + this.offsetMs;
   }
 
-  async sync(url, { samples = 5, fetchImpl = fetch, allowDateHeader = false } = {}) {
-    let best = null;
+  async sync(url: string, { samples = 5, fetchImpl = fetch, allowDateHeader = false } = {}): Promise<{ rtt: number; offset: number }> {
+    let best: { rtt: number; offset: number } | null = null;
     for (let i = 0; i < samples; i++) {
       const t0 = performance.now();
       const res = await fetchImpl(url, { cache: 'no-store' });
@@ -50,7 +59,7 @@ export class Clock {
   }
 }
 
-async function parseServerTime(res, allowDateHeader) {
+async function parseServerTime(res: Response, allowDateHeader: boolean): Promise<number | null> {
   const text = (await res.text()).trim();
   let v = Number(text);
   if (!Number.isFinite(v)) {

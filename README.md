@@ -7,13 +7,13 @@ server-side audio. The whole player is a few kilobytes.
 
 The design goal is an old-school sound engine in the spirit of the C64 SID and
 the Amiga: a small set of voices with lots of knobs, where every knob has a
-deterministic effect. Instruments, kits and genres are just presets on top.
+deterministic effect. Patches, kits and genres are just presets on top.
 
 > Status: **playground**. Synthesis, determinism and radio sync work. The
 > composition layer is a tracker with generated patterns, song form,
 > euclidean rhythms and fixed rhythm grids, arpeggios, portamento and
 > vibrato; every setting fits in a short shareable string. 32 genres from
-> deep house to jungle to C64, 21 kits and 82 instrument patches modeled on
+> deep house to jungle to C64, 21 kits and 82 patches modeled on
 > classic drum machines and synths, plus patches generated from a number. A
 > Shuffle button, and size and CPU readouts in the demo. Songs arrange
 > themselves into grooves, breakdowns, build-ups and drops, and the kick can
@@ -24,7 +24,7 @@ deterministic effect. Instruments, kits and genres are just presets on top.
 > slash chords and pedal points; lead phrases come from a melody library and
 > avoid parallels with the bass; drums and bass lines come from a groove
 > library per style. A studio mix balances the roles, adds a deterministic
-> reverb, stereo width, drum transients and per-note analog drift.
+> reverb, stereo width, drum transients and per-note analog tolerance.
 
 ## Try it
 
@@ -90,25 +90,32 @@ Params left out take the station defaults. All knobs:
 import { PRESETS, setKit, setPatch } from './dist/flowcast.js';
 
 const jungle = PRESETS.find(p => p.name === 'jungle');
-let station = setKit(jungle, 'sid chip');      // same groove, C64 instruments
-station = setPatch(station, 5, 'reese bass');   // mix and match per channel
+let station = setKit(jungle, 'sid chip');      // same groove, C64 patches
+station = setPatch(station, 5, 'reese bass');   // mix and match per part
 station = setPatch(station, 6, 'gen', { patchSeed: 1234 }); // a generated patch
 player.setParams(station);
 ```
 
 ## How it works
 
-See [docs/ENGINE.md](docs/ENGINE.md). In short:
+See [docs/ENGINE.md](docs/ENGINE.md). Names and concepts (the Artist that
+plays the Machine, parts, patches, arcs, tracks):
+[docs/CONCEPTS.md](https://github.com/mimimimichael/flowcast/blob/main/docs/CONCEPTS.md).
+In short:
 
-- **Tracker structure.** Themes, sections, an AABA-style form, and per-channel
+- **Artist and Machine.** The Machine turns knobs and notes into samples. The
+  Artist, also part of the software, plays it: it plans tracks and arcs,
+  arranges, composes and performs, and every decision it makes is a pure
+  function of the seed and a position on the bar grid.
+- **Tracker structure.** Themes, sections, an AABA-style form, and per-part
   patterns generated from hashes. Patterns repeat and transpose with the
   chords; `variation` decides how much they change on each repeat.
 
-- **Instruments as patches.** A patch is a set of sound knobs; a kit is one
-  patch per role; a genre is a kit plus a style. Patches only fill in knob
-  values, so the voices stay as simple and deterministic as before.
+- **Patches.** A patch is a set of sound knobs; a kit is one patch per
+  role; a genre is a kit plus palettes for harmony and grooves. Patches only
+  fill in knob values, so the voices stay as simple and deterministic as before.
 - **Stateless score.** Every musical decision is a hash of
-  `(seed, channel, position)`, so any moment of the song can be computed
+  `(seed, part, position)`, so any moment of the song can be computed
   directly, without replaying from the start.
 - **Self-contained voices.** Each note is rendered by its own voice (oscillator,
   envelopes, filter) whose output depends only on its spec and its age. A
@@ -129,6 +136,7 @@ See [docs/ENGINE.md](docs/ENGINE.md). In short:
 | `npm test` | fast unit and determinism tests (about 15 s); skips the slow render checks |
 | `npm run test:full` | every test, including the QuickJS cross-engine check and per-preset renders (CI runs this) |
 | `npm run lint` | Biome lint (lint only, no formatter) |
+| `npm run typecheck` | TypeScript, strict, no emit (Node runs `src/*.ts` directly, esbuild bundles it) |
 | `npm run test:browser` | Node vs. browser main thread vs. AudioWorklet, bit-exact; `BROWSERS=chromium,webkit,firefox` picks the engines (CI runs all three) |
 | `npm run test:live` | two browser instances tune in to the demo and compare fingerprints |
 | `npm run test:embed` | the `<flowcast-player>` embed in Chromium: lazy loading, playback, controls, teardown |

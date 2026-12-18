@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Engine } from '../src/engine.js';
+import { Engine } from '../src/engine.ts';
 
 // Test options for the expensive render checks: `npm test` sets
 // FLOWCAST_FAST and skips them for a quick local loop; `npm run test:full`

@@ -11,10 +11,10 @@
 
 import { Worker, MessageChannel } from 'node:worker_threads';
 import { parseArgs } from 'node:util';
-import { SR } from '../src/constants.js';
-import { Engine } from '../src/engine.js';
-import { shuffleParams } from '../src/shuffle.js';
-import { resolveParams, DEFAULT_PARAMS } from '../src/schema.js';
+import { SR } from '../src/constants.ts';
+import { Engine } from '../src/engine.ts';
+import { shuffleParams } from '../src/shuffle.ts';
+import { resolveParams, DEFAULT_PARAMS } from '../src/schema.ts';
 
 const { values: o } = parseArgs({ options: {
   speed: { type: 'string', default: '2' },
@@ -24,7 +24,7 @@ const { values: o } = parseArgs({ options: {
 } });
 const SPEED = Number(o.speed), DUR = Number(o.seconds), SEED = Number(o.seed) >>> 0;
 const AT = o.at.split(',').filter(Boolean).map(Number);
-const WORKLET = new URL('../src/worklet.js', import.meta.url).href;
+const WORKLET = new URL('../src/worklet.ts', import.meta.url).href;
 
 // the worklet side: AudioWorkletProcessor stand-ins on this thread
 let Processor = null;

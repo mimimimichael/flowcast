@@ -14,7 +14,7 @@ const INV_TAU = 0.15915494309189535;
 const LN2 = 0.6931471805599453;
 
 // sin(x) for any finite x. Max abs error ~6e-8.
-export function dsin(x) {
+export function dsin(x: number): number {
   x -= TAU * Math.round(x * INV_TAU); // [-pi, pi]
   if (x > HALF_PI) x = PI - x;
   else if (x < -HALF_PI) x = -PI - x; // [-pi/2, pi/2]
@@ -24,12 +24,12 @@ export function dsin(x) {
     x2 * (1 / 362880 + x2 * (-1 / 39916800))))));
 }
 
-export function dcos(x) {
+export function dcos(x: number): number {
   return dsin(x + HALF_PI);
 }
 
 // tan(x) for 0 <= x < pi/2.
-export function dtan(x) {
+export function dtan(x: number): number {
   return dsin(x) / dcos(x);
 }
 
@@ -43,7 +43,7 @@ const POW2 = new Float64Array(254);
 }
 
 // 2^x. Relative error < 1e-9.
-export function dexp2(x) {
+export function dexp2(x: number): number {
   if (x < -126) return 0;
   if (x > 127) x = 127;
   const i = Math.floor(x);
@@ -54,25 +54,25 @@ export function dexp2(x) {
 }
 
 // MIDI note number (may be fractional) to Hz, A4 = 440.
-export function mtof(m) {
+export function mtof(m: number): number {
   return 440 * dexp2((m - 69) / 12);
 }
 
 // Per-sample multiplier for an exponential segment that covers 80 dB
 // (factor 1e-4) in `samples` samples.
-export function decayCoef(samples) {
+export function decayCoef(samples: number): number {
   if (samples < 1) return 0;
   return dexp2(-13.287712379549449 / samples); // log2(1e-4) / n
 }
 
 // Soft clipper: rational tanh approximation, exact clamp beyond |x| = 3.
-export function softclip(x) {
+export function softclip(x: number): number {
   if (x > 3) return 1;
   if (x < -3) return -1;
   const x2 = x * x;
   return x * (27 + x2) / (27 + 9 * x2);
 }
 
-export function clamp(x, lo, hi) {
+export function clamp(x: number, lo: number, hi: number): number {
   return x < lo ? lo : x > hi ? hi : x;
 }

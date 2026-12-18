@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { renderRange, sha256, firstDiff } from './helpers.js';
-import { SR } from '../src/constants.js';
-import { DEFAULT_PARAMS } from '../src/schema.js';
+import { SR } from '../src/constants.ts';
+import { DEFAULT_PARAMS } from '../src/schema.ts';
 
 // An arbitrary song position about ten months after the epoch.
 const N0 = 1_234_567_891 * 1000 + 12345;

@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MELODY_RHYTHMS, MELODY_CONTOURS, rhythmCell } from '../src/melody.js';
-import { resolveParams } from '../src/schema.js';
-import { compileScore } from '../src/score.js';
-import { PRESETS } from '../src/presets.js';
+import { MELODY_RHYTHMS, MELODY_CONTOURS, rhythmCell } from '../src/melody.ts';
+import { resolveParams } from '../src/schema.ts';
+import { compileScore } from '../src/score.ts';
+import { PRESETS } from '../src/presets.ts';
 
 test('the melody library is well formed', () => {
   for (const r of MELODY_RHYTHMS) assert.match(r, /^[x.][x.-]{15}$/, r);

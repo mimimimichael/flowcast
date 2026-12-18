@@ -20,8 +20,8 @@
 // value. Both ends are safe for the chunk's peak, so the ramp is too. The
 // soft clipper after the bus only catches what rounding leaves.
 
-import { SR } from './constants.js';
-import { decayCoef } from './math.js';
+import { SR } from './constants.ts';
+import { decayCoef } from './math.ts';
 
 export const CHUNK = 128;
 const GLUE_RELEASE = 0.25; // seconds
@@ -36,7 +36,7 @@ const LIMIT_N = Math.ceil(4 * LIMIT_RELEASE * SR / CHUNK);
 export const HISTORY = GLUE_N + LIMIT_N + ATTACK_N + 2;
 const RING = 1024; // > HISTORY + 2, a power of two
 
-function powers(k, n) {
+function powers(k: number, n: number): Float64Array {
   const out = new Float64Array(n + 1);
   out[0] = 1;
   for (let j = 1; j <= n; j++) out[j] = out[j - 1] * k;
@@ -49,6 +49,12 @@ const GLUE_DECAY = powers(decayCoef(GLUE_N), GLUE_N);
 const LIMIT_DECAY = powers(decayCoef(LIMIT_N), LIMIT_N);
 
 export class Bus {
+  declare ms: Float64Array;
+  declare rms: Float64Array;
+  declare peak: Float64Array;
+  declare need: Float64Array;
+  declare gain: Float64Array;
+
   constructor() {
     this.ms = new Float64Array(RING);
     this.rms = new Float64Array(RING); // mean square over the attack window
@@ -66,7 +72,7 @@ export class Bus {
   }
 
   /** Note the levels of mixed chunk k. */
-  measure(k, L, R) {
+  measure(k: number, L: Float64Array, R: Float64Array) {
     let s = 0, p = 0;
     for (let i = 0; i < CHUNK; i++) {
       const l = L[i], r = R[i];
@@ -84,7 +90,7 @@ export class Bus {
   }
 
   /** Gain of chunk k; chunk k + 1 must be measured. */
-  gainOf(k) {
+  gainOf(k: number) {
     const M = RING - 1;
     let env = 0;
     for (let j = 0; j <= GLUE_N; j++) {
@@ -106,7 +112,7 @@ export class Bus {
   }
 
   /** Gain of an earlier chunk (for the ramp). */
-  prev(k) {
+  prev(k: number) {
     return this.gain[(k - 1) & (RING - 1)];
   }
 }

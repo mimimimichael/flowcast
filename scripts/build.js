@@ -31,22 +31,22 @@ const common = { bundle: true, minify: true, format: 'esm', target: 'es2020', wr
 // replaced by a stub. It does need the patch library: the conductor loads
 // other patches for an arc on the audio thread. test:browser checks the
 // built worklet bit for bit against Node.
-const STUBS = { 'presets.js': 'export const PRESETS = [{ channels: [] }];' };
+const STUBS = { 'presets.ts': 'export const PRESETS = [{ channels: [] }];' };
 const stubData = {
   name: 'stub-data',
   setup(b) {
-    b.onResolve({ filter: /\/presets\.js$/ }, a => ({ path: a.path.split('/').pop(), namespace: 'stub' }));
+    b.onResolve({ filter: /\/presets\.ts$/ }, a => ({ path: a.path.split('/').pop(), namespace: 'stub' }));
     b.onLoad({ filter: /.*/, namespace: 'stub' }, a => ({ contents: STUBS[a.path], loader: 'js' }));
   },
 };
 
-const worklet = await build({ ...common, entryPoints: [root + 'src/worklet.js'], plugins: [stubData] });
+const worklet = await build({ ...common, entryPoints: [root + 'src/worklet.ts'], plugins: [stubData] });
 const workletCode = worklet.outputFiles[0].text;
 writeFileSync(root + 'dist/flowcast-worklet.js', workletCode);
 
 const main = await build({
   ...common,
-  entryPoints: [root + 'src/flowcast.js'],
+  entryPoints: [root + 'src/flowcast.ts'],
   define: { __FLOWCAST_WORKLET__: JSON.stringify(workletCode) },
 });
 writeFileSync(root + 'dist/flowcast.js', main.outputFiles[0].text);
@@ -54,7 +54,7 @@ writeFileSync(root + 'dist/flowcast.js', main.outputFiles[0].text);
 // The classic build has no import.meta; embed.js falls back to document.currentScript.
 const quiet = { logOverride: { 'empty-import-meta': 'silent' } };
 for (const [file, format] of [['embed.js', 'iife'], ['embed.esm.js', 'esm']]) {
-  const r = await build({ ...common, ...quiet, format, globalName: format === 'iife' ? 'flowcast' : undefined, entryPoints: [root + 'src/embed.js'] });
+  const r = await build({ ...common, ...quiet, format, globalName: format === 'iife' ? 'flowcast' : undefined, entryPoints: [root + 'src/embed.ts'] });
   writeFileSync(root + 'dist/' + file, r.outputFiles[0].text);
 }
 

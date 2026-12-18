@@ -11,7 +11,10 @@
       "preset": "recommended",
       "style": {
         // string concatenation is fine and often shorter
-        "useTemplate": "off"
+        "useTemplate": "off",
+        // `x!` marks an invariant the types cannot see (a buffer that exists
+        // whenever its engine runs); a runtime check would change the code
+        "noNonNullAssertion": "off"
       },
       "suspicious": {
         // DSP constants are exact on purpose: changing them changes the sound

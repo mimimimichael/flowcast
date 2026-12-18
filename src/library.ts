@@ -6,9 +6,9 @@
 // for "warm keys" or "bright plucks" instead of naming a patch.
 //
 // Each entry: 'category tag tag ...'. Every patch must have an entry (a test
-// checks), so this file grows with patches.js.
+// checks), so this file grows with patches.ts.
 
-import { PATCHES } from './patches.js';
+import { PATCHES } from './patches.ts';
 
 /** Pads of a drum kit, in the order a drum track lists them. */
 export const PADS = ['kick', 'snare', 'clap', 'hat', 'ohat', 'ride', 'crash', 'tom', 'perc'];
@@ -82,14 +82,14 @@ const C = {
 };
 
 /** { category, tags } of a patch. */
-export const CATALOGUE = {};
+export const CATALOGUE: Record<string, { category: string; tags: string[] }> = {};
 for (const [name, s] of Object.entries(C)) {
   const [category, ...tags] = s.split(' ');
   CATALOGUE[name] = { category, tags };
 }
 
 /** Patch names in a category (or a drum pad), optionally with a tag, sorted. */
-export function patchesIn(category, tag) {
+export function patchesIn(category: string, tag?: string): string[] {
   return Object.keys(CATALOGUE)
     .filter(n => CATALOGUE[n].category === category && (!tag || CATALOGUE[n].tags.includes(tag)) && PATCHES[n])
     .sort();
@@ -100,7 +100,7 @@ export function patchesIn(category, tag) {
  * swap or a shuffle keeps the musical job: a bass stays a bass, chords come
  * from keys, plucks, mallets or ensembles.
  */
-export const ROLE_CATEGORIES = {
+export const ROLE_CATEGORIES: Record<string, string[]> = {
   kick: ['kick'], snare: ['snare', 'clap'], clap: ['clap', 'snare'], hat: ['hat'], ohat: ['ohat', 'ride'],
   perc: ['perc', 'tom'],
   bass: ['bass'],

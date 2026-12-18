@@ -26,10 +26,10 @@
 // knob=value pairs override every station's knobs, e.g. phrase=0 to hear
 // the engine without the phrase grammar.
 
-import { compileScore } from '../src/score.js';
-import { shuffleParams } from '../src/shuffle.js';
-import { Engine } from '../src/engine.js';
-import { SR, STEPS_PER_BAR } from '../src/constants.js';
+import { compileScore } from '../src/score.ts';
+import { shuffleParams } from '../src/shuffle.ts';
+import { Engine } from '../src/engine.ts';
+import { SR, STEPS_PER_BAR } from '../src/constants.ts';
 
 const MELODIC = { bass: 1, lead: 1, arp: 1, pad: 1 };
 const ARCS_LONG = 24;

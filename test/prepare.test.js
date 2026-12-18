@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Engine } from '../src/engine.js';
-import { shuffleParams } from '../src/shuffle.js';
-import { DEFAULT_PARAMS } from '../src/schema.js';
+import { Engine } from '../src/engine.ts';
+import { shuffleParams } from '../src/shuffle.ts';
+import { DEFAULT_PARAMS } from '../src/schema.ts';
 
 const N0 = 1_234_567_891 * 1000 + 12345;
 
