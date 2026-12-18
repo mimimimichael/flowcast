@@ -53,15 +53,18 @@ a late joiner never heard it. In return it knows the future. So:
 | Faculty | Horizon | Decides | Code today | Knobs |
 | --- | --- | --- | --- | --- |
 | **Curator** | station | genre, kit, scale, tempo, which patches fit together | `shuffle.ts`, `presets.ts`, `match.ts`, `fit.ts` | `seed`, preset, `kit`, `patch` |
-| **Planner** | set, track | tracks of two arcs; key, tempo and patch swaps per track; the change budget | `score.ts` (`plan`, `trackKey`) | `plan`, `tempoDrift`, `swapRate` |
-| **Conductor** | arc | the arc plan: where breakdown and drops sit, which parts join in which order, key lift | `score.ts` (`arcPlanOf`) | `conduct` |
-| **Arranger** | section | section kinds, energy, build-up devices | `score.ts` (`kind`, `arrangement`, `riserSpec`) | `arrange`, `sectionBars` |
+| **Planner** | set, track | tracks of two arcs; key, tempo and patch swaps per track; the change budget | `artist/planner.ts` (`trackKey`, `phraseMove`; the tempo map in `score.ts`) | `plan`, `tempoDrift`, `swapRate` |
+| **Conductor** | arc | the arc plan: where breakdown and drops sit, which parts join in which order, key lift | `artist/conductor.ts` (`arcPlanOf`, `soundAt`) | `conduct` |
+| **Arranger** | section | section kinds, energy, build-up devices | `artist/arranger.ts` (`kind`, `arrangement`, `presentIn`); build-up sounds in `score.ts` | `arrange`, `sectionBars` |
 | **Composer** | theme | progression, chord scales, voicings, melody, cells and hook, grooves | `harmony.ts`, `melody.ts`, `grooves.ts`, `score.ts` | `composer`, `harmony`, `groove`, `motif`, `feel`, `evolve`, `form`, `patternBars` |
-| **Performer** | phrase, bar | turnarounds, mute jams, mutations, the foreground part, wandering macros | `score.ts` (`wander`, `macrosAt`, `jamMuted`, `phraseMove`, `foreground`) | `drift`, `driftRate`, `phrase`, `variation` |
+| **Performer** | phrase, bar | turnarounds, mute jams, mutations, the foreground part, wandering macros | `artist/performer.ts` (`wander`, `macrosAt`, `jamMuted`, `shiftOf`, `thinned`, `foreground`) | `drift`, `driftRate`, `phrase`, `variation` |
 | **Ear** (offline) | corpus | how produced and how balanced the stream is; never runs in the stream | `scripts/critic.js`, `scripts/fit.js` | none |
 
-Today the faculties live mostly in `score.ts`; they will move into
-`src/artist/`, one module per faculty behind one Artist entry point.
+The faculties live in `src/artist/`, one module per faculty, wired by
+`createArtist` in `src/artist/index.ts`. The score builds one Artist per
+station and asks it for every decision; the `Artist` interface in
+`src/artist/shared.ts` lists them. The Composer still lives in `score.ts`
+and the theory modules, the Curator in `shuffle.ts` and `match.ts`.
 
 ### Units of the Machine
 

@@ -15,7 +15,7 @@
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { renderRange, sha256 } from './helpers.js';
+import { renderRange, sha256, firstDiff } from './helpers.js';
 import { DEFAULT_PARAMS, resolveParams } from '../src/schema.ts';
 import { PRESETS } from '../src/presets.ts';
 import { SYNTH } from './fixtures.js';
@@ -37,7 +37,7 @@ if (!dist) console.log('dist/ not built, skipping bundle check (run npm run buil
 // Node is the reference: render each case once.
 // The worklet gets resolved params, as createPlayer sends them.
 const cases = [['default', DEFAULT_PARAMS], ['synth', resolveParams(SYNTH)], ['trance', resolveParams(PRESETS.find(p => p.name === 'trance'))]]
-  .map(([name, params]) => { const ref = renderRange(params, N0, FRAMES); return { name, params, want: sha256(ref.L, ref.R) }; });
+  .map(([name, params]) => { const ref = renderRange(params, N0, FRAMES); return { name, params, ref, want: sha256(ref.L, ref.R) }; });
 
 try {
   for (const engine of BROWSERS) {
@@ -78,7 +78,7 @@ async function checkBrowser(engine, browser) {
     return (0, eval)(hashInPage)(L, R);
   }, { N0, FRAMES, hashInPage, params });
 
-  const viaWorklet = (moduleUrl, params) => page.evaluate(async ({ N0, FRAMES, hashInPage, moduleUrl, params }) => {
+  const viaWorklet = (moduleUrl, params, raw = false) => page.evaluate(async ({ N0, FRAMES, hashInPage, moduleUrl, params, raw }) => {
     const ctx = new OfflineAudioContext(2, FRAMES, 48000);
     await ctx.audioWorklet.addModule(moduleUrl);
     const node = new AudioWorkletNode(ctx, 'flowcast', {
@@ -87,13 +87,16 @@ async function checkBrowser(engine, browser) {
       processorOptions: { params, frameOffset: N0, fingerprint: false },
     });
     node.connect(ctx.destination);
+    let error = null;
+    node.onprocessorerror = e => { error = String(e && (e.message || e.type)); };
     const buf = await ctx.startRendering();
+    if (raw) return { L: Array.from(buf.getChannelData(0)), R: Array.from(buf.getChannelData(1)), error };
     // biome-ignore lint/security/noGlobalEval: the hash helper is shipped into the page as source text
     return (0, eval)(hashInPage)(buf.getChannelData(0), buf.getChannelData(1));
-  }, { N0, FRAMES, hashInPage, moduleUrl, params });
+  }, { N0, FRAMES, hashInPage, moduleUrl, params, raw });
 
   console.log(`== ${engine} ${browser.version()}`);
-  for (const { name, params, want } of cases) {
+  for (const { name, params, ref, want } of cases) {
     console.log(`${name}\n  node                      ${want}`);
     const results = [[`${engine} main thread`, await mainThread(params)], [`${engine} worklet (src)`, await viaWorklet('/src/worklet.ts', params)]];
     if (dist) results.push([`${engine} worklet (dist)`, await viaWorklet('/dist/flowcast-worklet.js', params)]);
@@ -101,6 +104,16 @@ async function checkBrowser(engine, browser) {
       const ok = got === want;
       failed ||= !ok;
       console.log(`  ${label.padEnd(25)} ${got} ${ok ? 'OK' : 'MISMATCH'}`);
+      if (!ok && label.includes('worklet')) {
+        // where it starts to differ, and how: a crash (processor error, silence) or a different note
+        const url = label.includes('dist') ? '/dist/flowcast-worklet.js' : '/src/worklet.ts';
+        const r = await viaWorklet(url, params, true);
+        const L = new Float32Array(r.L), R = new Float32Array(r.R);
+        const at = Math.min(...[firstDiff(L, ref.L), firstDiff(R, ref.R)].filter(i => i >= 0));
+        const silent = L.subarray(at).every(x => x === 0) && R.subarray(at).every(x => x === 0);
+        console.log(`    first difference at sample ${at} (${(at / SR).toFixed(3)} s): got ${L[at]} want ${ref.L[at]}` +
+          `${silent ? ', silent from there' : ''}${r.error ? `, processor error: ${r.error}` : ''}; again: ${sha256(L, R) === got ? 'same' : 'different'}`);
+      }
     }
   }
   return failed;

@@ -93,6 +93,15 @@ tail (RT60 about 0.8 s) is 50 dB down by the time an instance is at full
 weight, so the restarts are inaudible. Tuning in rebuilds at that earlier
 grid line and renders forward silently, at most two segments.
 
+### The Artist
+
+Every decision about what plays when is made by the Artist (`src/artist/`):
+the Arranger (section kinds and build-ups), the Conductor (arc plans), the
+Performer (drift field, phrase grammar moves, the foreground part) and the
+Planner (tracks and the change budget). The next sections describe each.
+All of them are pure functions of the seed, the knobs and a grid index, so
+they hold the determinism contract like the score does.
+
 ### Arrangement
 
 Sections are grouped into arcs of at least 64 bars (or one theme, if that is
