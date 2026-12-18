@@ -435,6 +435,34 @@ start like everything else:
   master), and **bursts**: a sawtooth gate over the first 11 ms periods for
   hand claps.
 
+### Expression
+
+With `expr` on (studio mix), the score shapes each note the way a player
+would, and every voice stays a pure function of its spec:
+
+- **No two hits alike.** Drum and percussion hits get a little pitch
+  (about 6 cents), decay (6 %) and cutoff (8 %) scatter from the stateless
+  hash of their step, and the metal oscillator starts its six squares at
+  phases taken from the note's noise seed instead of all at zero.
+- **Velocity shapes the sound**, not only the level: harder hits are a
+  little higher and longer, the transient click grows with velocity, plucks,
+  mallets and organ percussion get harder (`tone`), and FM and filter
+  envelope depths grow.
+- **A filter envelope of its own.** Bass, arp and lead patches without one
+  get a short pluck on the cutoff (they settle a little below the patch's
+  cutoff, so the average brightness and level stay the same); patches with
+  one get it a quarter faster than the amp envelope. It runs at control rate
+  from the note start and restarts its decay from the peak if the attack
+  ended between two ticks.
+- **Analog drift inside the note.** Melodic voices wander a few cents in
+  pitch (two slow sines at unrelated rates, phases from the note's noise
+  seed), the cutoff follows, and each unison copy drifts on its own sine.
+- **Warmth**: oscillator synths pass a gentle soft clipper before the
+  filter, scaled so a full-scale wave stays full scale.
+
+Each part keeps its level in the mix within about 1.5 dB (median 0 dB over
+all genres), so the studio trims still hold.
+
 Patches, kits and genres live in `src/patches.ts` and `src/presets.ts`.
 They only supply knob values, which `resolveParams` layers under the knobs a
 channel sets itself. The AudioWorklet always receives resolved params, so

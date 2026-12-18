@@ -82,6 +82,25 @@ const STUDIO_GAIN = 1.8;
 const DRIFT = 0.04; // semitones
 const VEL_BRIGHT = 1.2; // octaves of cutoff per unit of velocity
 const CLICK_OF: Record<string, number> = { kick: 0.35, snare: 0.25, clap: 0.15, perc: 0.15 };
+// Expression (`expr`): no two hits alike, and velocity shapes the sound.
+const HIT_PITCH = 0.06; // semitones of pitch scatter per drum hit (either way)
+const HIT_VEL_PITCH = 0.25; // semitones higher per unit of velocity (a harder hit)
+const HIT_DECAY = 0.06; // decay scatter per drum hit
+const HIT_VEL_DECAY = 0.3; // longer decay per unit of velocity
+const HIT_CUT = 0.08; // cutoff scatter per drum hit
+const VEL_TONE = 0.35; // pluck, mallet and percussion hardness per unit of velocity
+const VEL_MOD = 0.4; // filter envelope and FM depth per unit of velocity
+const VEL_CLICK = 0.6; // transient per unit of velocity
+// A filter envelope of its own: a pluck on parts whose patch has none
+// (octaves at full velocity, decay in seconds), and a faster, lower one
+// under the patch's own envelope.
+const FENV_AMT: Record<string, number> = { bass: 0.8, arp: 0.6, lead: 0.4 };
+const FENV_DECAY: Record<string, number> = { bass: 0.16, arp: 0.14, lead: 0.3 };
+const FENV_SPEED = 0.75; // filter decay relative to the amp decay
+const FENV_SUSTAIN = 1; // filter sustain relative to the amp sustain
+const FENV_SETTLE = 0.5; // the cutoff a pluck settles to, in octaves below the patch's per octave of pluck
+const WANDER = 0.035; // semitones of slow analog pitch drift inside a note
+const WARM = 0.08; // gentle cubic saturation before the filter (oscillator synths)
 const RESPOND = 0.75;
 const PHRASE_BARS = 8;
 const BACK_VEL = 0.6; // background melodic parts while another one leads
@@ -192,6 +211,7 @@ export function compileScore(params: ParamsInput) {
   // Mix (`mix` = studio): level trims per role, reverb sends, stereo pads, master gain.
   const studio = p.mix === 'studio';
   const polish = studio && !!p.polish;
+  const expr = studio && !!p.expr;
 
   // Voices that listen to each other (theory composer): the lead, the bass,
   // and responders (arps and chord stabs) that leave room for the lead.
@@ -1084,6 +1104,34 @@ export function compileScore(params: ParamsInput) {
       }
       bright = dexp2(VEL_BRIGHT * (note.v - 0.8));
     }
+    // Expression: every drum hit a little different in pitch, decay and
+    // colour; harder hits are higher, longer and harder; synth notes get a
+    // filter envelope of their own, slow drift and a little saturation.
+    let decay = c.decay, cut = 1, tone = c.tone, envMod = c.envMod, fmAmt = c.fmAmt, click = studio ? CLICK_OF[c.role] || 0 : 0;
+    let fDecay = 0, fSus = 0, wander = 0, warm = 0;
+    if (expr) {
+      const v = clamp(note.v * fb, 0, 1.2) - 0.8;
+      const r = (k: number) => rand(seed, c.index * 16 + k, ctx.step, echoIdx, midi) - 0.5;
+      if (!c.melodic) {
+        drift = 2 * HIT_PITCH * r(8) + HIT_VEL_PITCH * v;
+        decay *= (1 + 2 * HIT_DECAY * r(9)) * (1 + HIT_VEL_DECAY * v);
+        cut = 1 + 2 * HIT_CUT * r(10);
+      }
+      if (c.waveId === WAVE.PLUCK || c.waveId === WAVE.MODAL || c.waveId === WAVE.ORGAN) tone = clamp(tone + VEL_TONE * v, 0, 1);
+      click *= 1 + VEL_CLICK * v;
+      fmAmt *= 1 + VEL_MOD * v;
+      if (c.melodic) {
+        const own = c.envMod !== 0;
+        fDecay = own ? Math.max(0.02, FENV_SPEED * c.decay) : FENV_DECAY[c.role] || 0;
+        fSus = own ? FENV_SUSTAIN * c.sustain : 0;
+        const pluck = own ? 0 : FENV_AMT[c.role] || 0;
+        envMod = c.envMod * (1 + 0.5 * VEL_MOD * v) + pluck * (1 + v);
+        cut = dexp2(-FENV_SETTLE * pluck); // the pluck opens from a little below the patch's cutoff
+        if (envMod === 0) fDecay = 0;
+        wander = WANDER;
+        warm = c.waveId <= WAVE.TRI || c.waveId === WAVE.SINE ? WARM : 0;
+      }
+    }
     return {
       wave: c.waveId,
       freq: mtof(midi + c.detune / 100 + drift),
@@ -1100,14 +1148,19 @@ export function compileScore(params: ParamsInput) {
       pwmDepth: c.pwmDepth,
       pwmRate: c.pwmRate,
       attack: c.attack,
-      decay: c.decay,
+      decay,
       sustain: c.sustain,
       release: c.release,
       gate: Math.max(1, Math.round(note.len * spsAt(ctx.step))),
       filter: c.filterId,
-      cutoff: c.cutoff * damp * bright * (m.bright ? dexp2(2 * m.bright) : 1),
+      cutoff: c.cutoff * damp * bright * cut * (m.bright ? dexp2(2 * m.bright) : 1),
       reso: c.reso,
-      envMod: c.envMod,
+      envMod,
+      fDecay,
+      fSus,
+      wander,
+      warm,
+      scatter: expr && !c.melodic ? 1 : 0,
       crush: c.crush,
       hold: c.hold,
       velocity: note.v * fb,
@@ -1115,20 +1168,20 @@ export function compileScore(params: ParamsInput) {
       gainR: c.level * m.level * c.gain * trim * dsin(a),
       noiseSeed: 0,
       phase,
-      click: studio ? CLICK_OF[c.role] || 0 : 0,
+      click,
       unison: c.unison,
       spread: c.spread,
       sub: c.sub,
       noise: c.noise,
       drive: Math.min(1, c.drive + 0.6 * m.grit),
       fmRatio: c.fmRatio,
-      fmAmt: c.fmAmt,
+      fmAmt,
       bursts: c.bursts,
       // the Motion macro sweeps the filter slowly (two bars) if the patch does not
       wobble: c.wobble + 1.5 * m.motion,
       wobblePeriod: c.wobble > 0 ? c.wobblePeriod : Math.round(32 * sps),
       model: c.model,
-      tone: Math.min(1, Math.max(0, c.tone + 0.4 * m.bright)),
+      tone: Math.min(1, Math.max(0, tone + 0.4 * m.bright)),
       duck: duckLen > 0 && c.melodic ? 1 : 0,
       send: studio ? ((SEND[c.role] || 0) + 0.8 * m.wet) * p.space : 0,
       eqHp: polish ? EQ_HP[c.role] || 0 : 0,
@@ -1147,7 +1200,7 @@ export function compileScore(params: ParamsInput) {
       wave: WAVE.NOISE, freq: SR, pitchAmt: 0, pitchDecay: 0.05, arp: null, arpLen: 16, slide: 0, slideLen: 0,
       vibDepth: 0, vibRate: 0, vibDelay: 0, pw: 0.5, pwmDepth: 0, pwmRate: 0,
       attack: gate / SR, decay: 1, sustain: 1, release: 0.05, gate,
-      filter: FILTER.BP, cutoff: 300, reso: 0.6, envMod: 0, crush: 0, hold: 1, velocity: 1, gainL: g, gainR: g,
+      filter: FILTER.BP, cutoff: 300, reso: 0.6, envMod: 0, fDecay: 0, fSus: 0, wander: 0, warm: 0, scatter: 0, crush: 0, hold: 1, velocity: 1, gainL: g, gainR: g,
       noiseSeed: hash(seed, -3, step), model: 0, tone: 0.5, unison: 1, spread: 0, sub: 0, noise: 0, drive: 0, fmRatio: 1, fmAmt: 0,
       bursts: 0, wobble: 5.5, wobblePeriod: 2 * gate, duck: 0, send: studio ? 0.4 * p.space : 0, phase: 0, click: 0, eqHp: polish ? 200 : 0, eqPres: 0, eqMud: 0, haas: 0,
     };

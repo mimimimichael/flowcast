@@ -158,6 +158,9 @@ export const GLOBAL_KNOBS = [
   ['polish', BOOL, true],
   // appended in format 15: the planner
   ['plan', BOOL, true],
+  // appended in format 16: expression (every hit its own, velocity shapes the
+  // sound, a filter envelope of its own, analog drift inside the note)
+  ['expr', BOOL, true],
 ] as const satisfies readonly KnobDef[];
 
 export const CHANNEL_KNOBS = [

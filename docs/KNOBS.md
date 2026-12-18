@@ -106,6 +106,7 @@ sound exactly as they did.
 | `phrase` | off, on | on | the phrase grammar: loops repeat bar-exact inside 8-bar phrases; `variation` only turns the 4th and 8th bar of a phrase around (the same way every time); mute jams, arp and percussion shifts and thinning change only on phrase lines; one of lead, arps and stab riffs leads per section while the others step back. Off: every pass rolls its own variation and the drift field changes on any bar |
 | `polish` | off, on | on | mastering for the studio mix: per-role high-pass, a mud cut at 320 Hz, a presence lift, stereo width (pan moves per row, wider pads, short one-sided delays), and a glue compressor and peak limiter on the bus (about -11 LUFS). Deterministic: tuning in mixes 1.3 s of history silently. Off: the plain studio mix into the soft clipper |
 | `plan` | off, on | on | the planner (needs the conductor): two arcs form a track with one theme, key, tempo and set of sounds; keys move between tracks by a fifth at most; grooves warm up towards the breakdown; per phrase at most one part sits out and one line shifts. Off: the conductor plans each arc on its own |
+| `expr` | off, on | on | expression (studio mix): drum hits each a little different in pitch, decay and colour; velocity shapes tone, transient, FM and filter depth; bass, arps and leads get a filter envelope of their own; slow analog drift inside notes and unison copies; gentle saturation before the filter. Levels per part stay as without it. Off: every hit of the same note and velocity sounds the same |
 
 ## Channel
 
