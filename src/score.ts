@@ -807,7 +807,7 @@ export function compileScore(params: ParamsInput) {
       const octx = back ? context(ctx.step - back) : ctx;
       if (!active(o, octx)) return -1;
       const n = notesAt(o, octx);
-      if (n && n[0]) return n[0].len > back ? mod(melodicMidi(o, n[0], octx), 12) : -1;
+      if (n?.[0]) return n[0].len > back ? mod(melodicMidi(o, n[0], octx), 12) : -1;
     }
     return -1;
   }
