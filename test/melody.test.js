@@ -4,6 +4,7 @@ import { MELODY_RHYTHMS, MELODY_CONTOURS, rhythmCell } from '../src/melody.ts';
 import { resolveParams } from '../src/schema.ts';
 import { compileScore } from '../src/score.ts';
 import { PRESETS } from '../src/presets.ts';
+import { shuffleParams } from '../src/shuffle.ts';
 
 test('the melody library is well formed', () => {
   for (const r of MELODY_RHYTHMS) assert.match(r, /^[x.][x.-]{15}$/, r);
@@ -35,21 +36,32 @@ test('lead notes on the beat are chord tones, the others are in the chord scale'
   assert.ok(strong > 20, `${strong} chord tones on beats`);
 });
 
-test('a lead phrase ends on the tonic', () => {
-  const p = trance();
-  const score = compileScore(p);
-  const lead = p.channels.findIndex(c => c.role === 'lead');
-  const rows = 16 * p.patternBars;
-  let ends = 0, home = 0;
-  for (let k = 0; k < 64; k++) {
-    let last = null;
-    for (let r = 0; r < rows; r++) {
-      const cell = score.cells(16 * 4000 + k * rows + r)[lead];
-      if (Array.isArray(cell)) last = cell[0].midi;
+test('a lead closes on the tonic at the end of its 8-bar period, over the tonic chord only', () => {
+  // the last lead note of every pattern, over 20 shuffled stations: on the
+  // tonic where the period ends over the tonic chord, open (another chord
+  // tone) everywhere else
+  let closes = 0, close = 0, opens = 0, open = 0;
+  for (let n = 1; n <= 20; n++) {
+    const p = shuffleParams(n * 7919);
+    const score = compileScore(p);
+    const lead = p.channels.findIndex(c => c.on && c.role === 'lead');
+    if (lead < 0) continue;
+    const rows = 16 * p.patternBars;
+    for (let k = 0; k < 64; k++) {
+      let last = null, home = false;
+      for (let r = 0; r < rows; r++) {
+        const s = 16 * 512 + k * rows + r;
+        const cell = score.cells(s)[lead];
+        if (!Array.isArray(cell)) continue;
+        const ctx = score.context(s);
+        last = { s, tonic: (cell[0].midi - p.key - ctx.shift + 120) % 12 === 0 };
+        if (ctx.i >= 8 && last.tonic) home = true; // a pickup may follow the close
+      }
+      if (last === null) continue;
+      const ctx = score.context(last.s);
+      if (ctx.bar % 8 === 7) { if (ctx.i >= 8 && ctx.h.prog.chords[ctx.chord].root === 0) { closes++; if (home) close++; } } else { opens++; if (!last.tonic) open++; }
     }
-    if (last === null) continue;
-    ends++;
-    if ((last - p.key + 120) % 12 === 0) home++;
   }
-  assert.ok(home >= ends * 0.75, `${home} of ${ends} phrases end on the tonic`);
+  assert.ok(closes > 10 && close >= closes * 0.75, `${close} of ${closes} period ends over the tonic chord close on the tonic`);
+  assert.ok(open >= opens * 0.75, `${open} of ${opens} other pattern ends stay open`);
 });
