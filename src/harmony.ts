@@ -160,6 +160,60 @@ export function paletteFor(harmony: string, scaleName: string): Progression[] {
 }
 
 /**
+ * Seven-note scales by mode, for themeScale. A progression that leaves the
+ * station's scale is played in the nearest one of these it fits.
+ */
+const MODE_SCALES: Record<string, number[]> = {
+  minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], phrygian: [0, 1, 3, 5, 7, 8, 10],
+  harmonicMinor: [0, 2, 3, 5, 7, 8, 11],
+  major: [0, 2, 4, 5, 7, 9, 11], mixolydian: [0, 2, 4, 5, 7, 9, 10], lydian: [0, 2, 4, 6, 7, 9, 11],
+};
+
+/**
+ * Chord tones of a progression outside a scale. In a minor mode the leading
+ * tone of a dominant (V, V7, vii°) is free: that is the harmonic minor's
+ * borrowed dominant, which chordScale handles as a passing alteration.
+ */
+export function foreignTones(prog: Progression, scale: number[], minor: boolean): number {
+  let n = 0;
+  for (const ch of prog.chords) {
+    for (const t of ch.tones) {
+      const pc = t % 12;
+      if (scale.includes(pc)) continue;
+      if (minor && pc === 11 && (ch.root === 7 || ch.root === 11)) continue;
+      n++;
+    }
+  }
+  return n;
+}
+
+/**
+ * The scale a theme plays its progression in. The station's own scale when
+ * the progression stays in it; otherwise the seven-note scale of the same
+ * mode that the progression fits best, the one nearest the station's scale
+ * on a tie. Without this a dorian station playing a natural-minor
+ * progression (bVI, bIII) flips its sixth on every chord, and every part
+ * that follows the chord scale flips with it: cross relations all over the
+ * stream, which is what makes a shuffle sound "off" though every note fits
+ * its chord. Pentatonic stations keep their scale (their degrees count
+ * differently).
+ */
+export function themeScale(prog: Progression, scale: number[]): number[] {
+  if (scale.length !== 7) return scale;
+  const minor = scale[2] === 3;
+  const own = foreignTones(prog, scale, minor);
+  if (own === 0) return scale;
+  let best = scale, bestCost = own * 16;
+  for (const cand of Object.values(MODE_SCALES)) {
+    if ((cand[2] === 3) !== minor) continue;
+    const dist = cand.filter(x => !scale.includes(x)).length;
+    const cost = foreignTones(prog, cand, minor) * 16 + dist;
+    if (cost < bestCost) { bestCost = cost; best = cand; }
+  }
+  return best;
+}
+
+/**
  * The scale to play over a chord: the station's scale, where every chord
  * tone that is not in it replaces a neighbour a semitone away (the leading
  * tone in a minor V, the major third of a dorian IV, the flat sixth of a

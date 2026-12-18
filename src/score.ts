@@ -32,7 +32,7 @@ import { SR, STEPS_PER_BAR, WAVE, FILTER, WAVE_NAMES, FILTER_NAMES } from './con
 import { hash, rand, seedOf } from './prng.ts';
 import { mtof, dsin, dcos, dexp2, clamp, PI } from './math.ts';
 import { SCALES, PROGRESSIONS, ARPS, RHYTHMS, resolveParams, setPatch, type Channel, type ParamsInput } from './schema.ts';
-import { paletteFor, chordScale, voiceLead, type Progression } from './harmony.ts';
+import { paletteFor, chordScale, themeScale, voiceLead, type Progression } from './harmony.ts';
 import type { VoiceSpec } from './voice.ts';
 import { MELODY_RHYTHMS, MELODY_CONTOURS, rhythmCell } from './melody.ts';
 import { GROOVES, grooveLine, BASS_STEP } from './grooves.ts';
@@ -168,7 +168,7 @@ export type PatNote = {
 /** A pattern: one entry per row, null for a rest. */
 export type Rows = (PatNote[] | null)[];
 /** A theme's harmony: its progression, pad voicings and chord scales. */
-export type Harmony = { prog: Progression; voicing: number[][]; cs: number[][] };
+export type Harmony = { prog: Progression; voicing: number[][]; cs: number[][]; scale: number[] };
 /** A score event: a voice to start at sample `start`. */
 export type ScoreEvent = { start: number; order: number; spec: VoiceSpec; kick: boolean };
 /** A compiled score (see compileScore). */
@@ -301,10 +301,13 @@ export function compileScore(params: ParamsInput) {
     const prog = p.progression >= 0
       ? palette![p.progression % palette!.length]
       : palette![floorDiv(hash(seed, -1, theme) * palette!.length, 4294967296)];
+    // the theme's scale: the station's, or the nearest one its progression fits
+    const ts = themeScale(prog, scale);
     h = {
       prog,
       voicing: voiceLead(prog.chords, PAD_CENTER, 4),
-      cs: prog.chords.map(ch => chordScale(scale, ch.tones)),
+      cs: prog.chords.map(ch => chordScale(ts, ch.tones)),
+      scale: ts,
     };
     if (harmCache.size >= CACHE_LIMIT) harmCache.clear();
     harmCache.set(theme, h);
@@ -329,10 +332,10 @@ export function compileScore(params: ParamsInput) {
     return cs[idx - o * n] + 12 * o + (root % 12 > 6 ? -12 : 0); // roots nearest the tonic
   }
 
-  /** Semitones above the tonic of a scale degree (any integer). */
-  function semis(deg: number) {
+  /** Semitones above the tonic of a scale degree (any integer), in the station's scale or a theme's. */
+  function semis(deg: number, sc: number[] = scale) {
     const o = floorDiv(deg, L);
-    return scale[deg - o * L] + 12 * o;
+    return sc[deg - o * L] + 12 * o;
   }
 
   function context(step: number) {
@@ -611,7 +614,7 @@ export function compileScore(params: ParamsInput) {
       if (!n || n[0].kd === undefined || !n[0].s) continue;
       const pb = bassAt(pctx);
       if (pb === null) return x;
-      const px = base + snap(semis(n[0].kd), pctx.h!.prog.chords[pctx.chord].tones.map(t => t % 12));
+      const px = base + snap(semis(n[0].kd, pctx.h!.scale), pctx.h!.prog.chords[pctx.chord].tones.map(t => t % 12));
       if (px === base + x || pb === b || mod(px - pb, 12) !== iv) return x;
       return snap(x, pcs.filter(q => q !== mod(x, 12))); // parallel: move to another chord tone
     }
@@ -757,7 +760,7 @@ export function compileScore(params: ParamsInput) {
     if (note.kd !== undefined) {
       // a key-space melody note: strong notes on chord tones, others on the chord scale
       const pcs = note.s ? ch.tones.map(t => t % 12) : h.cs[k];
-      const x = base + snap(semis(note.kd), pcs);
+      const x = base + snap(semis(note.kd, h.scale), pcs);
       if (!note.s || c !== leadCh || !bassCh) return x;
       return base + counterpoint(c, ctx, x - base, pcs, base);
     }

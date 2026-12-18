@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PALETTES, HARMONIES, parseChord, parseProgression, chordScale, voiceLead, paletteFor } from '../src/harmony.ts';
+import { PALETTES, HARMONIES, parseChord, parseProgression, chordScale, voiceLead, paletteFor, themeScale, foreignTones } from '../src/harmony.ts';
+import { shuffleParams } from '../src/shuffle.ts';
 import { SCALES, resolveParams } from '../src/schema.ts';
 import { compileScore } from '../src/score.ts';
 import { PRESETS } from '../src/presets.ts';
@@ -57,3 +58,47 @@ test('the theory composer plays chord tones from the library on the downbeat', (
   }
 });
 
+
+test('a progression that leaves the station scale plays in the nearest scale it fits', () => {
+  const ts = (scale, prog) => themeScale(parseProgression(prog), SCALES[scale]).join(',');
+  // fits: the station keeps its own scale
+  assert.equal(ts('dorian', 'i7:2 IV7:2'), SCALES.dorian.join(','));
+  assert.equal(ts('minor', 'i bVI bIII bVII'), SCALES.minor.join(','));
+  // a minor-mode dominant's leading tone is free (harmonic minor, by chord)
+  assert.equal(ts('minor', 'i iv V i'), SCALES.minor.join(','));
+  // natural-minor progressions on a dorian station play in natural minor
+  assert.equal(ts('dorian', 'i bVI bIII bVII'), SCALES.minor.join(','));
+  // a borrowed bII asks for phrygian; a bVII in major for mixolydian
+  assert.equal(ts('minor', '!i bII i bII'), SCALES.phrygian.join(','));
+  assert.equal(ts('lydian', 'I bVII IV I'), SCALES.mixolydian.join(','));
+  // pentatonic stations keep their scale
+  assert.equal(ts('pentaMajor', 'I bVII IV I'), SCALES.pentaMajor.join(','));
+});
+
+test('shuffled stations rarely play outside the scale of their track', () => {
+  // Measured over the melodic parts of 40 shuffles: the share of note time
+  // outside the scale the track plays in. Before themeScale it was about 7%
+  // (dorian, lydian and mixolydian stations flipping a degree on every
+  // borrowed chord), with it about 2% (dominants in minor, mixtures no
+  // seven-note scale of the mode holds).
+  const mod = (a, n) => ((a % n) + n) % n;
+  let all = 0, out = 0;
+  for (let k = 1; k <= 40; k++) {
+    const sc = compileScore(shuffleParams(k * 7919));
+    const p = sc.params;
+    for (let s = 32 * 16; s < 48 * 16; s++) {
+      const ctx = sc.context(s);
+      const key = p.key + ctx.shift;
+      sc.cells(s).forEach((cell, c) => {
+        if (!cell || cell === 'off' || !['bass', 'lead', 'arp', 'pad'].includes(p.channels[c].role)) return;
+        for (const n of cell) {
+          const len = Math.min(n.len || 1, 16);
+          all += len;
+          if (!ctx.h.scale.includes(mod(n.midi - key, 12))) out += len;
+        }
+      });
+    }
+  }
+  assert.ok(out / all < 0.04, `${(100 * out / all).toFixed(1)}% of note time outside the track's scale`);
+  assert.equal(foreignTones(parseProgression('i bVI bIII bVII'), SCALES.dorian, true), 1); // the bVI's flat sixth
+});
