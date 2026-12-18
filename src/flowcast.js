@@ -111,6 +111,8 @@ export function createPlayer(opts = {}) {
     if (opts.stream === false || typeof Worker !== 'function') return null;
     try {
       const w = new Worker(url, { type: 'module' });
+      // the worker reports what rendering costs: { type: 'cost', msPerSecond }
+      w.onmessage = e => emit(e.data.type, e.data);
       w.postMessage({ type: 'init', params });
       return w;
     } catch { return null; }

@@ -322,11 +322,25 @@ worker and never block the real-time thread. The worklet copies samples by
 position, so the output is bit-identical to rendering in place.
 
 - **Start and jumps**: when the worklet has nothing at or ahead of the
-  playhead it asks the worker to seek; the worker lands far enough ahead
-  that its rebuild (timed on the device) finishes before the playhead
-  arrives.
-- **Station changes**: a rebuilding change is rendered from shortly ahead of
-  the playhead and spliced in with a 256-sample crossfade.
+  playhead it asks the worker to seek; the worker renders the jump at once,
+  landing far enough ahead that its rebuild (timed on the device) finishes
+  before the playhead arrives. A jump that still lands behind the playhead
+  (a throttled device) doubles a floor under that lead, up to 4 s, so it
+  cannot keep jumping forever.
+- **Station changes** (shuffle, genre, kit, a pasted station): the old
+  station keeps playing while the worker builds the new one in slices of a
+  few milliseconds (`Engine.prepare`, the same rebuild `render` does on a
+  jump, as a generator). The new station takes over at a position chosen
+  from how far the playhead moved during the last build; if the playhead
+  gets there first, the build starts again further ahead. The old station
+  is rendered a little past that position and the worklet crossfades into
+  the new one over 2048 samples (43 ms). Chunks carry a generation number,
+  so only the first chunk of a new station splices; the rest continue it.
+  A newer change replaces a build in progress; a knob moved meanwhile
+  reaches the old station at once and the new one when it takes over.
+- **Cost**: the worker times its steady rendering and reports it to the page
+  (`cost` events, `msPerSecond`); the demo's cost meter uses that instead
+  of rendering the station a second time on the main thread.
 - **Clock corrections**: the player takes the median of the last five
   anchors and corrects only past 25 ms; the worklet crossfades from the old
   position to the new one.

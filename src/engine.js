@@ -20,6 +20,14 @@ import { softclip } from './math.js';
 import { Reverb, SEGMENT } from './reverb.js';
 import { Bus, CHUNK, HISTORY, DRIVE } from './bus.js';
 
+// A sliced rebuild (prepare) yields after about this many 128-sample blocks
+// of work: a few milliseconds on a phone.
+const SLICE_BLOCKS = 32;
+
+function drain(steps) {
+  while (!steps.next().done);
+}
+
 export class Engine {
   constructor(params) {
     this.voices = [];
@@ -78,14 +86,38 @@ export class Engine {
    * forward silently, so the reverb holds exactly what it would hold.
    */
   rebuild(n) {
-    if (!this.score.reverb) return this._rebuild(n);
-    const start = (Math.floor(n / SEGMENT) - 1) * SEGMENT;
-    this._rebuild(start);
-    this.reverb.reset();
-    for (let pos = start; pos < n; pos += 128) this._mix(pos, Math.min(128, n - pos));
+    drain(this._rebuildSteps(n));
   }
 
-  _rebuild(n) {
+  /**
+   * The same reconstruction that render() does when it jumps to n, cut into
+   * slices: a generator that yields between pieces of work, so a caller can
+   * spread a rebuild over time (the render worker keeps the old station
+   * playing meanwhile). When it is done, render(.., n, ..) continues without
+   * a jump and gives exactly the samples a fresh engine would.
+   */
+  *prepare(n) {
+    if (this.score.bus) {
+      yield* this._rebuildBusSteps(n);
+      this.playhead = n;
+    } else {
+      yield* this._rebuildSteps(n);
+      this.playhead = n;
+    }
+  }
+
+  *_rebuildSteps(n) {
+    if (!this.score.reverb) { yield* this._rebuild(n); return; }
+    const start = (Math.floor(n / SEGMENT) - 1) * SEGMENT;
+    yield* this._rebuild(start);
+    this.reverb.reset();
+    for (let pos = start, k = 0; pos < n; pos += 128) {
+      this._mix(pos, Math.min(128, n - pos));
+      if (++k % SLICE_BLOCKS === 0) yield;
+    }
+  }
+
+  *_rebuild(n) {
     const score = this.score;
     this.voices = [];
     this.pending = [];
@@ -94,6 +126,8 @@ export class Engine {
     const events = [];
     let s = score.stepAt(n - score.lookback);
     for (; score.stepStart(s) < n; s++) score.events(s, events);
+    yield;
+    let work = 0;
     for (const e of events) {
       this._note(e);
       if (e.start >= n) {
@@ -103,6 +137,8 @@ export class Engine {
       const v = new Voice(e.spec, e.start, e.order);
       if (v.end <= n) continue;
       if (v.render(null, null, 0, n - e.start, false)) this.voices.push(v);
+      work += n - e.start;
+      if (work >= SLICE_BLOCKS * 128) { work = 0; yield; }
     }
     this.nextStep = s;
     this.cursor = n;
@@ -145,13 +181,20 @@ export class Engine {
   // Tune in at n: mix the bus's history silently, so its gains are exactly
   // what a long-time listener's are.
   _rebuildBus(n) {
+    drain(this._rebuildBusSteps(n));
+  }
+
+  *_rebuildBusSteps(n) {
     const k = Math.floor(n / CHUNK);
     const from = k - HISTORY;
-    this.rebuild(from * CHUNK);
+    yield* this._rebuildSteps(from * CHUNK);
     this.bus.reset();
     this.busMixed = from - 1;
     this.busDone = null;
-    for (let j = from; j < k; j++) this._processChunk(j, false);
+    for (let j = from; j < k; j++) {
+      this._processChunk(j, false);
+      if ((j - from + 1) % SLICE_BLOCKS === 0) yield;
+    }
   }
 
   // Mix chunks up to k + 1, then put chunk k through the bus into outL/outR.
