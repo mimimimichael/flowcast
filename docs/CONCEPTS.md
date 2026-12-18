@@ -84,7 +84,10 @@ An **Artist profile** is a named preset of the Artist knobs (for example
 restrained, live, wild), stored apart from presets and genres: a genre says
 what is played, a profile how it is played. Any genre combines with any
 profile. Profiles are append-only, like presets, because a share string
-refers to them by index. (Planned; not in the code yet.)
+refers to them by index. (Planned for the schema. Until then the demo
+offers three, steady, live and restless, that only set `drift`,
+`driftRate`, `swapRate` and `tempoDrift`; the share string stores those
+knobs, not a profile.)
 
 ## Glossary
 

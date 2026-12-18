@@ -204,6 +204,33 @@
   #channels output { display: inline-block; min-width: 3.2em; font-size: 10px; color: var(--ink-3); }
   #channels select { font: 400 12px/1.2 var(--sans); color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid rgba(0,0,0,.25); padding: 3px 0; }
 
+  /* ---- the Artist readout in the glass ---------------------------------------------------------- */
+  .readout.artist { font-size: 11px; gap: 4px 16px; }
+  .readout.artist b { font-weight: 400; color: var(--vfd); }
+  .readout .amber { color: #ffb45c; text-shadow: 0 0 6px rgba(255,180,92,.35); }
+  .touchrow { grid-template-columns: repeat(3, 1fr); }
+
+  /* ---- station groups and the band ------------------------------------------------------------- */
+  .ops { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .group .hint2 { font: 400 9.5px/1.45 var(--sans); color: var(--ink-3); text-shadow: 0 1px 0 rgba(255,255,255,.5); }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .deck .seg button { padding: 0 6px; display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 36px; }
+  .deck .seg button.on .led { background: var(--led); box-shadow: 0 0 4px 1px rgba(255,59,36,.85), 0 0 10px rgba(255,59,36,.4); }
+  .band8 { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+  .p { display: grid; gap: 10px; align-content: start; padding: 12px 14px 10px; border-radius: 3px;
+    background: linear-gradient(180deg, rgba(0,0,0,.035), rgba(255,255,255,.05));
+    box-shadow: inset 0 1px 0 rgba(0,0,0,.18), inset 0 0 0 1px rgba(0,0,0,.06), 0 1px 0 rgba(255,255,255,.75); }
+  .p.off .knob-row, .p.off .window { opacity: .38; }
+  .p .kn { grid-template-columns: 46px 1fr; }
+
+  /* ---- expert drawer ---------------------------------------------------------------------------- */
+  .expert-body { display: grid; gap: 18px; margin-top: 12px; }
+  .expert-body > .band { border-radius: 3px; }
+  .expert-row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .expert-row .hint { margin: 0; }
+  h2.sub { margin: 6px 0 0; font: 500 9px/1 var(--sans); letter-spacing: .34em; color: #3c3e41; text-shadow: 0 1px 0 rgba(255,255,255,.7); }
+  details.service > summary { font-size: 9.5px; padding: 12px 0; }
+
   /* ---- layout ------------------------------------------------------------------------------------ */
   .monitorgrid { display: grid; gap: 22px 34px; grid-template-columns: 1fr; position: relative; z-index: 1; }
   @media (min-width: 700px) {
@@ -215,6 +242,7 @@
     .deck, header.plate { padding-left: 14px; padding-right: 14px; } .smoke { padding: 16px; }
     .links { margin-left: 0; text-align: left; } .logo i { display: none; }
     .share { grid-template-columns: 1fr 1fr; } .share input { grid-column: 1 / -1; }
+    .band8 { grid-template-columns: 1fr 1fr; gap: 10px; } .p { padding: 10px 10px 9px; } .p .knob-row { display: none; }
     #dm-clock { height: 44px; }
   }
   @media (display-mode: standalone) { .install-hint { display: none; } }
@@ -244,12 +272,10 @@
         <canvas class="dm" id="dm-clock" data-cols="10"></canvas>
         <div id="clock">--:--:--.---</div>
         <canvas id="scope" width="900" height="96"></canvas>
-        <div class="readout">
-          <span>pos</span><span id="pos">-</span>
-          <span>clock</span><span id="sync">system clock (not synced)</span>
-          <span>cost</span><span id="cpu">-</span>
-          <span>size</span><span id="size">-</span>
-          <span>version</span><span id="version">dev (local)</span>
+        <div class="readout artist">
+          <span>now</span><span id="now">-</span>
+          <span>next</span><span id="next" class="amber">-</span>
+          <span>then</span><span id="then">-</span>
         </div>
         <div id="note"></div>
       </div>
@@ -258,7 +284,6 @@
           <button id="play" class="touch"><span class="led"></span>play</button>
           <button id="shuffle" class="touch" title="Roll a random station in any genre (a new link to share)"><span class="led"></span>shuffle</button>
           <button id="shuffleGenre" class="touch" title="Roll a random station in the current genre"><span class="led"></span>in genre</button>
-          <button id="reset" class="touch" title="Back to the station's default settings"><span class="led"></span>reset</button>
         </div>
         <label class="pick"><span class="lbl">genre</span><span class="dmsel"><canvas class="dm"></canvas><select id="preset" title="Genre or preset"></select></span></label>
         <label class="pick"><span class="lbl">kit</span><span class="dmsel"><canvas class="dm"></canvas><select id="kit" title="Kit: swaps the patches of every part set to patch 'kit'"></select></span></label>
@@ -268,27 +293,13 @@
 
   <div class="deck area">
     <section class="sec">
-      <h2>drum track <small>one kit, a pad per lane</small></h2>
-      <div id="drums"></div>
+      <h2>station <small>what it is · the Artist decides which sound and when</small></h2>
+      <div class="ops" id="ops"></div>
     </section>
     <section class="sec">
-      <h2>parts <small>a patch per musical job</small></h2>
-      <div id="parts" class="parts"></div>
+      <h2>band <small>the Artist picks and rides every part</small></h2>
+      <div id="band" class="band8"></div>
     </section>
-    <section class="sec">
-      <h2>station</h2>
-      <div class="groups" id="globals"></div>
-    </section>
-  </div>
-
-  <div class="band"><section class="smoke">
-    <div class="monitorgrid">
-      <div><div class="lbl">sequencer</div><div class="tracker-wrap" style="margin-top:10px"><pre id="tracker"></pre></div></div>
-      <div><div class="lbl">fingerprints · one per second, compare across devices</div><ul id="prints" style="margin-top:10px"></ul></div>
-    </div>
-  </section></div>
-
-  <div class="deck area" style="padding-top:18px">
     <section class="sec">
       <h2>station string <small>same string + same time = same sound, for everyone</small></h2>
       <div class="share">
@@ -298,10 +309,32 @@
       </div>
       <div class="hint install-hint">On iPad or iPhone: Share, then "Add to Home Screen" to keep flowcast as an app. If you hear nothing, check the volume; older iOS versions also need the silent switch off.</div>
     </section>
-    <section class="sec groove" style="padding-top:12px">
-      <details class="service">
-        <summary>service panel · all knobs</summary>
-        <div class="scroll"><table id="channels"></table></div>
+    <section class="sec">
+      <details class="service" id="expert">
+        <summary>expert · every knob, the sequencer, the engine</summary>
+        <div class="expert-body">
+          <div class="band"><section class="smoke">
+            <div class="monitorgrid">
+              <div>
+                <div class="lbl">engine</div>
+                <div class="readout">
+                  <span>pos</span><span id="pos">-</span>
+                  <span>clock</span><span id="sync">system clock (not synced)</span>
+                  <span>cost</span><span id="cpu">-</span>
+                  <span>size</span><span id="size">-</span>
+                  <span>version</span><span id="version">dev (local)</span>
+                </div>
+                <div class="lbl" style="margin-top:22px">sequencer</div><div class="tracker-wrap" style="margin-top:10px"><pre id="tracker"></pre></div>
+              </div>
+              <div><div class="lbl">fingerprints · one per second, compare across devices</div><ul id="prints" style="margin-top:10px"></ul></div>
+            </div>
+          </section></div>
+          <div class="expert-row"><button id="reset" title="Back to the station's default settings">reset station</button><span class="hint">Every knob of the station and of each part. Changes here are part of the station string like any other.</span></div>
+          <h2 class="sub">station knobs</h2>
+          <div class="groups" id="globals"></div>
+          <h2 class="sub">parts</h2>
+          <div class="scroll"><table id="channels"></table></div>
+        </div>
       </details>
     </section>
   </div>
@@ -450,6 +483,7 @@ function apply(rebuild = false) {
   dmSelect($('preset'));
   dmSelect($('kit'));
   lastStep = null;
+  lastBar = null;
   // while playing, the render worker reports the cost; otherwise the meter
   // renders on the main thread: only for a new station, and briefly
   if (rebuild && !workerCost) { clearTimeout(benchTimer); benchTimer = setTimeout(bench, 1500); }
@@ -512,6 +546,43 @@ function tracker(step) {
   $('tracker').innerHTML = lines.join('\n');
 }
 let lastClock = '';
+let lastBar = null;
+
+// ---- what the Artist does now and next ----------------------------------------
+// Read from the score's decisions (pure functions of the grid), so the
+// readout looks ahead without listening to anything.
+const KINDS = ['groove', 'breakdown', 'drop'];
+const phaseOf = ctx => ctx.q >= 0 ? 'build' : KINDS[ctx.kind];
+const bpmAt = step => Math.round(SR * 15 / score.spsAt(step));
+const keyAt = ctx => `${KEYS[((score.params.key + ctx.shift) % 12 + 12) % 12]} ${score.params.scale}`;
+const bars = n => `${n} bar${n === 1 ? '' : 's'}`;
+function artistReadout(step) {
+  const p = score.params, ctx = score.context(step), bar = Math.floor(step / 16);
+  const tracked = p.conduct > 0 && p.plan && p.arrange > 0;
+  const unit = tracked ? 'track' : 'theme';
+  const arc = score.arcLen && p.conduct > 0 ? ` · arc ${Math.floor(ctx.section / score.arcLen) % (tracked ? 2 : 1e9) + 1}` : '';
+  $('now').innerHTML = `<b>${unit} ${ctx.theme + 1}</b>${arc} · <b>${phaseOf(ctx)}</b> · ${keyAt(ctx)} · ${bpmAt(step)} bpm`;
+  // next: the next change of phase, and the drop behind a build
+  const now = phaseOf(score.context(bar * 16 + 15));
+  let next = '';
+  for (let b = bar + 1, seen = now; b < bar + 257; b++) {
+    const ph = phaseOf(score.context(b * 16 + 15));
+    if (ph === seen) continue;
+    next += `${next ? ' · ' : ''}${ph} in ${bars(b - bar)}`;
+    if (ph !== 'build' || next.includes(' · ')) break;
+    seen = ph;
+  }
+  $('next').textContent = p.arrange > 0 ? next || 'the same for a long while' : 'no arrangement: one groove throughout';
+  // then: the next track (or theme)
+  let then = 'no new ' + unit + ' ahead';
+  for (let b = bar + 1; b < bar + 1025; b++) {
+    const c = score.context(b * 16);
+    if (c.theme === ctx.theme) continue;
+    then = `${unit} ${c.theme + 1} in ${bars(b - bar)} · ${keyAt(c)} · ${bpmAt(b * 16)} bpm`;
+    break;
+  }
+  $('then').textContent = then;
+}
 function tick() {
   const now = player.clock.now();
   const t = new Date(now).toISOString();
@@ -525,6 +596,8 @@ function tick() {
     $('pos').textContent = `theme ${c.theme} · sect ${c.section} · bar ${c.barInSection + 1}/${score.params.sectionBars} · ` +
       `pat ${String.fromCharCode(65 + c.letter)} · row ${String(c.row).padStart(2, '0')} · chord ${c.chord + 1}`;
     tracker(step);
+    const bar = Math.floor(step / 16);
+    if (bar !== lastBar) { lastBar = bar; artistReadout(step); }
   }
   requestAnimationFrame(tick);
 }
@@ -677,8 +750,6 @@ function readControl(def, el) {
 // ---- drum track and parts ---------------------------------------------------
 const DRUM_ROLES = { kick: 1, snare: 1, clap: 1, hat: 1, ohat: 1, perc: 1 };
 const PAD_NAMES = { kick: 'kick', snare: 'snare', clap: 'clap', hat: 'closed hat', ohat: 'open hat', perc: 'perc' };
-const MACROS = [['bright', 'Tone'], ['motion', 'Motion'], ['grit', 'Grit'], ['wet', 'Space']];
-const ROLE_COLORS = { bass: 'var(--red)', lead: 'var(--orange)', arp: 'var(--yellow)', pad: '#4f7fb8' };
 const KNOB = Object.fromEntries(CHANNEL_KNOBS.map(d => [d[0], d]));
 // A patch picker: the categories that suit the role first, then the rest.
 function patchSelect(c, i) {
@@ -693,38 +764,100 @@ function knob(name, label, c, i) {
   const [, lo, hi, div] = KNOB[name];
   return `<label class="kn"><input type="range" data-ch="${i}" data-name="${name}" min="${lo}" max="${hi}" step="${1 / div}" value="${c[name]}"><span class="kl">${label}</span></label>`;
 }
-function renderTracks() {
-  let drums = '';
-  let parts = '';
-  params.channels.forEach((c, i) => {
-    if (DRUM_ROLES[c.role]) {
-      drums += `<div class="strip ${c.on ? '' : 'off'}"><div class="head"><input type="checkbox" data-on="${i}" ${c.on ? 'checked' : ''} aria-label="on">${PAD_NAMES[c.role]}</div>` +
-        `${patchSelect(c, i)}${control(KNOB.rhythm, c.rhythm, `data-ch="${i}" data-name="rhythm" aria-label="rhythm"`)}` +
-        `<div class="knob-row">${knob('level', 'Level', c, i)}${knob('bright', 'Tone', c, i)}${knob('wet', 'Space', c, i)}</div></div>`;
-    } else {
-      parts += `<div class="part ${c.on ? '' : 'off'}"><div class="head"><input type="checkbox" data-on="${i}" ${c.on ? 'checked' : ''} aria-label="on">part ${i + 1} <em>${c.role}</em>` +
-        `<span class="tag" style="background:${ROLE_COLORS[c.role] || 'var(--ink-dim)'}"></span></div>` +
-        patchSelect(c, i) + `<div class="knob-row">${knob('level', 'Level', c, i)}${MACROS.map(([n, l]) => knob(n, l, c, i)).join('')}</div></div>`;
-    }
+// The band: one strip per part with the Artist's current patch, level and tone.
+// Everything else a part has lives in the expert table.
+function renderBand() {
+  const strips = params.channels.map((c, i) => {
+    const name = DRUM_ROLES[c.role] ? PAD_NAMES[c.role] : c.role;
+    return `<div class="p ${c.on ? '' : 'off'}"><div class="head">${name}<em>part ${i + 1}</em></div>` +
+      patchSelect(c, i) + `<div class="knob-row">${knob('level', 'Level', c, i)}${knob('bright', 'Tone', c, i)}</div></div>`;
   });
-  $('drums').innerHTML = drums || '<div class="hint">no drums in this station</div>';
-  $('parts').innerHTML = parts;
-  for (const root of [$('drums'), $('parts')]) {
-    root.querySelectorAll('[data-patch]').forEach(el => {
-      el.onchange = () => { params = setPatch(params, +el.dataset.patch, el.value); apply(true); renderControls(); };
-    });
-    root.querySelectorAll('[data-on]').forEach(el => {
-      el.onchange = () => { params.channels[el.dataset.on].on = el.checked; apply(true); renderControls(); };
-    });
-    root.querySelectorAll('[data-name]').forEach(el => {
-      el.oninput = () => {
-        const def = KNOB[el.dataset.name];
-        params.channels[el.dataset.ch][def[0]] = readControl(def, el);
-        apply(def[0] === 'rhythm');
-      };
-    });
-    faders(root);
+  const root = $('band');
+  root.innerHTML = strips.join('');
+  root.querySelectorAll('[data-patch]').forEach(el => {
+    el.onchange = () => { params = setPatch(params, +el.dataset.patch, el.value); apply(true); renderControls(); };
+  });
+  root.querySelectorAll('[data-name]').forEach(el => {
+    el.oninput = () => {
+      const def = KNOB[el.dataset.name];
+      params.channels[el.dataset.ch][def[0]] = readControl(def, el);
+      apply();
+    };
+  });
+  faders(root);
+}
+
+// The main view's station: four jobs. Every knob also stays in the expert panel.
+const OPS = [
+  ['station', ['bpm', 'key', 'scale', 'swing'], 'Home values: the Artist moves key and tempo per track.'],
+  ['artist', [], 'How much the Artist changes over time. The single knobs are in expert.'],
+  ['mix', ['master', 'space', 'duck'], 'Mixing stays yours. The Artist never touches these.'],
+];
+// Artist profiles: named settings of the drift knobs (demo only until profiles
+// are in the schema). "live" is the station default.
+const PROFILES = [
+  ['steady', { drift: 0.25, driftRate: 0.5, swapRate: 0.2, tempoDrift: 0.1 }],
+  ['live', { drift: DEFAULT_PARAMS.drift, driftRate: DEFAULT_PARAMS.driftRate, swapRate: DEFAULT_PARAMS.swapRate, tempoDrift: DEFAULT_PARAMS.tempoDrift }],
+  ['restless', { drift: 0.9, driftRate: 1.5, swapRate: 0.85, tempoDrift: 0.8 }],
+];
+const profileOf = () => {
+  for (const [name, set] of PROFILES) {
+    if (Object.entries(set).every(([k, v]) => Math.abs(v - params[k]) < 0.03)) return name; // within a knob step
   }
+  return null;
+};
+function knobHtml(k) {
+  const def = GLOBAL_KNOBS[k], name = def[0], label = KNOB_LABELS[name] || name;
+  const html = control(def, params[name], `data-g="${k}"`);
+  return html.startsWith('<input type="range"')
+    ? ['kn', `<label class="kn" title="${KNOB_TITLES[name] || name}">${html}<span class="kl">${label}</span></label>`]
+    : ['sel', `<label class="sel"><span class="kl">${label}</span>${html}</label>`];
+}
+function renderOps() {
+  const idx = n => GLOBAL_KNOBS.findIndex(d => d[0] === n);
+  const prof = profileOf();
+  $('ops').innerHTML = OPS.map(([title, names, hint]) => {
+    const sels = [], knobs = [];
+    if (title === 'station') sels.push(`<label class="sel"><span class="kl">seed</span><input type="text" data-seed value="${params.seed.replace(/"/g, '&quot;')}" spellcheck="false" autocapitalize="off"></label>`);
+    for (const n of names) { const [kind, html] = knobHtml(idx(n)); (kind === 'kn' ? knobs : sels).push(html); }
+    const extra = title === 'artist'
+      ? `<div class="sel"><span class="kl">moves</span><div class="seg">${PROFILES.map(([n]) => `<button data-profile="${n}" class="${n === prof ? 'on' : ''}"><span class="led"></span>${n}</button>`).join('')}</div></div>`
+      : '';
+    return `<div class="group"><h3>${title}</h3>${sels.length ? `<div class="sels">${sels.join('')}</div>` : ''}${extra}<div class="knob-row">${knobs.join('')}</div><div class="hint2">${prof || title !== 'artist' ? hint : 'Your own mix of the Artist knobs (see expert).'}</div></div>`;
+  }).join('');
+  const root = $('ops');
+  root.querySelector('[data-seed]').oninput = e => { params.seed = e.target.value; apply(true); };
+  root.querySelectorAll('[data-profile]').forEach(el => {
+    el.onclick = () => {
+      Object.assign(params, PROFILES.find(([n]) => n === el.dataset.profile)[1]);
+      apply(true);
+      renderControls();
+    };
+  });
+  bindGlobals(root);
+}
+// A station knob shows up twice (main view and expert): keep both in step.
+function bindGlobals(root) {
+  root.querySelectorAll('[data-g]').forEach(el => {
+    const def = GLOBAL_KNOBS[el.dataset.g];
+    el.oninput = () => {
+      if (def[0] === 'kit') { params = setKit(params, readControl(def, el)); apply(true); renderControls(); return; }
+      params[def[0]] = readControl(def, el);
+      if (el.nextElementSibling) el.nextElementSibling.textContent = params[def[0]];
+      apply(true);
+      document.querySelectorAll(`[data-g="${el.dataset.g}"]`).forEach(o => {
+        if (o === el) return;
+        if (o.type === 'checkbox') o.checked = el.checked; else o.value = el.value;
+        if (o.type === 'range') {
+          o.style.setProperty('--p', (+o.value - +o.min) / ((+o.max - +o.min) || 1));
+          if (o.nextElementSibling && o.nextElementSibling.tagName === 'OUTPUT') o.nextElementSibling.textContent = o.value;
+        }
+        if (o.tagName === 'SELECT') dmSelect(o);
+      });
+      if (['drift', 'driftRate', 'swapRate', 'tempoDrift'].includes(def[0])) renderOps();
+    };
+  });
+  faders(root);
 }
 
 // Station knobs by job. Anything not listed (new knobs) lands in its family by
@@ -753,12 +886,12 @@ function globalGroups() {
 }
 
 function renderControls() {
-  renderTracks();
+  renderBand();
+  renderOps();
   const gl = $('globals');
   // The first group is the drift field: in front, it is what makes a station move.
-  gl.innerHTML = globalGroups().map(([title, ks], gi) => {
+  gl.innerHTML = globalGroups().map(([title, ks]) => {
     const sels = [], knobs = [];
-    if (gi === 1) sels.push(`<label class="sel"><span class="kl">seed</span><input type="text" id="seed" value="${params.seed.replace(/"/g, '&quot;')}" spellcheck="false" autocapitalize="off"></label>`);
     for (const k of ks) {
       const def = GLOBAL_KNOBS[k], name = def[0], label = KNOB_LABELS[name] || name;
       const html = control(def, params[name], `data-g="${k}"`);
@@ -767,17 +900,7 @@ function renderControls() {
     }
     return `<div class="group"><h3>${title}</h3><div class="knob-row">${knobs.join('')}</div>${sels.length ? `<div class="sels">${sels.join('')}</div>` : ''}</div>`;
   }).join('');
-  $('seed').oninput = e => { params.seed = e.target.value; apply(true); };
-  gl.querySelectorAll('[data-g]').forEach(el => {
-    const def = GLOBAL_KNOBS[el.dataset.g];
-    el.oninput = () => {
-      if (def[0] === 'kit') { params = setKit(params, readControl(def, el)); apply(true); renderControls(); return; }
-      params[def[0]] = readControl(def, el);
-      if (el.nextElementSibling) el.nextElementSibling.textContent = params[def[0]];
-      apply(true);
-    };
-  });
-  faders(gl);
+  bindGlobals(gl);
 
   const t = $('channels');
   let html = `<tr><th></th>${params.channels.map((c, i) => `<th>part ${i + 1}</th>`).join('')}</tr>`;
