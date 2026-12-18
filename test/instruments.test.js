@@ -3,7 +3,7 @@ import { CATALOGUE, PADS, CATEGORIES, TAGS, ROLE_CATEGORIES, patchesIn } from '.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { renderRange, sha256, firstDiff } from './helpers.js';
+import { renderRange, sha256, firstDiff, SLOW } from './helpers.js';
 import { SYNTH } from './fixtures.js';
 import { SR } from '../src/constants.js';
 import { PRESETS } from '../src/presets.js';
@@ -16,7 +16,7 @@ const N0 = 987_654_321 * 1000 + 4242;
 const KNOBS = new Set(CHANNEL_KNOBS.map(d => d[0]));
 const hashOf = (p, frames = SR / 2) => { const r = renderRange(p, N0, frames); return sha256(r.L, r.R); };
 
-test('late joiners match with every synthesis feature switched on', () => {
+test('late joiners match with every synthesis feature switched on', SLOW, () => {
   const total = 5 * SR;
   const ref = renderRange(SYNTH, N0, total);
   for (const joinAfter of [1, 4111, SR + 333, 3 * SR + 5]) {
@@ -131,7 +131,7 @@ test('docs/SOUNDS.md is up to date (npm run docs:sounds)', async () => {
   assert.equal(readFileSync(new URL('../docs/SOUNDS.md', import.meta.url), 'utf8'), SOUNDS_MD);
 });
 
-test('late joiners match on the physical, modal, drawbar and formant engines', () => {
+test('late joiners match on the physical, modal, drawbar and formant engines', SLOW, () => {
   const p = resolveParams({ seed: 'engines', bpm: 150, channels: [
     { role: 'arp', patch: 'nylon guitar', pulses: 8, density: 0.3 }, { role: 'lead', patch: 'vibraphone', pulses: 5, gate: 3 },
     { role: 'pad', patch: 'tonewheel jazz', pulses: 3, gate: 4 }, { role: 'pad', patch: 'choir aah', gate: 16 },

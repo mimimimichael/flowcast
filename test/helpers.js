@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto';
 import { Engine } from '../src/engine.js';
 
+// Test options for the expensive render checks: `npm test` sets
+// FLOWCAST_FAST and skips them for a quick local loop; `npm run test:full`
+// and CI run everything.
+export const SLOW = process.env.FLOWCAST_FAST ? { skip: 'slow, runs in npm run test:full and CI' } : {};
+
 /** Render [n0, n0 + frames) with the given block size(s). */
 export function renderRange(params, n0, frames, blocks = [128]) {
   const engine = new Engine(params);

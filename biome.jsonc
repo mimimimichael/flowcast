@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": { "includes": ["src/**", "scripts/**", "test/**", "demo/**/*.js"] },
+  // Lint only. The code keeps its dense hand-formatted style on purpose.
+  "formatter": { "enabled": false },
+  "assist": { "enabled": false },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "style": {
+        // string concatenation is fine and often shorter
+        "useTemplate": "off"
+      },
+      "suspicious": {
+        // DSP constants are exact on purpose: changing them changes the sound
+        "noApproximativeNumericConstant": "off",
+        // (cache[k] ||= new Set()).add(x) is an idiom used throughout
+        "noAssignInExpressions": "off"
+      },
+      "complexity": {
+        // (0, eval) and tight DSP loops use the comma operator on purpose
+        "noCommaOperator": "off",
+        // ternary clamps keep -0 and avoid calls in the audio loop
+        "useMathMinMax": "off"
+      }
+    }
+  }
+}

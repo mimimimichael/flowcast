@@ -1,4 +1,4 @@
-// Cross-runtime determinism check in a real browser (Chromium via Playwright).
+// Cross-runtime determinism check in real browsers (via Playwright).
 //
 // Renders the same song window three ways and requires bit-identical output:
 //   1. Node (reference)
@@ -6,7 +6,11 @@
 //   3. the AudioWorklet inside an OfflineAudioContext (the real audio path),
 //      once from src/ and once from the built single-file bundle in dist/
 //
+// Runs in every browser engine listed in BROWSERS (default: chromium).
+// WebKit is the engine behind Safari on iPhone and iPad.
+//
 //   npm run build && npm run test:browser
+//   BROWSERS=chromium,webkit,firefox npm run test:browser
 
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
@@ -17,7 +21,8 @@ import { PRESETS } from '../src/presets.js';
 import { SYNTH } from './fixtures.js';
 import { SR } from '../src/constants.js';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
+const playwright = createRequire(import.meta.url)('playwright');
+const BROWSERS = (process.env.BROWSERS || 'chromium').split(',').map(s => s.trim()).filter(Boolean);
 const PORT = 8765;
 const N0 = 1_234_567_891 * 1000 + 12345;
 const FRAMES = 3 * SR;
@@ -26,8 +31,32 @@ const server = spawn(process.execPath, ['scripts/serve.js', String(PORT)], { std
 await new Promise(r => server.stdout.once('data', r));
 
 let failed = false;
-const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const dist = existsSync('dist/flowcast-worklet.js');
+if (!dist) console.log('dist/ not built, skipping bundle check (run npm run build)');
+
+// Node is the reference: render each case once.
+// The worklet gets resolved params, as createPlayer sends them.
+const cases = [['default', DEFAULT_PARAMS], ['synth', resolveParams(SYNTH)], ['trance', resolveParams(PRESETS.find(p => p.name === 'trance'))]]
+  .map(([name, params]) => { const ref = renderRange(params, N0, FRAMES); return { name, params, want: sha256(ref.L, ref.R) }; });
+
 try {
+  for (const engine of BROWSERS) {
+    const type = playwright[engine];
+    if (!type) throw new Error(`unknown browser engine "${engine}"`);
+    const browser = await type.launch(engine === 'chromium' ? { args: ['--autoplay-policy=no-user-gesture-required'] } : {});
+    try {
+      failed = (await checkBrowser(engine, browser)) || failed;
+    } finally {
+      await browser.close();
+    }
+  }
+} finally {
+  server.kill();
+}
+process.exit(failed ? 1 : 0);
+
+async function checkBrowser(engine, browser) {
+  let failed = false;
   const page = await browser.newPage();
   page.on('console', m => console.log('[page]', m.text()));
   await page.goto(`http://localhost:${PORT}/test/blank.html`);
@@ -45,6 +74,7 @@ try {
     const e = new Engine(params);
     const L = new Float32Array(FRAMES), R = new Float32Array(FRAMES);
     for (let i = 0; i < FRAMES; i += 128) e.render(L.subarray(i, i + 128), R.subarray(i, i + 128), N0 + i, 128);
+    // biome-ignore lint/security/noGlobalEval: the hash helper is shipped into the page as source text
     return (0, eval)(hashInPage)(L, R);
   }, { N0, FRAMES, hashInPage, params });
 
@@ -58,27 +88,20 @@ try {
     });
     node.connect(ctx.destination);
     const buf = await ctx.startRendering();
+    // biome-ignore lint/security/noGlobalEval: the hash helper is shipped into the page as source text
     return (0, eval)(hashInPage)(buf.getChannelData(0), buf.getChannelData(1));
   }, { N0, FRAMES, hashInPage, moduleUrl, params });
 
-  // The worklet gets resolved params, as createPlayer sends them.
-  const cases = [['default', DEFAULT_PARAMS], ['synth', resolveParams(SYNTH)], ['trance', resolveParams(PRESETS.find(p => p.name === 'trance'))]];
-  const dist = existsSync('dist/flowcast-worklet.js');
-  if (!dist) console.log('dist/ not built, skipping bundle check (run npm run build)');
-  for (const [name, params] of cases) {
-    const ref = renderRange(params, N0, FRAMES);
-    const want = sha256(ref.L, ref.R);
+  console.log(`== ${engine} ${browser.version()}`);
+  for (const { name, params, want } of cases) {
     console.log(`${name}\n  node                      ${want}`);
-    const results = [['chromium main thread', await mainThread(params)], ['chromium worklet (src)', await viaWorklet('/src/worklet.js', params)]];
-    if (dist) results.push(['chromium worklet (dist)', await viaWorklet('/dist/flowcast-worklet.js', params)]);
+    const results = [[`${engine} main thread`, await mainThread(params)], [`${engine} worklet (src)`, await viaWorklet('/src/worklet.js', params)]];
+    if (dist) results.push([`${engine} worklet (dist)`, await viaWorklet('/dist/flowcast-worklet.js', params)]);
     for (const [label, got] of results) {
       const ok = got === want;
       failed ||= !ok;
       console.log(`  ${label.padEnd(25)} ${got} ${ok ? 'OK' : 'MISMATCH'}`);
     }
   }
-} finally {
-  await browser.close();
-  server.kill();
+  return failed;
 }
-process.exit(failed ? 1 : 0);

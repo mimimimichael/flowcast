@@ -17,7 +17,7 @@ import { writeFileSync } from 'node:fs';
 import { Engine } from '../src/engine.js';
 import { compileScore } from '../src/score.js';
 import { PRESETS } from '../src/presets.js';
-import { KITS, KIT_NAMES } from '../src/patches.js';
+import { KITS } from '../src/patches.js';
 import { ROLE_CATEGORIES, patchesIn } from '../src/library.js';
 import { resolveParams, setPatch } from '../src/schema.js';
 import { SR } from '../src/constants.js';
@@ -112,7 +112,7 @@ for (const role in ROLE_CATEGORIES) {
     for (const gate of gates) {
       let d = 0, a = 0;
       for (const [solo, ch] of contexts) {
-        let q = setPatch(solo, ch, name);
+        const q = setPatch(solo, ch, name);
         if (gate) q.channels[ch].gate = gate;
         const r = measure(q);
         d += r.db / contexts.length;

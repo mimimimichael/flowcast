@@ -67,7 +67,7 @@ export function scoreMetrics(params, arcs = 3, from = 2) {
         }
       });
       const now = [];
-      sounding = sounding.map((list, k) => list.filter(n => n.end > s));
+      sounding = sounding.map(list => list.filter(n => n.end > s));
       sounding.forEach((list, k) => { for (const n of list) now.push([k, n.midi]); });
       if (now.length) melSteps++;
       const out = m => pcs && !pcs.includes(((m % 12) + 12) % 12);
@@ -80,7 +80,7 @@ export function scoreMetrics(params, arcs = 3, from = 2) {
       if (i === 0) { keys.push(ctx.shift); tempos.push(sc.spsAt(s)); }
     }
     masks.push(off.map(o => (o < STEPS_PER_BAR / 2 ? 1 : 0)).join(''));
-    line.forEach((x, k) => sig[k].push(x.join(',')));
+    line.forEach((x, k) => { sig[k].push(x.join(',')); });
   }
   let points = 0, off4 = 0, off8 = 0;
   for (let b = 1; b < bars; b++) {

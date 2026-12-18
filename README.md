@@ -127,11 +127,13 @@ See [docs/ENGINE.md](docs/ENGINE.md). In short:
 
 | command | what it does |
 | --- | --- |
-| `npm test` | unit and determinism tests, including a cross-engine check in QuickJS |
-| `npm run test:browser` | Node vs. Chromium main thread vs. Chromium AudioWorklet, bit-exact |
+| `npm test` | fast unit and determinism tests (about 15 s); skips the slow render checks |
+| `npm run test:full` | every test, including the QuickJS cross-engine check and per-preset renders (CI runs this) |
+| `npm run lint` | Biome lint (lint only, no formatter) |
+| `npm run test:browser` | Node vs. browser main thread vs. AudioWorklet, bit-exact; `BROWSERS=chromium,webkit,firefox` picks the engines (CI runs all three) |
 | `npm run test:live` | two browser instances tune in to the demo and compare fingerprints |
 | `npm run test:embed` | the `<flowcast-player>` embed in Chromium: lazy loading, playback, controls, teardown |
-| `npm run build` | minified bundles in `dist/` (engine and embed), with a size report |
+| `npm run build` | minified bundles in `dist/` (engine and embed), with a size report; fails over the gzip budget |
 | `npm run serve` | dev server with a `/time` endpoint |
 | `npm run render` | offline render to WAV (optionally of a parameter string) |
 | `npm run site` | assemble the GitHub Pages site in `_site/` (after `build`) |

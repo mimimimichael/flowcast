@@ -252,7 +252,7 @@ export class FlowcastPlayer extends (typeof HTMLElement === 'undefined' ? class 
     ui.mute.setAttribute('aria-pressed', String(this.muted));
     ui.vol.value = String(this.volume);
     const g = this.getAttribute('genre');
-    ui.label.textContent = this.getAttribute('label') || (g && g.toLowerCase()) || 'flowcast';
+    ui.label.textContent = this.getAttribute('label') || g?.toLowerCase() || 'flowcast';
   }
 }
 

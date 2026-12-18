@@ -151,7 +151,7 @@ if (typeof registerProcessor === 'function') {
       if (this.seekAt !== null && m.start + m.L.length > this.seekAt - SEEK_LEAD) this.seekAt = null;
     }
 
-    process(inputs, outputs) {
+    process(_inputs, outputs) {
       const out = outputs[0];
       if (this.frameOffset === null) return true;
       const L = out[0], R = out[1] || null;

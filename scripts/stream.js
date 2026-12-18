@@ -29,7 +29,7 @@ const WORKLET = new URL('../src/worklet.js', import.meta.url).href;
 // the worklet side: AudioWorkletProcessor stand-ins on this thread
 let Processor = null;
 globalThis.AudioWorkletProcessor = class { constructor() { this.port = { postMessage() {}, onmessage: null }; } };
-globalThis.registerProcessor = (name, cls) => { Processor = cls; };
+globalThis.registerProcessor = (_name, cls) => { Processor = cls; };
 globalThis.currentFrame = 0;
 await import(WORKLET);
 
