@@ -238,8 +238,8 @@ export const PATCHES: Record<string, Patch> = {
   // ---- ensembles and voices -------------------------------------------------------
   'string ensemble': { wave: 'bowed', model: 2, tone: 0.45, ...env(0.3, 1, 0.85, 0.8), filter: 'off', vibDepth: 0.08, vibRate: 5.2, vibDelay: 0.35, gain: 0.37 },
   'synth strings': { wave: 'pulse', pw: 0.3, pwmDepth: 0.2, pwmRate: 0.8, unison: 4, spread: 14, ...env(0.25, 1, 0.8, 0.7), filter: 'lp', cutoff: 2600, reso: 0.1, gain: 0.25 },
-  'brass section': { wave: 'saw', unison: 3, spread: 8, ...env(0.06, 0.4, 0.8, 0.2), filter: 'lp', cutoff: 600, reso: 0.1, envMod: 2.5, gain: 0.64 },
-  'horn stab': { wave: 'saw', unison: 3, spread: 10, ...env(0.01, 0.25, 0.3, 0.1), filter: 'lp', cutoff: 500, reso: 0.15, envMod: 3, gain: 1.53 },
+  'brass section': { wave: 'brass', model: 2, tone: 0.55, ...env(0.04, 0.4, 0.8, 0.2), filter: 'off', vibDepth: 0.05, vibRate: 5, vibDelay: 0.3, gain: 0.35 },
+  'horn stab': { wave: 'brass', model: 2, tone: 0.8, ...env(0.01, 0.25, 0.3, 0.1), filter: 'off', gain: 0.56 },
   'choir aah': { wave: 'saw', unison: 4, spread: 14, ...env(0.4, 1, 0.9, 1), filter: 'formant', tone: 0, reso: 0.4, vibDepth: 0.08, vibRate: 5, gain: 1.27 },
   'choir ooh': { wave: 'saw', unison: 4, spread: 12, ...env(0.5, 1, 0.9, 1.2), filter: 'formant', tone: 1, reso: 0.5, vibDepth: 0.08, vibRate: 4.5, gain: 1.22 },
   'vox lead': { wave: 'saw', unison: 2, spread: 6, ...env(0.02, 0.4, 0.8, 0.2), filter: 'formant', tone: 0.25, reso: 0.5, wobble: 3, wobbleSteps: 16, vibDepth: 0.2, vibRate: 5.5, vibDelay: 0.15, gain: 2.21 },
@@ -263,6 +263,9 @@ export const PATCHES: Record<string, Patch> = {
   'violin': { wave: 'bowed', model: 0, tone: 0.55, ...env(0.08, 1, 0.9, 0.3), filter: 'off', vibDepth: 0.15, vibRate: 5.5, vibDelay: 0.25, gain: 0.35 },
   'cello': { wave: 'bowed', model: 1, tone: 0.4, ...env(0.12, 1, 0.9, 0.4), filter: 'off', vibDepth: 0.12, vibRate: 5, vibDelay: 0.3, gain: 0.39 },
   'low strings': { wave: 'bowed', model: 3, tone: 0.35, ...env(0.35, 1, 0.85, 1), filter: 'off', vibDepth: 0.06, vibRate: 4.8, vibDelay: 0.4, gain: 0.39 },
+  'trumpet': { wave: 'brass', model: 0, tone: 0.6, ...env(0.03, 0.5, 0.8, 0.15), filter: 'off', vibDepth: 0.1, vibRate: 5.5, vibDelay: 0.3, gain: 0.45 },
+  'trombone': { wave: 'brass', model: 1, tone: 0.5, ...env(0.05, 0.5, 0.8, 0.2), filter: 'off', vibDepth: 0.08, vibRate: 5, vibDelay: 0.35, glideTime: 0.08, gain: 0.37 },
+  'muted trumpet': { wave: 'brass', model: 3, tone: 0.45, ...env(0.03, 0.5, 0.75, 0.15), filter: 'off', vibDepth: 0.08, vibRate: 5.5, vibDelay: 0.3, gain: 0.41 },
   'stage piano': { wave: 'tine', model: 0, tone: 0.75, ...env(0.001, 2, 0.3, 0.3), filter: 'off', drive: 0.15, gain: 0.73 },
 };
 

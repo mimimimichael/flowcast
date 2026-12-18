@@ -242,6 +242,9 @@ const T: Record<string, string> = {
   'violin': 'orchestral timeless | warm bright | pristine | organic downtempo | melody',
   'cello': 'orchestral timeless | warm dark | pristine | organic downtempo | melody',
   'low strings': 'orchestral timeless | warm dark | pristine | downtempo organic | chords texture',
+  'trumpet': 'orchestral timeless | bright metallic | pristine | organic house | melody',
+  'trombone': 'orchestral timeless | warm | pristine | organic house | melody',
+  'muted trumpet': 'orchestral timeless | dark hollow | pristine | downtempo organic | melody',
   'stage piano': 'acoustic 70s | warm bright | saturated | downtempo house organic | chords melody',
 };
 

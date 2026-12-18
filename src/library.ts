@@ -81,6 +81,7 @@ const C = {
   'wind': 'fx organic swelling', 'crystal pad': 'pads bright swelling', 'sweep pad': 'fx dark swelling',
   'clarinet': 'leads organic warm', 'pan pipe': 'leads organic clean', 'stage piano': 'keys warm 70s',
   'violin': 'leads organic warm', 'cello': 'leads organic dark', 'low strings': 'ensembles warm dark swelling',
+  'trumpet': 'leads bright organic', 'trombone': 'leads warm organic', 'muted trumpet': 'leads dark organic',
 };
 
 /** { category, tags } of a patch. */
