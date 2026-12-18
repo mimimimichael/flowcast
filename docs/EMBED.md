@@ -55,8 +55,8 @@ Then optionally:
 
 | attribute | example | what |
 | --- | --- | --- |
-| `seed` | `seed="my site"` | another seed: same style and sound, different song |
-| `kit` | `kit="sid chip"` | swap the instruments for another kit |
+| `seed` | `seed="my site"` | another seed: same genre and patches, different song |
+| `kit` | `kit="sid chip"` | swap the patches for another kit |
 
 Changing any of these while playing switches the music live, and the result
 is exactly what a fresh listener hears. In JavaScript, setting

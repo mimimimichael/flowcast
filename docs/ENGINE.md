@@ -1,5 +1,8 @@
 # Engine
 
+Terms (Artist, Machine, part, patch, row, phrase, arc, track, ...) follow
+[CONCEPTS.md](https://github.com/mimimimichael/flowcast/blob/main/docs/CONCEPTS.md).
+
 ## Determinism contract
 
 For given params, the sample at absolute song position `n` is identical
@@ -21,7 +24,7 @@ What makes it hold:
 2. **Pure score** (`src/score.ts`). `events(step)` returns the notes that start
    at a 16th-note step, computed only from params and the step index. Patterns
    are generated as a whole from hashes and cached, but the cache only saves
-   work: a pattern is a pure function of (seed, channel, theme, letter).
+   work: a pattern is a pure function of (seed, part, theme, letter).
    Portamento needs the previous note's pitch, which is looked up in the same
    pattern. Echoes are generated as extra notes (a note at step
    `s - k * echoSteps` replayed quieter and darker), so even the delay effect
@@ -30,7 +33,7 @@ What makes it hold:
    state; all modulation (envelopes, PWM, arpeggio, portamento, vibrato) is
    clocked from the note start (control rate: every 16 samples since
    note-on); its lifetime (gate + release) is known up front. Monophonic
-   channels cut a note where the next one starts, which the score also knows
+   parts cut a note where the next one starts, which the score also knows
    up front.
 4. **Quantized knobs** (`src/schema.ts`). Every knob snaps onto a fixed grid,
    so params and their shareable string render identically.
@@ -114,21 +117,21 @@ genres, the first bars of every drop are at least as loud as the build.
 
 ### Conductor
 
-With `conduct` on, each arc gets a plan instead of the fixed shape above.
-The conductor draws 8 candidate plans from `hash(seed, arc, candidate)`:
+With `conduct` on, each arc gets an arc plan instead of the fixed shape above.
+The conductor draws 8 candidate arc plans from `hash(seed, arc, candidate)`:
 where the breakdown sits, whether an early drop comes first, and the order
-in which non-core channels (everything but kick and bass) join. It scores
+in which non-core parts (everything but kick and bass) join. It scores
 each against a tension curve (rising from 0.4 to 0.9 through the grooves,
 0.35 in the breakdown, 1 in the drops), with penalties for grooves that
 change nothing and for grooves that change too much at once, and keeps
 the cheapest. On top of that the arc may move to a related key (a fourth,
 fifth or step away, every other arc), lift the last drop by a semitone or
-two in styles that like it, and give one lead, arp or pad a different patch
+two in genres that like it, and give one lead, arp or pad a different patch
 from the station's kit family for the whole arc. Such a swap only goes to a
-sound that fits (`src/match.ts`, the same rules as shuffle) and is
-level-matched to the sound it replaces. A plan is a pure function
+patch that fits (`src/match.ts`, the same rules as shuffle) and is
+level-matched to the patch it replaces. An arc plan is a pure function
 of the seed and the arc index, cached per arc, so late joiners compute the
-same plan without having heard the arcs before.
+same arc plan without having heard the arcs before.
 
 ### Drift field
 
@@ -145,9 +148,9 @@ same thing:
 - **Mutations**: hats, percussion and arps thin out off the beat as an
   11-bar walk rises; arps and percussion shift by one to three steps for
   four bars at a time.
-- **Sound changes per arc** (with the conductor): each part may wear another
+- **Patch swaps per arc** (with the conductor): each part may wear another
   patch from its role's categories for the arc (`swapRate`). Melodic parts
-  crossfade from the previous arc's sound over 16 bars (equal power, both
+  crossfade from the previous arc's patch over 16 bars (equal power, both
   voices play); bass and drum pads swap on the arc's first beat, like a
   DJ's EQ swap.
 
@@ -181,7 +184,7 @@ arcs into tracks of two, like records in a DJ set, and gives the stream a
 budget for change:
 
 - **Tracks**: a track keeps one theme (progression, patterns and hook), one
-  tempo and one set of sounds. Sound swaps happen only on a track's first
+  tempo and one set of patches. Patch swaps happen only on a track's first
   arc (the second arc shares its swap map), and the tempo map evaluates its
   curve per track, so tempo moves only between tracks.
 - **Keys**: a track's key is home or a fifth away either way, from a smooth
@@ -197,7 +200,7 @@ budget for change:
 
 The critic counts the long view over 24 arcs. Median over 40 stations,
 without and with the planner: key moves 16 and 4 per hour, theme changes
-29 and 14, sound swaps 69 and 29.
+29 and 14, patch swaps 69 and 29.
 
 ### Tempo map
 
@@ -211,7 +214,7 @@ for every sample. With `tempoDrift` 0 the map is exactly `step * sps`.
 
 ### Harmony (theory composer)
 
-`src/harmony.ts` holds the progression library: palettes per style, each
+`src/harmony.ts` holds the progression library: palettes per genre family, each
 with minor and major progressions written as roman numerals relative to the
 key (`i7 bVImaj7 iv7 v7`, `iiø7 V7 i7:2`, `!i bII i bII` with a tonic pedal).
 A theme picks one from its palette by hash. For every chord the engine
@@ -235,7 +238,7 @@ and cached; it is still a pure function of (seed, theme, step).
 
 `src/melody.ts` holds a library of one-bar rhythm cells (`x` note, `-`
 hold, `.` rest) and short contours in scale steps. A lead phrase picks a
-rhythm close to the channel's density (or keeps the channel's fixed
+rhythm close to the part's density (or keeps the part's fixed
 `rhythm` grid), a contour whose largest leap fits `leap`, and a starting
 degree, and writes the contour onto the onsets in **key space**: degrees of
 the key, not of the chord. Cells repeat and vary like other motifs; odd
@@ -247,10 +250,10 @@ chord root. Arps play the chord's own tones (7ths and 9ths included).
 
 ### Grooves
 
-`src/grooves.ts` holds one-bar grooves per style: a line per role (`X`
+`src/grooves.ts` holds one-bar grooves per palette: a line per role (`X`
 accent, `x` hit, `o` ghost for drums; chord members `0` `3` `5` `7` `8`
 with `-` holds for the bass). With `beat` set, a theme picks a groove by
-hash and pattern letters after A take the next ones. Channel density still
+hash and pattern letters after A take the next ones. A part's density still
 adds a few extra hits on top (at 30 %).
 
 ### Voices that listen (theory composer)
@@ -266,13 +269,13 @@ adds a few extra hits on top (at 30 %).
 
 ### Motifs and groove
 
-With `motif`, a pattern of a bass, lead or chord-stab channel is a phrase of
+With `motif`, a pattern of a bass, lead or chord-stab part is a phrase of
 motif cells (half the pattern, at most one bar). The cell is generated like
 a pattern, from hashes; later cells repeat it or vary it (up a third, down a
 step, inverted, two rows later). A lead's odd cells end on the fifth, its
 last cell on the root. Pattern A's cell is keyed by the station and the
 theme group (`HOOK_THEMES` themes), so the same hook returns over several
-chord progressions. All of it is still a pure function of (seed, channel,
+chord progressions. All of it is still a pure function of (seed, part,
 theme, letter).
 
 With `groove`, velocities get a per-role accent table, snare patterns get
@@ -286,7 +289,7 @@ sample (event order breaks ties), which keeps mixing canonical.
 `Engine.render(L, R, n0, frames)` detects a discontinuity (`n0` is not where
 the last block ended) and rebuilds: it regenerates all events from
 `n0 - lookback` (longest note plus release), creates the voices still sounding
-at `n0`, and fast-forwards each one from its start. Resyncs after clock drift
+at `n0`, and fast-forwards each one from its start. Resyncs after clock skew
 use the same path.
 
 ### Proof
@@ -316,7 +319,7 @@ The audio thread only plays. `createPlayer` starts a module Worker running
 the same core module (`src/worklet.ts`) as the AudioWorklet: the worker
 keeps the engine about 340 ms ahead of the playhead and sends 1024-sample
 chunks, addressed by song position, straight to the worklet over a
-MessageChannel. Heavy moments (a new arc's plan, pattern generation, a
+MessageChannel. Heavy moments (a new arc plan, pattern generation, a
 rebuild of 100 ms or more after a jump or a new station) happen in the
 worker and never block the real-time thread. The worklet copies samples by
 position, so the output is bit-identical to rendering in place.
@@ -377,10 +380,10 @@ The score is a tracker whose patterns are generated instead of typed in:
 
 ```
 theme    every `evolve` sections: new chord progression, new patterns
-section  `sectionBars` bars; channels rest or play per section (`presence`)
+section  `sectionBars` bars; parts rest or play per section (`presence`)
 slot     `patternBars` bars; `form` (e.g. AABA) picks the pattern letter
-pattern  `patternBars * 16` rows per channel, generated as a whole
-row      a 16th step: notes plus effects (arpeggio, portamento, vibrato)
+pattern  `patternBars * 16` rows per part, generated as a whole
+row      a 16th note: notes plus effects (arpeggio, portamento, vibrato)
 ```
 
 Rhythm is the same for every role: a euclidean pattern (`pulses` spread
@@ -397,7 +400,7 @@ with the chord progression.
 
 All knobs, their ranges and their effects: [KNOBS.md](KNOBS.md).
 
-## Instruments
+## Patches and voices
 
 A voice has one generator (pulse, saw, tri, sine, noise, metal, plucked
 string, modal body or drawbar organ) with
@@ -437,7 +440,7 @@ start like everything else:
 
 Patches, kits and genres live in `src/patches.ts` and `src/presets.ts`.
 They only supply knob values, which `resolveParams` layers under the knobs a
-channel sets itself. The AudioWorklet always receives resolved params, so
+part sets itself. The AudioWorklet always receives resolved params, so
 `npm run build` replaces that data with name-only stubs in the worklet
 bundle; `test:browser` checks the result bit for bit.
 

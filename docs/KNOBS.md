@@ -36,36 +36,36 @@ together with all kits and patches.
 `shuffleParams(n, genre)` rolls a random but musical station from a number:
 a random genre (or the `genre` given, an index into `PRESETS`), then tempo
 within the genre's range, key, one of the genre's scales, form and feel;
-sometimes another kit of the same family, and single channels swapped to
-another sound for their role. The same `n` always gives the same station.
+sometimes another kit of the same family, and single parts swapped to
+another patch for their role. The same `n` always gives the same station.
 The demo's Shuffle button uses a random `n` and puts the result in the URL;
 Shuffle genre keeps the genre `genreOf(params)` finds for the current
 station.
 
-Shuffle only makes swaps that fit. A sound may not bring a style the genre
-lacks (chip, lofi or organic sounds), and by the measurements in
-`src/fit.ts` it must behave like the sound it replaces: it may not choke
+Shuffle only makes swaps that fit. A patch may not bring a flavour the genre
+lacks (chip, lofi or organic patches), and by the measurements in
+`src/fit.ts` it must behave like the patch it replaces: it may not choke
 (sound in under 70% of the time the old one did), add low-end mud or get
-much harsher. Each swap is level-matched to the sound it replaces. Melodic
-sounds are measured at several note lengths, because a slow pad sounds full
+much harsher. Each swap is level-matched to the patch it replaces. Melodic
+patches are measured at several note lengths, because a slow pad sounds full
 on long chords and hardly at all on short stabs: the checks and the level
-match use the channel's own `gate`. `npm run fit` (scripts/fit.js) renders
-every swappable sound solo in each role in a few reference genres and
+match use the part's own `gate`. `npm run fit` (scripts/fit.js) renders
+every swappable patch solo in each role in a few reference genres and
 rewrites that table; run it after adding or changing patches. The
-conductor's sound swaps (`src/match.ts`) follow the same rules. By hand,
+conductor's patch swaps (`src/match.ts`) follow the same rules. By hand,
 every combination stays possible.
 
 Presets (`src/presets.ts`), patch names and kit names are append-only: a
 string refers to them by index. Until 1.0 the format may still change.
 
-### Instruments in the string
+### Patches in the string
 
-Loading an instrument works like in a tracker. Setting the station's `kit`,
-or a channel's `role`, `patch` or `patchSeed`, loads the patch's sound knobs
-into the channel; only knobs you turn after that are stored on top. So a
+Loading a patch works like in a tracker. Setting the station's `kit`,
+or a part's `role`, `patch` or `patchSeed`, loads the patch's sound knobs
+into the part; only knobs you turn after that are stored on top. So a
 genre with another kit is its preset string plus one knob (about 2
-characters), and a channel with another patch is about 4 more. Format 1
-strings (from before instruments existed, starting with `AQ`) still load and
+characters), and a part with another patch is about 4 more. Format 1
+strings (from before patches existed, starting with `AQ`) still load and
 sound exactly as they did.
 
 ## Global
@@ -85,55 +85,55 @@ sound exactly as they did.
 | `variation` | 0..1 | 0.1 | chance per row to differ from the theme's pattern each time it plays; with `phrase` on, only in the 4th and 8th bar of a phrase (three times as likely there) |
 | `progression` | -1..7 | -1 | chord progression; -1 = picked per theme. With the theory composer an index into the `harmony` palette (wrapping) |
 | `chordBars` | 1..8 | 1 | bars per chord (theory composer: per unit; a chord written `:2` lasts two) |
-| `density` | 0..2 | 1 | multiplies every channel's `density` |
+| `density` | 0..2 | 1 | multiplies every part's `density` |
 | `master` | 0..2 | 0.9 | output gain into the soft clipper |
-| `kit` | boom box, punch box, acid box, ... (see SOUNDS.md) | boom box | instruments for every channel whose `patch` is `kit` |
-| `arrange` | 0..1 | 1 | depth of the arrangement: grooves, breakdowns, build-ups and drops. Below 0.5 it only darkens filters and softens accents in calmer sections; from 0.5 up breakdowns drop the drums and bass, build-ups add a snare roll, a noise riser and a short silence, and drops bring in every channel |
-| `duck` | 0..1 | 0 | sidechain: how far each kick pulls down the melodic channels (bass, lead, arp, pad) |
+| `kit` | boom box, punch box, acid box, ... (see SOUNDS.md) | boom box | patches for every part whose `patch` is `kit` |
+| `arrange` | 0..1 | 1 | depth of the arrangement: grooves, breakdowns, build-ups and drops. Below 0.5 it only darkens filters and softens accents in calmer sections; from 0.5 up breakdowns drop the drums and bass, build-ups add a snare roll, a noise riser and a short silence, and drops bring in every part |
+| `duck` | 0..1 | 0 | sidechain: how far each kick pulls down the melodic parts (bass, lead, arp, pad) |
 | `duckTime` | 0.05..1 | 0.25 | seconds the sidechain takes to recover after a kick |
 | `motif` | 0..1 | 1 | bass, lead and chord stabs build their patterns from short motif cells: a cell, then repeats and variations of it (sequenced, inverted, shifted), with open endings and an answer on the root; pattern A carries a hook that returns for three themes. Higher = more literal repetition; 0 = free random lines |
 | `groove` | 0..1 | 1 | accent patterns per role (offbeat hats, backbeat, downbeats), ghost notes on the snare, and micro-timing: laid-back snares and claps, pushed percussion, hat jitter |
 | `composer` | tracker, theory | theory | `tracker`: chord roots are scale degrees and every line moves in parallel with them. `theory`: chords come from a curated progression library (see `harmony`), with chord scales (leading tones, borrowed chords), voice-led pad voicings, stab riffs through inversions, slash and pedal basses and bass approach notes, and lead phrases from a melody library in key space that snap to the chords |
 | `harmony` | auto, house, deep, techno, trance, pop, dark, jazz, modal, retro, ambient, rave, funk | auto | progression palette of the theory composer; auto draws from all. Each palette has minor and major progressions, chosen by `scale` |
-| `beat` | off, house, techno, breaks, dnb, garage, hiphop, trance, electro, disco, dubstep, chip | off | groove library: drum channels play their role's line from one of the style's one-bar grooves (accents and ghosts included), and so does a bass that is not busy with its own line (density below 0.5). A theme picks a groove, later pattern letters take related ones |
-| `mix` | raw, studio | studio | `studio`: level trims per role (measured over all genres; hats, claps and snares were far too quiet), a reverb send per role, chord voices spread across the stereo field, transient clicks on drums, per-note phase and pitch drift on synths, velocity to brightness, and a hotter master into the soft clipper. `raw`: the plain mix |
+| `beat` | off, house, techno, breaks, dnb, garage, hiphop, trance, electro, disco, dubstep, chip | off | groove library: drum parts play their role's line from one of the palette's one-bar grooves (accents and ghosts included), and so does a bass that is not busy with its own line (density below 0.5). A theme picks a groove, later pattern letters take related ones |
+| `mix` | raw, studio | studio | `studio`: level trims per role (measured over all genres; hats, claps and snares were far too quiet), a reverb send per role, chord voices spread across the stereo field, transient clicks on drums, per-note phase and pitch tolerance on synths (analog tolerance), velocity to brightness, and a hotter master into the soft clipper. `raw`: the plain mix |
 | `space` | 0..1 | 0.4 | reverb amount (studio mix) |
-| `conduct` | 0..1 | 1 | the conductor (needs `arrange`): per arc it picks one of 8 seeded plans that best follows a tension curve (build up, breakdown, drop, sometimes an early peak), brings non-core channels in layer by layer, moves some arcs to a related key (fourth, fifth, step) with an optional lift for the last drop, and gives one lead, arp or pad a new patch for the arc. Lower values make it gentler: more of the band plays from the start, fewer key moves and swaps. 0: the plain arrangement |
-| `drift` | 0..1 | 0.6 | the drift field: change as a constant while the station keeps its identity. Every part's macros (Tone, Motion, Grit, Space) and level wander on smooth seeded random walks over overlapping cycles of 8, 21 and 55 bars; parts sit out a few bars now and then in grooves (mute jams); hats, percussion and arps thin out and come back, arps and percussion shift by a step or three for four bars at a time. With the conductor on, parts change their sound per arc: melodic parts crossfade over 16 bars, bass and drum pads swap on the arc's first beat. 0: off |
+| `conduct` | 0..1 | 1 | the conductor (needs `arrange`): per arc it picks one of 8 seeded arc plans that best follows a tension curve (build up, breakdown, drop, sometimes an early peak), brings non-core parts in layer by layer, moves some arcs to a related key (fourth, fifth, step) with an optional lift for the last drop, and gives one lead, arp or pad a new patch for the arc. Lower values make it gentler: more of the band plays from the start, fewer key moves and swaps. 0: the plain arrangement |
+| `drift` | 0..1 | 0.6 | the drift field: change as a constant while the station keeps its identity. Every part's macros (Tone, Motion, Grit, Space) and level wander on smooth seeded random walks over overlapping cycles of 8, 21 and 55 bars; parts sit out a few bars now and then in grooves (mute jams); hats, percussion and arps thin out and come back, arps and percussion shift by a step or three for four bars at a time. With the conductor on, parts swap their patch per arc: melodic parts crossfade over 16 bars, bass and drum pads swap on the arc's first beat. 0: off |
 | `driftRate` | 0.25..4 | 1 | pace of the drift: 2 moves twice as fast, 0.5 half as fast |
-| `swapRate` | 0..1 | 0.5 | how often parts change their sound per arc (with `drift` and the conductor) |
+| `swapRate` | 0..1 | 0.5 | how often parts swap their patch per arc (with `drift` and the conductor) |
 | `tempoDrift` | 0..1 | 0.4 | the tempo moves between arcs: each arc sits up to 8 BPM (times this) off `bpm`, on a smooth seeded walk that repeats every 16 arcs. Changes land on the first beat of an arc. 0: fixed tempo |
 | `phrase` | off, on | on | the phrase grammar: loops repeat bar-exact inside 8-bar phrases; `variation` only turns the 4th and 8th bar of a phrase around (the same way every time); mute jams, arp and percussion shifts and thinning change only on phrase lines; one of lead, arps and stab riffs leads per section while the others step back. Off: every pass rolls its own variation and the drift field changes on any bar |
 | `polish` | off, on | on | mastering for the studio mix: per-role high-pass, a mud cut at 320 Hz, a presence lift, stereo width (pan moves per row, wider pads, short one-sided delays), and a glue compressor and peak limiter on the bus (about -11 LUFS). Deterministic: tuning in mixes 1.3 s of history silently. Off: the plain studio mix into the soft clipper |
-| `plan` | off, on | on | the planner (needs the conductor): two arcs form a track with one theme, key, tempo and set of sounds; keys move between tracks by a fifth at most; grooves warm up towards the breakdown; per phrase at most one part sits out and one line shifts. Off: the conductor plans each arc on its own |
+| `plan` | off, on | on | the planner (needs the conductor): two arcs form a track with one theme, key, tempo and set of patches; keys move between tracks by a fifth at most; grooves warm up towards the breakdown; per phrase at most one part sits out and one line shifts. Off: the conductor plans each arc on its own |
 
-## Channel
+## Part
 
-Up to 8 channels. Defaults below are for a channel the preset does not set.
+Up to 8 parts, stored in `params.channels`. Defaults below are for a part the preset does not set.
 
 ### Pattern
 
 | knob | range | default | effect |
 | --- | --- | --- | --- |
-| `role` | kick, snare, hat, bass, lead, arp, pad, clap, ohat, perc | lead | how pitches are chosen (see ENGINE.md, Composition); clap, ohat (open hat) and perc are drum roles. Also picks the kit's instrument |
-| `on` | bool | true | channel on/off |
+| `role` | kick, snare, hat, bass, lead, arp, pad, clap, ohat, perc | lead | how pitches are chosen (see ENGINE.md, Composition); clap, ohat (open hat) and perc are drum roles. Also picks the kit's patch for the part |
+| `on` | bool | true | part on/off |
 | `rhythm` | euclid, four, backbeat, offbeat, eighths, sixteenths, rolling, skip, gallop, twostep, amenKick, amenSnare, breakKick, garageKick, electroKick, halftime, clave, tresillo, syncopated, push | euclid | fixed 16-row grid of hits; `euclid` uses `pulses` over `steps`. `rotate` shifts either |
 | `pulses` | 0..16 | 0 | euclidean hits per `steps` rows |
 | `steps` | 1..16 | 16 | euclidean cycle length (3 over 8 = tresillo) |
 | `rotate` | 0..15 | 0 | shifts the euclidean pattern by rows |
 | `density` | 0..1 | 0.5 | chance of extra hits, higher on beats |
-| `presence` | 0..1 | 1 | chance the channel plays in a section |
+| `presence` | 0..1 | 1 | chance the part plays in a section |
 | `fill` | 0..1 | 0 | extra hits in the last bar of a section, rising velocity |
 | `gate` | 0.25..16 | 1 | note length in rows |
 | `mono` | bool | false | a new note cuts the previous one |
 | `range` | 1..15 | 7 | lead: span of the melody in scale degrees |
 | `leap` | 0..1 | 0.3 | lead: chance of jumps instead of steps; bass: chance of leaving the root |
 
-### Instrument
+### Patch and macros
 
 | knob | range | default | effect |
 | --- | --- | --- | --- |
-| `patch` | custom, kit, gen, or a patch name | custom | where the sound knobs come from: the channel's own values (`custom`), the station kit's patch for the role (`kit`), a patch generated from `patchSeed` (`gen`), or a named patch. Knobs set explicitly win over the patch |
+| `patch` | custom, kit, gen, or a patch name | custom | where the sound knobs come from: the part's own values (`custom`), the station kit's patch for the role (`kit`), a patch generated from `patchSeed` (`gen`), or a named patch. Knobs set explicitly win over the patch |
 | `patchSeed` | 0..4095 | 0 | number a `gen` patch is generated from |
 | `gain` | 0..4 | 1 | loudness trim of the patch (patches are calibrated so a swap keeps the mix) |
 | `model` | 0..15 | 0 | body of `modal`, registration of `organ` (see `wave`) |
