@@ -3,9 +3,8 @@
 // shuffleParams(n) is deterministic: the same n always gives the same
 // station. It picks a genre (which keeps the style and the mix balanced),
 // or keeps the one it is given, then rolls within that genre: tempo inside
-// its range, key, one of its scales, form and feel. Instruments get mixed:
-// sometimes another kit of the same family, and single channels swap to
-// another sound for their role (see match.ts).
+// its range, key, one of its scales, form and feel. The Curator then
+// assembles the kit part by part from the genre's brief (src/artist/curator.ts).
 //
 // Swaps only go where they fit. A sound must suit the genre's style (no chip
 // sounds in a jazz band unless the genre already has some) and must behave
@@ -16,10 +15,9 @@
 
 import { rand } from './prng.ts';
 import { PRESETS, type Genre } from './presets.ts';
-import { KIT_NAMES, SOUND_KNOBS, kitPatch } from './patches.ts';
-import { ROLE_CATEGORIES, patchesIn } from './library.ts';
-import { FORMS, resolveParams, setKit, setPatch, type Channel, type Params, type ParamsInput } from './schema.ts';
-import { fits, isTuned, matchGain, paletteOf } from './match.ts';
+import { FORMS, resolveParams, type Params, type ParamsInput } from './schema.ts';
+import { fits } from './match.ts';
+import { assembleKit } from './artist/curator.ts';
 
 export { fits };
 
@@ -27,23 +25,6 @@ const SYL = ['ka', 'lo', 'mi', 'ra', 'ze', 'tu', 'no', 'vi', 'sa', 'de', 'ko', '
 
 /** Indices of the genre presets. */
 export const GENRES = PRESETS.map((p, i) => (p.family ? i : -1)).filter(i => i >= 0);
-
-// Patches that suit each role, from the library catalogue: a bass swaps to
-// another bass, chords to keys, plucks, mallets or ensembles.
-const CANDIDATES: Record<string, string[]> = {};
-for (const role in ROLE_CATEGORIES) CANDIDATES[role] = ROLE_CATEGORIES[role].flatMap(c => patchesIn(c));
-
-// Kits of each family: the kits its genres use.
-const FAMILY_KITS: Record<string, Set<string>> = {};
-for (const i of GENRES) {
-  const g = resolveParams(PRESETS[i]);
-  (FAMILY_KITS[(PRESETS[i] as Genre).family] ||= new Set()).add(g.kit);
-}
-
-/** Patch name a channel plays (a kit channel plays its kit's sound). */
-function soundOf(c: Channel, kit: string): string {
-  return c.patch === 'kit' ? kitPatch(kit, c.role) : c.patch;
-}
 
 /** The genre a station most likely comes from (index into PRESETS). */
 export function genreOf(params: ParamsInput): number {
@@ -78,10 +59,6 @@ export function shuffleParams(n: number, genre?: number): Params {
   const gi = pick(GENRES);
   const g = PRESETS[genre !== undefined && GENRES.includes(genre) ? genre : gi] as Genre;
   let p = resolveParams(g);
-  const palette = paletteOf(p.channels.map(c => soundOf(c, p.kit)));
-  const before = p.channels.map(c => [soundOf(c, p.kit), c.gain] as const);
-  // a channel the genre tuned by hand keeps its sound
-  const tuned = p.channels.map((c, ch) => isTuned(c, setPatch(p, ch, c.patch).channels[ch], SOUND_KNOBS));
 
   p.seed = pick(SYL) + pick(SYL) + pick(SYL) + '-' + Math.floor(r() * 100);
   p.bpm = Math.round(range(g.bpmRange[0], g.bpmRange[1]));
@@ -92,21 +69,9 @@ export function shuffleParams(n: number, genre?: number): Params {
   p.variation = Math.min(0.4, p.variation * range(0.5, 1.6) + range(0, 0.05));
   if (chance(0.5)) p.progression = -1;
 
-  // another kit of the family, if every sound it brings fits
-  if (chance(0.3)) {
-    const kits = [...FAMILY_KITS[g.family]].filter(name => name !== p.kit && KIT_NAMES.includes(name));
-    const kit = kits.length ? pick(kits) : p.kit;
-    const ok = p.channels.every((c, ch) => c.patch !== 'kit' || !tuned[ch] && fits(c.role, before[ch][0], kitPatch(kit, c.role), palette, c.gate));
-    if (ok) p = setKit(p, kit);
-  }
-  p.channels.forEach((c, ch) => {
-    if (chance(0.3) && !tuned[ch]) {
-      const list = (CANDIDATES[c.role] || CANDIDATES.lead).filter(name => fits(c.role, before[ch][0], name, palette, c.gate));
-      if (list.length) p = setPatch(p, ch, pick(list));
-    }
-    const o = p.channels[ch];
-    const now = soundOf(o, p.kit);
-    if (now !== before[ch][0]) o.gain = matchGain(o.role, before[ch][0], before[ch][1], now, o.gain, o.gate);
+  // the Curator assembles the kit, part by part, from the genre's brief
+  p = assembleKit(p, g, n);
+  p.channels.forEach(o => {
     o.density = Math.min(1, o.density * range(0.7, 1.3));
     if (o.role === 'lead') o.leap = range(0.1, 0.45);
   });

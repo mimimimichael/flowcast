@@ -35,25 +35,39 @@ together with all kits and patches.
 
 `shuffleParams(n, genre)` rolls a random but musical station from a number:
 a random genre (or the `genre` given, an index into `PRESETS`), then tempo
-within the genre's range, key, one of the genre's scales, form and feel;
-sometimes another kit of the same family, and single parts swapped to
-another patch for their role. The same `n` always gives the same station.
-The demo's Shuffle button uses a random `n` and puts the result in the URL;
-Shuffle genre keeps the genre `genreOf(params)` finds for the current
-station.
+within the genre's range, key, one of the genre's scales, form and feel.
+The same `n` always gives the same station. The demo's Shuffle button uses
+a random `n` and puts the result in the URL; Shuffle genre keeps the genre
+`genreOf(params)` finds for the current station.
 
-Shuffle only makes swaps that fit. A patch may not bring a flavour the genre
-lacks (chip, lofi or organic patches), and by the measurements in
-`src/fit.ts` it must behave like the patch it replaces: it may not choke
-(sound in under 70% of the time the old one did), add low-end mud or get
-much harsher. Each swap is level-matched to the patch it replaces. Melodic
-patches are measured at several note lengths, because a slow pad sounds full
-on long chords and hardly at all on short stabs: the checks and the level
-match use the part's own `gate`. `npm run fit` (scripts/fit.js) renders
-every swappable patch solo in each role in a few reference genres and
-rewrites that table; run it after adding or changing patches. The
-conductor's patch swaps (`src/match.ts`) follow the same rules. By hand,
-every combination stays possible.
+The kit is then assembled part by part by the Curator
+(`src/artist/curator.ts`). The genre's reference kit becomes a brief: the
+lineages, eras, characters and textures its sounds have (`src/traits.ts`)
+and its home family. For each part the Curator shortlists sounds from the
+library, drum variants included (`src/variants.ts`), that
+
+- belong: they suit the genre's family or come from a lineage the kit has,
+- bring no texture the kit lacks (lofi and crushed only where the genre has
+  them) and no style it lacks (chip, lofi or organic patches),
+- can do the part's job (a lead plays melody, a pad chords or texture),
+- and fit by the measurements in `src/fit.ts`: no sound that chokes where
+  the old one sounded, adds low-end mud or gets much harsher.
+
+It ranks the shortlist by the brief and by how close each sound stays to
+the one it replaces (brightness and length, from `src/descriptors.ts`),
+draws 16 candidate kits from the seed and keeps the one with the lowest
+cost: brief fit, a seeded taste of the station's own, and how the parts go
+together (drums from one or two machines, one or two eras, no sound twice,
+hats above the snare, no swelling arp). Kicks in club families are tuned to
+the key when that is a move of two semitones or less. Every new sound is
+level-matched to the one it replaces. Parts a genre tuned by hand keep their
+sound.
+
+`npm run fit` (scripts/fit.js) measures every swappable patch solo in each
+role and rewrites the fit table; `npm run ear` (scripts/ear.js) measures one
+note of every patch and variant and rewrites the descriptors. Run both after
+adding or changing patches. The conductor's patch swaps (`src/match.ts`)
+follow the fit rules too. By hand, every combination stays possible.
 
 Presets (`src/presets.ts`), patch names and kit names are append-only: a
 string refers to them by index. Until 1.0 the format may still change.

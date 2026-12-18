@@ -52,7 +52,7 @@ a late joiner never heard it. In return it knows the future. So:
 
 | Faculty | Horizon | Decides | Code today | Knobs |
 | --- | --- | --- | --- | --- |
-| **Curator** | station | genre, kit, scale, tempo, which patches fit together | `shuffle.ts`, `presets.ts`, `match.ts`, `fit.ts`, `traits.ts` | `seed`, preset, `kit`, `patch` |
+| **Curator** | station | genre, kit, scale, tempo, which patches fit together; assembles a kit part by part from the genre's brief | `artist/curator.ts`, `shuffle.ts`, `presets.ts`, `match.ts`, `fit.ts`, `traits.ts`, `descriptors.ts`, `variants.ts` | `seed`, preset, `kit`, `patch` |
 | **Planner** | set, track | tracks of two arcs; key, tempo and patch swaps per track; the change budget | `artist/planner.ts` (`trackKey`, `phraseMove`; the tempo map in `score.ts`) | `plan`, `tempoDrift`, `swapRate` |
 | **Conductor** | arc | the arc plan: where breakdown and drops sit, which parts join in which order, key lift | `artist/conductor.ts` (`arcPlanOf`, `soundAt`) | `conduct` |
 | **Arranger** | section | section kinds, energy, build-up devices | `artist/arranger.ts` (`kind`, `arrangement`, `presentIn`); build-up sounds in `score.ts` | `arrange`, `sectionBars` |
@@ -64,7 +64,8 @@ The faculties live in `src/artist/`, one module per faculty, wired by
 `createArtist` in `src/artist/index.ts`. The score builds one Artist per
 station and asks it for every decision; the `Artist` interface in
 `src/artist/shared.ts` lists them. The Composer still lives in `score.ts`
-and the theory modules, the Curator in `shuffle.ts` and `match.ts`.
+and the theory modules; the Curator works on params before the score
+exists (`artist/curator.ts`, called by `shuffle.ts`).
 
 ### Units of the Machine
 
@@ -146,7 +147,7 @@ knobs, not a profile.)
 | **traits** | what a patch is, written by hand in `src/traits.ts`: lineage, era, character, texture, the genre families it suits, the jobs it can do |
 | **lineage** | the family of machines or instruments a patch comes from (analog box, chip, FM, tonewheel, acoustic, ...); the strongest glue in a kit |
 | **descriptors** | what a patch does, measured offline by the Ear: one note's attack, length, brightness (centroid), punch, noise and, for drums, pitch (`src/descriptors.ts`), and how it sits in each role (`src/fit.ts`: level, activity, low and high share) |
-| **brief** | what a genre wants its kit to feel like; the Curator assembles a kit from it (planned) |
+| **brief** | what a genre wants its kit to feel like, derived from its reference kit (lineage, era, character, texture, family); the Curator assembles a kit from it |
 | **variant** | a drum patch with a small, named, deterministic offset on its sound knobs: short, long, soft, hard, or tuned to the key (`src/variants.ts`); written as the part's own knobs, measured by the Ear |
 | **pin** | an Operator's choice of one part's patch that the Curator keeps (planned) |
 | **genre** | a preset made of a kit plus a style of composition |
