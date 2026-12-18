@@ -43,6 +43,7 @@ export class Engine {
   declare kicks: number[];
   declare S: Float64Array;
   declare reverb: Reverb;
+  declare S2: Float64Array;
   declare bus: Bus;
   declare busL: Float64Array[];
   declare busR: Float64Array[];
@@ -64,6 +65,7 @@ export class Engine {
     this.DR = new Float64Array(128);
     this.kicks = []; // start samples of recent kicks, ascending
     this.S = new Float64Array(128); // reverb send
+    this.S2 = new Float64Array(128); // room send (drums, with fx)
     this.reverb = new Reverb();
     // master bus (polish): mixes in whole chunks on the song grid, one
     // chunk ahead of what it plays
@@ -249,6 +251,7 @@ export class Engine {
       this.DL = new Float64Array(frames);
       this.DR = new Float64Array(frames);
       this.S = new Float64Array(frames);
+      this.S2 = new Float64Array(frames);
     }
     const L = this.L, R = this.R, DL = this.DL, DR = this.DR;
     L.fill(0, 0, frames);
@@ -262,6 +265,8 @@ export class Engine {
     }
     const S = score.reverb ? this.S : null;
     if (S) S.fill(0, 0, frames);
+    const S2 = S && score.spaces ? this.S2 : null;
+    if (S2) S2.fill(0, 0, frames);
 
     while (score.stepStart(this.nextStep) < end) {
       const from = this.pending.length;
@@ -285,12 +290,12 @@ export class Engine {
       const v = voices[k];
       const from = v.start > n0 ? v.start - n0 : 0;
       const duck = ducking && v.s.duck;
-      if (v.render(duck ? DL : L, duck ? DR : R, from, frames, true, S)) voices[alive++] = v;
+      if (v.render(duck ? DL : L, duck ? DR : R, from, frames, true, S, S2)) voices[alive++] = v;
     }
     voices.length = alive;
 
     if (ducking) this._duck(n0, frames);
-    if (S) this.reverb.process(S, L, R, n0, 0, frames);
+    if (S) this.reverb.process(S, L, R, n0, 0, frames, S2);
     this.cursor = end;
   }
 
