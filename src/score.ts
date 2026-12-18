@@ -31,7 +31,7 @@
 import { SR, STEPS_PER_BAR, WAVE, FILTER, WAVE_NAMES, FILTER_NAMES } from './constants.ts';
 import { hash, rand, seedOf } from './prng.ts';
 import { mtof, dsin, dcos, dexp2, clamp, PI } from './math.ts';
-import { SCALES, PROGRESSIONS, ARPS, RHYTHMS, resolveParams, type Channel, type ParamsInput } from './schema.ts';
+import { SCALES, PROGRESSIONS, ARPS, RHYTHMS, resolveParams, setPatch, type Channel, type ParamsInput } from './schema.ts';
 import { paletteFor, chordScale, voiceLead, type Progression } from './harmony.ts';
 import type { VoiceSpec } from './voice.ts';
 import { MELODY_RHYTHMS, MELODY_CONTOURS, rhythmCell } from './melody.ts';
@@ -60,6 +60,17 @@ const INVERSION_MOVES = [1, -1, 2, 1, -2, -1];
 // Studio mix. Trims bring each role to a sensible level next to the kick
 // (measured over all genres: hats sat 40 dB below it, claps 27 dB), sends
 // feed the reverb, and the master is driven a little into the soft clipper.
+// Density: a part played by more than one sound, as a producer layers it.
+// [semitones, level of the layer against the part] per role for `layer:
+// 'auto'`; the pair is scaled so its power matches the part alone.
+const AUTO_LAYER: Record<string, [number, number]> = { bass: [12, 0.3], lead: [12, 0.4] };
+const SINE_OCTAVE = 0.12;
+const OCTAVE_LEVEL = 0.45; // `layer: 'octave'`
+const PATCH_LEVEL = 0.8; // `layer: <patch>`
+// Pads spread over two octaves: the lowest voice doubled an octave down.
+const PAD_LOW = 0.5;
+const LAYER_DETUNE = 4; // cents, so a layer does not phase-lock with its part
+const LAYER_HAAS = 0.007; // seconds, the layer on the other side
 const TRIM: Record<string, number> = { snare: 3.2, clap: 8.9, hat: 11.2, ohat: 6, perc: 2.5, pad: 1.12, lead: 1.19, arp: 3.2 };
 const SEND: Record<string, number> = { snare: 0.25, clap: 0.3, hat: 0.1, ohat: 0.15, perc: 0.2, lead: 0.25, arp: 0.3, pad: 0.35 };
 const PAD_SPREAD = 0.25;
@@ -192,6 +203,11 @@ export function compileScore(params: ParamsInput) {
   const polish = studio && !!p.polish;
   const expr = studio && !!p.expr;
   const fx = studio && !!p.fx;
+  const dense = studio && !!p.dense;
+  // a patch layer per part: the part wearing that patch, at the patch's own
+  // (role-calibrated) level
+  const layerChans = chans.map(c => (c.layer !== 'auto' && c.layer !== 'off' && c.layer !== 'octave'
+    ? makeChan(setPatch(p, c.index, c.layer).channels[c.index], c.index) : null));
 
   // Voices that listen to each other (theory composer): the lead, the bass,
   // and responders (arps and chord stabs) that leave room for the lead.
@@ -963,6 +979,7 @@ export function compileScore(params: ParamsInput) {
             out.push({ start: at, order: order++, spec: old, kick: false });
           }
           out.push({ start: at, order: order++, spec, kick: duckLen > 0 && e === 0 && c.role === 'kick' });
+          if (c.melodic && (dense || c.layer !== 'auto')) order = layer(c, notes[n], ctx, e, spec, at, out, order);
         }
       }
     }
@@ -975,6 +992,50 @@ export function compileScore(params: ParamsInput) {
       const evs = out.splice(from).sort((a, b) => a.start - b.start || a.order - b.order);
       for (const e of evs) out.push(e);
     }
+  }
+
+  /**
+   * The layers under a note (see AUTO_LAYER): copies of its spec moved by
+   * octaves, or the note on the layer patch. The note and its layers share
+   * the note's level (power sum), so a layered part stays as loud as before.
+   */
+  function layer(c: Chan, note: PatNote, ctx: Ctx, e: number, spec: VoiceSpec, at: number, out: ScoreEvent[], order: number) {
+    const add: [number, number][] = []; // [semitones, level]
+    let patch: VoiceSpec | null = null;
+    if (c.layer === 'off') return order;
+    if (c.layer === 'octave') add.push([12, OCTAVE_LEVEL]);
+    else if (c.layer !== 'auto') {
+      patch = voiceSpec(layerChans[c.index]!, note, ctx, e, layerChans[c.index]!);
+      add.push([0, PATCH_LEVEL]);
+    } else if (c.role === 'pad') {
+      if (note.vx === 0) add.push([-12, PAD_LOW]);
+
+    } else if (AUTO_LAYER[c.role]) {
+      const [semi, l] = AUTO_LAYER[c.role];
+      // a sine bass's octave is all it has above the sub: keep it faint
+      add.push([semi, c.waveId === WAVE.SINE ? SINE_OCTAVE : l]);
+    }
+    if (!add.length) return order;
+    let pow = 1;
+    for (const [, l] of add) pow += l * l;
+    const g = 1 / Math.sqrt(pow);
+    const base = patch || spec;
+    const bl = base.gainL * g, br = base.gainR * g;
+    spec.gainL *= g; spec.gainR *= g;
+    for (let k = 0; k < add.length; k++) {
+      const [semi, l] = add[k];
+      const ls = { ...base };
+      ls.freq = base.freq * dexp2((semi + LAYER_DETUNE / 100) / 12);
+      // fewer unison voices in a layer: an octave down stays narrow (as low
+      // parts should), and the part itself carries the width
+      ls.unison = Math.min(base.unison, semi < 0 ? 1 : 2);
+      ls.gainL = bl * l; ls.gainR = br * l;
+      ls.noiseSeed = hash(spec.noiseSeed, 11, k);
+      ls.phase = (spec.phase + 0.381966) % 1;
+      ls.haas = polish && e === 0 ? Math.round(LAYER_HAAS * SR) * (spec.haas > 0 ? -1 : 1) : 0;
+      out.push({ start: at, order: order++, spec: ls, kick: false });
+    }
+    return order;
   }
 
   /** Micro-timing of a channel's notes, in samples (a delay, never early). */

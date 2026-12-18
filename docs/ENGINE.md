@@ -542,6 +542,28 @@ the last 2048 samples of the sends; a rebuild starts a whole reverb segment
 earlier, so the ring is full by the first sample heard. Each part keeps its
 level within about 2 dB (median 0 dB over all genres); CPU cost about 6 %.
 
+### Density
+
+One sound per part is what makes a synth track sound thin. With `dense` on
+(studio mix), melodic parts are layered the way a producer stacks them:
+
+- **bass**: the part an octave up at 0.3 of its level, which carries the
+  line on small speakers (0.12 for a sine bass, whose octave is all it has
+  above the sub);
+- **lead**: doubled an octave up at 0.4;
+- **pad**: the lowest chord voice doubled an octave down at 0.5, so the
+  chord spans two octaves.
+
+A part's `layer` knob overrides this: `auto` (the above), `off`, `octave`
+(an octave up at 0.45 on any part), or a patch name, played along at 0.8
+from the same notes, with that patch's own calibrated level. A layer is a
+copy of the note's voice spec, 4 cents sharp, at another start phase and,
+with polish, on the other Haas side, so it widens instead of phase-locking.
+The note and its layers are scaled to the note's power alone, so a part
+keeps its level (measured per part over all genres: within 1 dB, median
+0 dB) and the fit table stays valid. Cost: about 30 % more CPU, one extra
+voice per layered note.
+
 Patches, kits and genres live in `src/patches.ts` and `src/presets.ts`.
 They only supply knob values, which `resolveParams` layers under the knobs a
 part sets itself. The AudioWorklet always receives resolved params, so

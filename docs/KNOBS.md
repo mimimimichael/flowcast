@@ -108,6 +108,7 @@ sound exactly as they did.
 | `plan` | off, on | on | the planner (needs the conductor): two arcs form a track with one theme, key, tempo and set of patches; keys move between tracks by a fifth at most; grooves warm up towards the breakdown; per phrase at most one part sits out and one line shifts. Off: the conductor plans each arc on its own |
 | `expr` | off, on | on | expression (studio mix): drum hits each a little different in pitch, decay and colour; velocity shapes tone, transient, FM and filter depth; bass, arps and leads get a filter envelope of their own; slow analog drift inside notes and unison copies; gentle saturation before the filter. Levels per part stay as without it. Off: every hit of the same note and velocity sounds the same |
 | `fx` | off, on | on | colour (studio mix): chorus on pads, a stereo phaser on arps, tape wow and flutter on lo-fi patches; drums get a room of their own (early reflections) and the rest of the reverb a 24 ms pre-delay. Levels per part stay as without it. Off: one shared reverb, no part effects |
+| `dense` | off, on | on | density (studio mix): bass and lead doubled an octave up, the pad's lowest voice an octave down, each at a level that keeps the part as loud as alone (see a part's `layer`) |
 
 ## Part
 
@@ -144,6 +145,7 @@ Up to 8 parts, stored in `params.channels`. Defaults below are for a part the pr
 | `motion` | 0..1 | 0 | macro **Motion**: adds vibrato (up to a quarter semitone) and a slow filter sweep (two bars, or speeds up the patch's own `wobble`) |
 | `grit` | 0..1 | 0 | macro **Grit**: adds drive into the soft clipper |
 | `wet` | 0..1 | 0 | macro **Space**: more reverb send for this part (studio mix, scaled by `space`) |
+| `layer` | auto, off, octave, or a patch name | auto | a second sound under the part: `auto` follows `dense`, `octave` doubles the part an octave up, a patch name plays that patch along from the same notes; the part keeps its level |
 
 ### Pitch
 
