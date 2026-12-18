@@ -110,6 +110,7 @@ export const RHYTHMS: Record<string, string | null> = {
 // Append-only (enum registers). clap, ohat (open hat) and perc are drum roles.
 export const ROLES = ['kick', 'snare', 'hat', 'bass', 'lead', 'arp', 'pad', 'clap', 'ohat', 'perc'];
 export const PATCH_CHOICES = ['custom', 'kit', 'gen', ...PATCH_NAMES];
+export const LAYER_CHOICES = ['auto', 'off', 'octave', ...PATCH_NAMES];
 const BOOL = [false, true] as const;
 
 export const GLOBAL_KNOBS = [
@@ -164,6 +165,9 @@ export const GLOBAL_KNOBS = [
   // appended in format 17: colour (chorus, phaser and tape on the parts that
   // suit them; a room for the drums and a pre-delay for the rest)
   ['fx', BOOL, true],
+  // appended in format 18: density (parts layered from more than one sound,
+  // pads spread over two octaves)
+  ['dense', BOOL, true],
 ] as const satisfies readonly KnobDef[];
 
 export const CHANNEL_KNOBS = [
@@ -244,6 +248,10 @@ export const CHANNEL_KNOBS = [
   ['motion', 0, 1, 100, 0],
   ['grit', 0, 1, 100, 0],
   ['wet', 0, 1, 100, 0],
+  // appended in format 18: a second sound under the part. auto: what suits
+  // the role (with `dense`), off, octave (the part an octave up), or a patch
+  // played along at a matched level
+  ['layer', LAYER_CHOICES, 'auto'],
 ] as const satisfies readonly KnobDef[];
 
 export const MAX_CHANNELS = 8;

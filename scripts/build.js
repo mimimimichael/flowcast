@@ -16,10 +16,11 @@ import { gzipSync, brotliCompressSync } from 'node:zlib';
 const FLOPPY = 1_474_560;
 // gzip bytes per bundle, about 6 % above the size when the budget was set
 // (Dec 2026; engine bundles reset with the tine and blown engines, the
-// main bundle with the Curator and its library data: traits, descriptors)
+// main bundle with the Curator and its library data: traits, descriptors;
+// raised for the bowed, brass, voice and piano engines and density)
 const GZIP_BUDGET = {
-  'dist/flowcast.js': 105_000,
-  'dist/flowcast-worklet.js': 42_000,
+  'dist/flowcast.js': 107_000,
+  'dist/flowcast-worklet.js': 43_000,
   'dist/embed.js': 4_000,
   'dist/embed.esm.js': 4_000,
 };
