@@ -73,6 +73,17 @@ its sounds suit best), the six best by that brief. With the
 Planner on, a new track changes at most two drum parts and one melodic part.
 By hand, every combination stays possible.
 
+For the UI the Curator offers three pure functions (exported from
+`src/flowcast.ts`). `newKit(params, genre, n, { pins, bias })` assembles a
+fresh kit for seed `n`, keeps every pinned part exactly as it is and resets
+the rest to the genre before choosing. `bias` leans the choice by character,
+each from -1 to 1: `era` (older to newer), `warmth` (cold to warm) and
+`grit` (clean to lo-fi and crushed). `nextSound(params, genre, part, bias)`
+steps one part to the next sound on its shortlist, level-matched, and
+`soundLabel(params, part)` names the sound and drum variant a part plays.
+Pins and bias are UI state and never go into a parameter string: the
+string holds the kit they produced.
+
 Presets (`src/presets.ts`), patch names and kit names are append-only: a
 string refers to them by index. Until 1.0 the format may still change.
 

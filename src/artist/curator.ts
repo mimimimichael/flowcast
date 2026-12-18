@@ -107,8 +107,8 @@ export function kitCost(parts: { c: Channel; pick: Pick }[]): number {
  * genre tuned by hand keep their sound; every other part gets the best of
  * KIT_CANDIDATES drawn kits, level-matched to the sound it replaces.
  */
-export function assembleKit(params: Params, genre: Genre, n: number): Params {
-  const brief = briefOf(genre);
+export function assembleKit(params: Params, genre: Genre, n: number, bias?: Bias): Params {
+  const brief = biased(briefOf(genre), bias);
   let p = resolveParams(params);
   const homes = p.channels.map(c => soundOf(c, p.kit));
   const tuned = p.channels.map((c, ch) => isTuned(c, setPatch(p, ch, c.patch).channels[ch], SOUND_KNOBS));
@@ -144,6 +144,108 @@ export function assembleKit(params: Params, genre: Genre, n: number): Params {
     }
   });
   return resolveParams(p);
+}
+
+/**
+ * How the Operator leans a kit, each -1..1: era (old to new), warmth (dark
+ * to bright), grit (clean to dirty). 0 leaves the genre's brief as it is.
+ */
+export type Bias = { era?: number; warmth?: number; grit?: number };
+
+const ERA_AXIS: Record<string, number> = { '70s': -1, '80s': -0.5, '90s': 0, '00s': 0.5, modern: 1, timeless: 0 };
+const WARM_AXIS: Record<string, number> = { dark: -1, warm: -0.5, bright: 1, glassy: 0.5, airy: 0.5, metallic: 0.5 };
+const GRIT_AXIS: Record<string, number> = { gritty: 1, metallic: 0.3, clean: -1 };
+
+/** A brief leaned by the Operator's bias. */
+export function biased(brief: KitBrief, bias?: Bias): KitBrief {
+  if (!bias) return brief;
+  const { era = 0, warmth = 0, grit = 0 } = bias;
+  const lean = (w: Record<string, number>, axis: Record<string, number>, x: number) => {
+    const o = { ...w };
+    for (const k in axis) o[k] = (o[k] || 0) + 1.5 * x * axis[k];
+    return o;
+  };
+  const textures = new Set(brief.textures);
+  if (grit > 0.5) { textures.add('lofi'); textures.add('crushed'); }
+  if (grit < -0.5) { textures.delete('lofi'); textures.delete('crushed'); }
+  return {
+    ...brief,
+    era: lean(brief.era, ERA_AXIS, era),
+    character: lean(lean(brief.character, WARM_AXIS, warmth), GRIT_AXIS, grit),
+    textures,
+  };
+}
+
+/** The station's channels with the unpinned parts back on their genre's sounds. */
+function homeOf(params: Params, genre: Genre, pins: number[]): Params {
+  const g = resolveParams(genre);
+  let p = resolveParams(params);
+  p.channels.forEach((c, ch) => {
+    const h = g.channels[ch];
+    if (pins.includes(ch) || !h || h.role !== c.role) return;
+    const keep = { level: c.level, pan: c.pan, on: c.on };
+    p = setPatch(p, ch, h.patch);
+    Object.assign(p.channels[ch], keep, { gain: h.gain });
+    for (const k of SOUND_KNOBS) (p.channels[ch] as Record<string, unknown>)[k] = (h as Record<string, unknown>)[k];
+  });
+  return p;
+}
+
+/**
+ * A new kit for a station, for its genre (`genreOf`), from seed `n`. Parts
+ * in `pins` keep their sound exactly; the others start again from the
+ * genre's reference kit and are assembled with the Operator's `bias`.
+ * Pure: params in, params out.
+ */
+export function newKit(params: Params, genre: Genre, n: number, opts: { pins?: number[]; bias?: Bias } = {}): Params {
+  const pins = opts.pins || [];
+  const before = resolveParams(params);
+  const p = assembleKit(homeOf(before, genre, pins), genre, n, opts.bias);
+  for (const ch of pins) if (before.channels[ch]) p.channels[ch] = { ...before.channels[ch] };
+  return resolveParams(p);
+}
+
+/** Which variant of its patch a part plays, if any. */
+export function variantOf(c: Channel, name: string): Variant | null {
+  for (const v of VARIANTS) {
+    const k = variantKnobs(name, v);
+    if (k && Object.entries(k).every(([key, val]) => c[key as keyof Channel] === val)) return v;
+  }
+  return null;
+}
+
+/** What a part plays, for display: its patch name and variant. */
+export function soundLabel(params: Params, part: number): { name: string; variant: Variant | null } {
+  const p = resolveParams(params), c = p.channels[part];
+  const name = soundOf(c, p.kit);
+  return { name, variant: variantOf(c, name) };
+}
+
+/**
+ * The part's next sound: the pick after its current one on its shortlist
+ * (for the genre's brief, leaned by `bias`), wrapping around. Level-matched
+ * to the genre's sound for the part. Pure: params in, params out.
+ */
+export function nextSound(params: Params, genre: Genre, part: number, bias?: Bias): Params {
+  const g = resolveParams(genre), p = resolveParams(params);
+  const c = p.channels[part], h = g.channels[part];
+  if (!c || !h || h.role !== c.role) return p;
+  const home = soundOf(h, g.kit);
+  if (!TRAITS[home]) return p;
+  const list = shortlist(h, home, biased(briefOf(genre), bias));
+  if (list.length < 2) return p;
+  const now = soundLabel(p, part);
+  const at = list.findIndex(x => x.name === now.name && x.variant === now.variant);
+  const pick = list[(at + 1) % list.length];
+  let q = homeOf(p, genre, p.channels.map((_, i) => i).filter(i => i !== part));
+  if (pick.name !== home || pick.variant) {
+    q = setPatch(q, part, h.patch === 'kit' && pick.name === home ? 'kit' : pick.name);
+    const o = q.channels[part];
+    Object.assign(o, { level: c.level, pan: c.pan, on: c.on });
+    if (pick.variant) Object.assign(o, variantKnobs(pick.name, pick.variant));
+    o.gain = matchGain(o.role, home, h.gain, pick.name, o.gain, o.gate);
+  }
+  return resolveParams(q);
 }
 
 /** The patch each part of a station plays. */

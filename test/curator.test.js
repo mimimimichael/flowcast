@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assembleKit, briefOf, kitOf, shortlist, soundOf } from '../src/artist/curator.ts';
+import { assembleKit, briefOf, kitOf, newKit, nextSound, shortlist, soundLabel, soundOf } from '../src/artist/curator.ts';
 import { PRESETS } from '../src/presets.ts';
 import { GENRES } from '../src/shuffle.ts';
 import { TRAITS } from '../src/traits.ts';
@@ -49,4 +49,45 @@ test('the Curator varies the kit but keeps hand-tuned parts', () => {
     assert.ok(kits.size >= 4, `${g.name}: only ${kits.size} different kits in 8 draws`);
   }
   assert.ok(changed / total > 0.25 && changed / total < 0.8, `share of parts changed: ${(changed / total).toFixed(2)}`);
+});
+
+test('newKit keeps pinned parts exactly and is pure', () => {
+  for (const gi of GENRES.slice(0, 10)) {
+    const g = PRESETS[gi], start = assembleKit(resolveParams(g), g, 99);
+    const pins = [0, 2].filter(ch => start.channels[ch]);
+    const before = JSON.stringify(start);
+    const a = newKit(start, g, 4242, { pins }), b = newKit(start, g, 4242, { pins });
+    assert.equal(JSON.stringify(start), before, `${g.name}: input mutated`);
+    assert.deepEqual(a, b, g.name);
+    for (const ch of pins) assert.deepEqual(a.channels[ch], resolveParams(start).channels[ch], `${g.name}: pin ${ch}`);
+  }
+});
+
+test('character bias moves the picks', () => {
+  let moved = 0;
+  for (const gi of GENRES) {
+    const g = PRESETS[gi], ref = resolveParams(g);
+    const plain = [], warm = [];
+    for (let n = 1; n <= 4; n++) {
+      plain.push(kitOf(newKit(ref, g, n * 31)).join());
+      warm.push(kitOf(newKit(ref, g, n * 31, { bias: { warmth: 1, grit: 1, era: -1 } })).join());
+    }
+    if (plain.join() !== warm.join()) moved++;
+  }
+  assert.ok(moved >= GENRES.length / 2, `bias moved ${moved} of ${GENRES.length} genres`);
+});
+
+test('nextSound cycles through the shortlist and soundLabel names it', () => {
+  for (const gi of GENRES.slice(0, 10)) {
+    const g = PRESETS[gi];
+    let p = resolveParams(g);
+    const seen = new Set([soundLabel(p, 0).name + soundLabel(p, 0).variant]);
+    for (let i = 0; i < 4; i++) {
+      p = nextSound(p, g, 0);
+      const l = soundLabel(p, 0);
+      assert.ok(TRAITS[l.name], `${g.name}: ${l.name}`);
+      seen.add(l.name + l.variant);
+    }
+    assert.ok(seen.size >= 2, `${g.name}: nextSound stuck on ${[...seen]}`);
+  }
 });
