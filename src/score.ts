@@ -315,9 +315,13 @@ export function compileScore(params: ParamsInput) {
   }
 
   // Chord at a bar of a section: index, and rows left until the next chord.
-  function chordAt(h: Harmony, barInSection: number, i: number) {
-    const prog = h.prog;
-    const barPos = barInSection % (prog.units * p.chordBars);
+  // A progression no longer than a section restarts with every section. A
+  // longer one (always a whole number of sections) runs on across the
+  // sections of its theme, so it is heard to its end instead of being cut
+  // off at the section line (which left some themes on their first chord).
+  function chordAt(h: Harmony, barInSection: number, barInTheme: number, i: number) {
+    const prog = h.prog, len = prog.units * p.chordBars;
+    const barPos = len > p.sectionBars && len % p.sectionBars === 0 ? mod(barInTheme, len) : barInSection % len;
     let k = 0;
     while ((prog.chords[k].at! + prog.chords[k].dur) * p.chordBars <= barPos) k++;
     const end = (prog.chords[k].at! + prog.chords[k].dur) * p.chordBars;
@@ -342,12 +346,14 @@ export function compileScore(params: ParamsInput) {
     const bar = floorDiv(step, STEPS_PER_BAR);
     const section = floorDiv(bar, p.sectionBars);
     const barInSection = bar - section * p.sectionBars;
-    const theme = conduct ? floorDiv(section, planned ? arcLen * TRACK_ARCS : arcLen) : p.evolve ? floorDiv(section, p.evolve) : 0;
+    const perTheme = conduct ? (planned ? arcLen * TRACK_ARCS : arcLen) : p.evolve || 0;
+    const theme = perTheme ? floorDiv(section, perTheme) : 0;
+    const barInTheme = bar - theme * perTheme * p.sectionBars;
     const slot = floorDiv(barInSection, p.patternBars);
     let h: Harmony | null = null, chord: number, left = 0;
     if (theory) {
       h = harmonyOf(theme);
-      ({ chord, left } = chordAt(h, barInSection, step - bar * STEPS_PER_BAR));
+      ({ chord, left } = chordAt(h, barInSection, barInTheme, step - bar * STEPS_PER_BAR));
     } else {
       const prog = p.progression >= 0
         ? PROGRESSIONS[p.progression]
