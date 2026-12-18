@@ -88,6 +88,26 @@
   .dm { display: block; width: 100%; }
   .vfd .dm, .dm.lit { filter: drop-shadow(0 0 2.5px rgba(105,245,220,.55)); }
   #dm-station { height: 20px; margin-top: 10px; }
+  .smoke .lbl b { font-weight: 400; color: var(--vfd-2); text-shadow: 0 0 6px rgba(105,245,220,.35); }
+  .lbl.stl { margin-top: 16px; }
+  /* the genre: the largest line in the glass, steppable and tappable */
+  .genrebar { display: grid; grid-template-columns: 34px 1fr 34px; gap: 6px; align-items: stretch; margin-top: 10px; }
+  .genrebar .step { color: #5a706d; font-size: 11px; letter-spacing: 0; border-radius: 2px; background: rgba(255,255,255,.025); box-shadow: inset 0 0 0 1px rgba(255,255,255,.035); }
+  .genrebar .step:active, #genreBtn:active { background: rgba(105,245,220,.08); }
+  #genreBtn { display: block; padding: 6px 8px; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(105,245,220,.09); }
+  #genreBtn[aria-expanded="true"] { box-shadow: inset 0 0 0 1px rgba(105,245,220,.35); }
+  #dm-genre { height: 30px; }
+  /* the genre picker: one column per family; a genre may later open its sub-genres */
+  .genrepick { position: relative; z-index: 1; margin-top: 20px; padding-top: 18px; border-top: 1px solid rgba(105,245,220,.08);
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 22px; }
+  .genrepick[hidden] { display: none; }
+  .genrepick h4 { margin: 0 0 8px; font: 400 9px/1 var(--sans); letter-spacing: .26em; color: #5a706d; text-transform: uppercase; }
+  .genrepick ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+  .genrepick button { width: 100%; text-align: left; padding: 7px 8px; min-height: 32px; border-radius: 2px; font: 400 11px/1.2 var(--mono); letter-spacing: .04em;
+    color: var(--vfd-2); text-transform: lowercase; }
+  .genrepick button:hover { background: rgba(105,245,220,.05); }
+  .genrepick button.cur { color: var(--vfd); background: rgba(105,245,220,.1); text-shadow: 0 0 6px rgba(105,245,220,.6); }
+  .genrepick button small { color: #4f6764; font: inherit; margin-left: 6px; white-space: nowrap; }
   #dm-clock { height: 64px; margin-top: 14px; }
   #clock { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   canvas#scope { width: 100%; height: 46px; display: block; margin-top: 16px; }
@@ -348,7 +368,13 @@
   <div class="band"><section class="smoke">
     <div class="glassgrid vfd">
       <div>
-        <div class="lbl">station</div>
+        <div class="lbl">genre <b id="genreFam"></b></div>
+        <div class="genrebar">
+          <button id="gPrev" class="step" title="Previous genre" aria-label="Previous genre">&#9664;</button>
+          <button id="genreBtn" title="Pick a genre" aria-haspopup="true" aria-expanded="false"><canvas class="dm" id="dm-genre"></canvas></button>
+          <button id="gNext" class="step" title="Next genre" aria-label="Next genre">&#9654;</button>
+        </div>
+        <div class="lbl stl">station</div>
         <canvas class="dm" id="dm-station"></canvas>
         <canvas class="dm" id="dm-clock" data-cols="10"></canvas>
         <div id="clock">--:--:--.---</div>
@@ -366,10 +392,10 @@
           <button id="shuffle" class="touch" title="Roll a random station in any genre (a new link to share)"><span class="led"></span>shuffle</button>
           <button id="shuffleGenre" class="touch" title="Roll a random station in the current genre"><span class="led"></span>in genre</button>
         </div>
-        <label class="pick"><span class="lbl">genre</span><span class="dmsel"><canvas class="dm"></canvas><select id="preset" title="Genre or preset"></select></span></label>
         <label class="pick"><span class="lbl">kit</span><span class="dmsel"><canvas class="dm"></canvas><select id="kit" title="Kit: swaps the patches of every part set to patch 'kit'"></select></span></label>
       </div>
     </div>
+    <div id="genres" class="genrepick" hidden></div>
   </section></div>
 
   <div class="band"><section class="smoke plan">
@@ -520,21 +546,41 @@ $('reset').onclick = () => {
   renderControls();
 };
 
-// Genres grouped by family; the original presets under "classic".
+// Genres grouped by family; the original presets under "classic", last.
+// The picker is family > genre; sub-genres would hang under a genre as a third level.
 const families = {};
 PRESETS.forEach((p, i) => { (families[p.family || 'classic'] = families[p.family || 'classic'] || []).push(i); });
-$('preset').innerHTML = '<option value="">custom station</option>' + Object.entries(families).map(([f, list]) =>
-  `<optgroup label="${f}">${list.map(i => `<option value="${i}">${PRESETS[i].name}</option>`).join('')}</optgroup>`).join('');
+const familyOrder = [...Object.keys(families).filter(f => f !== 'classic'), 'classic'];
+const GENRE_ORDER = familyOrder.flatMap(f => f === 'classic' ? [] : families[f]); // the order of the step keys
+$('genres').innerHTML = familyOrder.map(f => `<div><h4>${f}</h4><ul>${families[f].map(i =>
+  `<li><button data-genre="${i}">${PRESETS[i].name}${PRESETS[i].bpmRange ? `<small>${PRESETS[i].bpmRange.join('-')}</small>` : ''}</button></li>`).join('')}</ul></div>`).join('');
+const genreOpen = open => { $('genres').hidden = !open; $('genreBtn').setAttribute('aria-expanded', String(open)); };
+$('genreBtn').onclick = () => genreOpen($('genres').hidden);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') genreOpen(false); });
+// a genre is its own station: the genre's preset, the same for every listener
+const tune = i => {
+  params = resolveParams(PRESETS[i]);
+  pins.clear();
+  apply(true);
+  renderControls();
+};
+$('genres').addEventListener('click', e => {
+  const b = e.target.closest('[data-genre]');
+  if (!b) return;
+  genreOpen(false);
+  tune(+b.dataset.genre);
+});
+let curGenre = -1;
+const step = d => {
+  const at = GENRE_ORDER.indexOf(curGenre);
+  tune(GENRE_ORDER[(at + d + GENRE_ORDER.length) % GENRE_ORDER.length]);
+};
+$('gPrev').onclick = () => step(-1);
+$('gNext').onclick = () => step(1);
 const PRESET_STRINGS = PRESETS.map(pr => encodeParams(resolveParams(pr)));
 $('kit').innerHTML = KITS.map(k => `<option value="${k.name}" title="${k.inspired}">${k.name}</option>`).join('');
 $('kit').onchange = () => {
   params = setKit(params, $('kit').value);
-  apply(true);
-  renderControls();
-};
-$('preset').onchange = () => {
-  if ($('preset').value === '') return;
-  params = resolveParams(PRESETS[$('preset').value]);
   apply(true);
   renderControls();
 };
@@ -582,11 +628,16 @@ function apply(rebuild = false) {
   $('note').textContent = !tuned ? ''
     : presetIdx > 0 ? `${PRESETS[presetIdx].family ? 'Genre' : 'Preset'} "${PRESETS[presetIdx].name}": a station of its own. Reset to hear the main station.`
     : 'You changed the knobs: you are now on your own frequency. Reset to hear the station.';
-  $('preset').value = presetIdx < 0 ? '' : String(presetIdx);
+  // the genre is always named: the exact genre station, or the genre the station comes closest to
+  const exact = presetIdx >= 0 && PRESETS[presetIdx].family;
+  const gi = curGenre = exact ? presetIdx : genreOf(params);
+  dmDraw($('dm-genre'), PRESETS[gi].name);
+  $('genreFam').textContent = `· ${PRESETS[gi].family}${exact ? '' : ' · closest match'}`;
+  for (const b of $('genres').querySelectorAll('[data-genre]')) b.classList.toggle('cur', +b.dataset.genre === (presetIdx >= 0 ? presetIdx : gi));
   stationText = !tuned ? 'main station'
-    : presetIdx >= 0 ? `${PRESETS[presetIdx].family || 'classic'} · ${PRESETS[presetIdx].name}` : `own frequency · ${params.bpm} bpm · ${KEYS[params.key]} ${params.scale}`;
+    : presetIdx >= 0 ? (PRESETS[presetIdx].family ? `genre station · ${params.bpm} bpm · ${KEYS[params.key]} ${params.scale}` : `preset · ${PRESETS[presetIdx].name}`)
+    : `own frequency · ${params.bpm} bpm · ${KEYS[params.key]} ${params.scale}`;
   dmDraw($('dm-station'), scrub ? previewText() : stationText);
-  dmSelect($('preset'));
   dmSelect($('kit'));
   lastStep = null;
   lastBar = null;

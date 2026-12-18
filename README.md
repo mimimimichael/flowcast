@@ -41,8 +41,9 @@ Open the demo in two browsers (or on two machines) and press *Play*. The
 fingerprint panel (under *expert*) shows a checksum for every second of
 audio; matching checksums mean bit-identical output.
 
-The main view is built around the Artist: the display says what it plays
-now, what comes next and when the next track starts; below sit the station
+The main view is built around the Artist: the display leads with the genre
+(the arrows step through them, a tap opens the picker, one column per family),
+then says what the Artist plays now, what comes next and when the next track starts; below sit the station
 (seed, home key and tempo), how much the Artist moves (steady, live,
 restless), the kit (a new kit for the genre, leaned by era, warmth and
 grit), the mix, and one strip per part with its sound, a pin that keeps it
