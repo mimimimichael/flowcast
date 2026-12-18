@@ -480,7 +480,7 @@ all genres), so the studio trims still hold.
 With `fx` on (studio mix), some parts get an effect of their own, and the
 reverb gives the drums a different space from the rest:
 
-- **Chorus on pads**: each voice writes into a 512-sample line and reads it
+- **Chorus on held pads** (sustain 0.4 or more; short chord stabs keep their one-sided delay): each voice writes into a 512-sample line and reads it
   back at two delays (7 ms, swept +-2.5 ms in opposite directions at 0.45
   Hz), one per side, mixed with the dry voice. It replaces the pads'
   one-sided delay as their width.

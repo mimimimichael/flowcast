@@ -98,6 +98,7 @@ const WARM = 0.08; // gentle cubic saturation before the filter (oscillator synt
 // Colour (`fx`): a chorus on pads, a phaser on arps, tape wow on
 // lo-fi patches, and the drums in a room of their own.
 const CHORUS: Record<string, number> = { pad: 0.7 };
+const CHORUS_SUSTAIN = 0.4; // only held pads: short chord stabs keep their one-sided delay
 const PHASER: Record<string, number> = { arp: 0.6 };
 const TAPE_WOW = 0.1; // semitones of wow and flutter on lo-fi patches
 const RESPOND = 0.75;
@@ -877,7 +878,7 @@ export function compileScore(params: ParamsInput) {
       wander,
       warm,
       scatter: expr && !c.melodic ? 1 : 0,
-      chorus: fx && c.waveId !== WAVE.PLUCK && c.waveId !== WAVE.MODAL ? CHORUS[c.role] || 0 : 0,
+      chorus: fx && c.waveId !== WAVE.PLUCK && c.waveId !== WAVE.MODAL && c.sustain >= CHORUS_SUSTAIN ? CHORUS[c.role] || 0 : 0,
       phaser: fx && c.waveId <= WAVE.TRI ? PHASER[c.role] || 0 : 0,
       wow: fx && c.melodic && (c.crush > 0 || c.hold > 1) ? TAPE_WOW : 0,
       room: fx && !c.melodic ? 1 : 0,
