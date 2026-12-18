@@ -118,7 +118,15 @@ const BACK_DAMP = 0.7;
 // Tempo map (the Planner keeps one tempo per track).
 const TEMPO_CYCLE = 16; // arcs before the tempo map repeats
 const TEMPO_SPAN = 8; // BPM an arc may sit off the home tempo at tempoDrift 1
-const XFADE_BARS = 16; // crossfade of a melodic part into its new sound
+// Track automation: a part's level moves like a fader, never jumps. A sound
+// change is the old sound's track fading out while the new one fades in
+// (equal power); melodic parts the conductor brings in fade in, and a pad
+// that sits out the next groove section fades out. Drums cut on the beat.
+const XFADE_BARS = 16; // crossfade of a melodic part into its new sound (drift field)
+const SWAP_FADE_BARS = 4; // crossfade into an arc's new sound
+const ENTRY_FADE_BARS = 2;
+const EXIT_FADE_BARS = 2;
+const FADE_ROLES: Record<string, number> = { pad: 1, lead: 1, arp: 1 };
 const PAD_CENTER = 5; // pad voicings gather around this many semitones above the channel's key note
 const GHOST = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1]; // ghost note rows of a bar
 const GHOST_VEL = 0.3;
@@ -959,17 +967,20 @@ export function compileScore(params: ParamsInput) {
         // a melodic part that changed its sound at this arc crossfades from the
         // old one over the first bars, equal power
         let prev = null, x = 1;
-        if (drift > 0 && conduct && SWAP_ROLES[c.role]) {
+        if (conduct && c.melodic && (drift <= 0 || SWAP_ROLES[c.role])) {
+          const bars = drift > 0 ? XFADE_BARS : SWAP_FADE_BARS;
           const arc = floorDiv(ctx.section, arcLen);
           const into = ((ctx.section - arc * arcLen) * p.sectionBars + ctx.barInSection) * STEPS_PER_BAR + ctx.i;
-          if (into < XFADE_BARS * STEPS_PER_BAR) {
+          if (into < bars * STEPS_PER_BAR) {
             const was = soundAt(c, arc - 1);
-            if (was !== soundAt(c, arc)) { prev = was; x = (into + 0.5) / (XFADE_BARS * STEPS_PER_BAR); }
+            if (was !== soundAt(c, arc)) { prev = was; x = (into + 0.5) / (bars * STEPS_PER_BAR); }
           }
         }
+        const fader = trackGain(c, ctx);
         for (let n = 0; n < notes.length; n++) {
           const spec = voiceSpec(c, notes[n], ctx, e);
           spec.noiseSeed = hash(seed, c.index, src, n, 9);
+          if (fader < 1) { spec.gainL *= fader; spec.gainR *= fader; }
           const at = start + lateOf(c, src);
           if (prev) {
             const old = voiceSpec(c, notes[n], ctx, e, prev);
@@ -1036,6 +1047,25 @@ export function compileScore(params: ParamsInput) {
       out.push({ start: at, order: order++, spec: ls, kick: false });
     }
     return order;
+  }
+
+  /**
+   * A part's fader at ctx (1 = its own level): melodic parts the conductor
+   * layers in fade in over their first bars, and a pad that sits out the
+   * next groove section fades out over its last bars, equal power.
+   */
+  function trackGain(c: Chan, ctx: Ctx) {
+    if (!conduct || !full || !FADE_ROLES[c.role] || ctx.kind !== GROOVE || ctx.q >= 0) return 1;
+    const s = ctx.section, arc = floorDiv(s, arcLen), k = s - arc * arcLen;
+    const at = ctx.barInSection * STEPS_PER_BAR + ctx.i;
+    if (k > 0 && !layered(c, s - 1) && arcPlanOf(arc).kinds[k - 1] === GROOVE && at < ENTRY_FADE_BARS * STEPS_PER_BAR) {
+      return dsin(0.5 * PI * (at + 0.5) / (ENTRY_FADE_BARS * STEPS_PER_BAR));
+    }
+    const left = p.sectionBars * STEPS_PER_BAR - at;
+    if (c.role === 'pad' && k + 1 < arcLen && !layered(c, s + 1) && arcPlanOf(arc).kinds[k + 1] === GROOVE && left <= EXIT_FADE_BARS * STEPS_PER_BAR) {
+      return dsin(0.5 * PI * (left - 0.5) / (EXIT_FADE_BARS * STEPS_PER_BAR));
+    }
+    return 1;
   }
 
   /** Micro-timing of a channel's notes, in samples (a delay, never early). */
