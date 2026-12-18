@@ -230,6 +230,7 @@
   .scrub { display: grid; grid-template-columns: auto 1fr 9em; gap: 16px; align-items: center; margin-top: 14px; position: relative; z-index: 1; }
   .scrub .touch { min-height: 0; padding: 9px 14px; display: flex; gap: 8px; align-items: center; font-size: 9px; }
   #scrubAt { font: 400 10px/1 var(--mono); color: var(--vfd-2); text-shadow: 0 0 6px rgba(105,245,220,.35); text-align: right; white-space: nowrap; }
+  #dm-station.away { filter: drop-shadow(0 0 2.5px rgba(255,180,92,.6)) hue-rotate(-140deg) saturate(1.4); }
   #scrubAt.away { color: #ffb45c; text-shadow: 0 0 6px rgba(255,180,92,.35); }
 
   /* ---- station groups and the band ------------------------------------------------------------- */
@@ -582,9 +583,9 @@ function apply(rebuild = false) {
     : presetIdx > 0 ? `${PRESETS[presetIdx].family ? 'Genre' : 'Preset'} "${PRESETS[presetIdx].name}": a station of its own. Reset to hear the main station.`
     : 'You changed the knobs: you are now on your own frequency. Reset to hear the station.';
   $('preset').value = presetIdx < 0 ? '' : String(presetIdx);
-  const stationText = !tuned ? 'main station'
+  stationText = !tuned ? 'main station'
     : presetIdx >= 0 ? `${PRESETS[presetIdx].family || 'classic'} · ${PRESETS[presetIdx].name}` : `own frequency · ${params.bpm} bpm · ${KEYS[params.key]} ${params.scale}`;
-  dmDraw($('dm-station'), stationText);
+  dmDraw($('dm-station'), scrub ? previewText() : stationText);
   dmSelect($('preset'));
   dmSelect($('kit'));
   lastStep = null;
@@ -751,14 +752,15 @@ function drawPlan(step) {
     if (inTrack % every === 0 && Math.abs(b - now) * px > 30) { g.font = mono(9); g.fillStyle = TEAL(0.45); g.fillText(String(inTrack + 1), X(b) + 3, RU / 2); }
   }
   // tracks
-  const nowTrack = trackOf(Math.floor(now));
+  const liveTheme = score.context(lastStep ?? step).theme;
   plan.tracks.forEach(tr => {
     const x0 = Math.max(X(tr.from), HW) + 1, x1 = Math.min(X(tr.to), W) - 1;
     if (x1 <= x0) return;
     g.fillStyle = TEAL(0.06); g.fillRect(x0, RU + 3, x1 - x0, SET - 6);
     g.strokeStyle = TEAL(0.35); g.lineWidth = 1; g.strokeRect(x0 + 0.5, RU + 3.5, x1 - x0 - 1, SET - 7);
-    const d = tr.index - nowTrack.index;
-    const name = d === 0 ? 'THIS TRACK' : d === 1 ? 'NEXT TRACK' : d < 0 ? 'EARLIER' : `TRACK +${d}`;
+    // counted from the track that plays live, so scrubbing shows how far away a track is
+    const d = tr.index - liveTheme;
+    const name = d === 0 ? 'THIS TRACK' : d === 1 ? 'NEXT TRACK' : d === -1 ? 'LAST TRACK' : `TRACK ${d > 0 ? '+' : ''}${d}`;
     const label = `${name} · ${KEYS[tr.key]} ${score.params.scale.toUpperCase()} · ${Math.round(tr.bpm)} BPM`;
     g.font = mono(9.5); g.fillStyle = TEAL(0.85);
     g.save(); g.beginPath(); g.rect(x0, RU, x1 - x0 - 4, SET); g.clip();
@@ -883,7 +885,8 @@ window.addEventListener('resize', () => { lastX = null; });
 
 // ---- time scrub: look back or ahead through the plan ------------------------------
 // Only the view moves. Every Listener keeps hearing the stream on the clock.
-let scrub = 0;
+let scrub = 0, stationText = '';
+const previewText = () => `preview ${fmtOffset(scrub)} · live is on the key`;
 const fmtOffset = sec => {
   const a = Math.abs(Math.round(sec)), h = Math.floor(a / 3600), m = Math.floor(a / 60) % 60, s = a % 60;
   return `${sec < 0 ? '-' : '+'}${h ? `${h}h ` : ''}${h || m ? `${m}m ` : ''}${s}s`;
@@ -896,6 +899,10 @@ function setScrub(sec) {
   $('scrubAt').textContent = scrub ? fmtOffset(scrub) : 'now';
   $('scrubAt').classList.toggle('away', !!scrub);
   $('nowLbl').textContent = scrub ? (scrub < 0 ? 'then' : 'there') : 'now';
+  // the big displays say plainly that this is a look elsewhere in time
+  dmDraw($('dm-station'), scrub ? previewText() : stationText);
+  $('dm-station').classList.toggle('away', !!scrub);
+  lastClock = '';
   lastBar = null; lastX = null;
 }
 $('scrub').oninput = () => setScrub(+$('scrub').value);
@@ -915,7 +922,7 @@ window.addEventListener('pointermove', e => {
 window.addEventListener('pointerup', () => { setTimeout(() => { drag = null; }, 0); });
 
 function tick() {
-  const now = player.clock.now();
+  const now = player.clock.now() + scrub * 1000; // the clock shows the time the view looks at
   const t = new Date(now).toISOString();
   $('clock').textContent = t.slice(11, 23);
   const shown = t.slice(11, 21); // tenths: the matrix redraws ten times a second
