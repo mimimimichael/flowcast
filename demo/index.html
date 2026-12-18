@@ -108,6 +108,7 @@
   .genrepick button:hover { background: rgba(105,245,220,.05); }
   .genrepick button.cur { color: var(--vfd); background: rgba(105,245,220,.1); text-shadow: 0 0 6px rgba(105,245,220,.6); }
   .genrepick button small { color: #4f6764; font: inherit; margin-left: 6px; white-space: nowrap; }
+  .genrepick button em { display: block; font: 400 9.5px/1.35 var(--sans); letter-spacing: .02em; color: #4f6764; font-style: normal; margin-top: 2px; text-transform: none; }
   #dm-clock { height: 64px; margin-top: 14px; }
   #clock { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   canvas#scope { width: 100%; height: 46px; display: block; margin-top: 16px; }
@@ -228,7 +229,7 @@
   .readout.artist { font-size: 11px; gap: 4px 16px; }
   .readout.artist b { font-weight: 400; color: var(--vfd); }
   .readout .amber { color: #ffb45c; text-shadow: 0 0 6px rgba(255,180,92,.35); }
-  .touchrow { grid-template-columns: repeat(3, 1fr); }
+  .touchrow { grid-template-columns: repeat(4, 1fr); }
 
   /* ---- the Artist's plan ------------------------------------------------------------------------ */
   .arrhead { display: flex; align-items: center; gap: 18px; position: relative; z-index: 1; flex-wrap: wrap; }
@@ -390,7 +391,8 @@
         <div class="touchrow">
           <button id="play" class="touch"><span class="led"></span>play</button>
           <button id="shuffle" class="touch" title="Roll a random station in any genre (a new link to share)"><span class="led"></span>shuffle</button>
-          <button id="shuffleGenre" class="touch" title="Roll a random station in the current genre"><span class="led"></span>in genre</button>
+          <button id="shuffleStyle" class="touch" title="Roll a random station in the current style"><span class="led"></span>in style</button>
+          <button id="shuffleFamily" class="touch" title="Roll a random station in any style of the current genre family"><span class="led"></span>in family</button>
         </div>
         <label class="pick"><span class="lbl">kit</span><span class="dmsel"><canvas class="dm"></canvas><select id="kit" title="Kit: swaps the patches of every part set to patch 'kit'"></select></span></label>
       </div>
@@ -469,7 +471,7 @@
 </div>
 
 <script type="module">
-import { createPlayer, DEFAULT_PARAMS, GLOBAL_KNOBS, CHANNEL_KNOBS, PRESETS, KITS, Engine, compileScore, encodeParams, decodeParams, shuffleParams, genreOf, resolveParams, setKit, setPatch, isEnum, SR, planAhead, trackBars, newKit, nextSound, soundLabel } from '../src/flowcast.ts';
+import { createPlayer, DEFAULT_PARAMS, GLOBAL_KNOBS, CHANNEL_KNOBS, PRESETS, KITS, Engine, compileScore, encodeParams, decodeParams, shuffleParams, styleOf, familyOf, shuffleFamily, genreTree, resolveParams, setKit, setPatch, isEnum, SR, planAhead, trackBars, newKit, nextSound, soundLabel } from '../src/flowcast.ts';
 
 const $ = id => document.getElementById(id);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -548,12 +550,12 @@ $('reset').onclick = () => {
 
 // Genres grouped by family; the original presets under "classic", last.
 // The picker is family > genre; sub-genres would hang under a genre as a third level.
-const families = {};
-PRESETS.forEach((p, i) => { (families[p.family || 'classic'] = families[p.family || 'classic'] || []).push(i); });
-const familyOrder = [...Object.keys(families).filter(f => f !== 'classic'), 'classic'];
-const GENRE_ORDER = familyOrder.flatMap(f => f === 'classic' ? [] : families[f]); // the order of the step keys
-$('genres').innerHTML = familyOrder.map(f => `<div><h4>${f}</h4><ul>${families[f].map(i =>
-  `<li><button data-genre="${i}">${PRESETS[i].name}${PRESETS[i].bpmRange ? `<small>${PRESETS[i].bpmRange.join('-')}</small>` : ''}</button></li>`).join('')}</ul></div>`).join('');
+const TREE = genreTree();
+const GENRE_ORDER = TREE.flatMap(f => f.styles.map(st => st.index)); // the order of the step keys
+const CLASSIC = PRESETS.map((p, i) => (p.family ? -1 : i)).filter(i => i >= 0);
+$('genres').innerHTML = TREE.map(f => `<div><h4>${f.family}</h4><ul>${f.styles.map(st =>
+  `<li><button data-genre="${st.index}" title="${st.blurb}">${st.name}<small>${st.bpmRange.join('-')}</small><em>${st.blurb}</em></button></li>`).join('')}</ul></div>`).join('') +
+  `<div><h4>classic</h4><ul>${CLASSIC.map(i => `<li><button data-genre="${i}">${PRESETS[i].name}</button></li>`).join('')}</ul></div>`;
 const genreOpen = open => { $('genres').hidden = !open; $('genreBtn').setAttribute('aria-expanded', String(open)); };
 $('genreBtn').onclick = () => genreOpen($('genres').hidden);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') genreOpen(false); });
@@ -584,9 +586,10 @@ $('kit').onchange = () => {
   apply(true);
   renderControls();
 };
-const roll = genre => {
+// roll(style) keeps pins whose role still fits; roll(undefined, p) tunes to a rolled station p
+const roll = (genre, rolled) => {
   const before = params;
-  params = shuffleParams(crypto.getRandomValues(new Uint32Array(1))[0], genre);
+  params = rolled || shuffleParams(crypto.getRandomValues(new Uint32Array(1))[0], genre);
   if (genre !== undefined) {
     // in genre, a pinned part keeps its sound when the new station has the same role there
     for (const i of pins) if (params.channels[i] && params.channels[i].role === before.channels[i].role) params.channels[i] = { ...before.channels[i] };
@@ -595,7 +598,8 @@ const roll = genre => {
   renderControls();
 };
 $('shuffle').onclick = () => roll();
-$('shuffleGenre').onclick = () => roll(genreOf(params));
+$('shuffleStyle').onclick = () => roll(styleOf(params));
+$('shuffleFamily').onclick = () => roll(undefined, shuffleFamily(crypto.getRandomValues(new Uint32Array(1))[0], familyOf(params)));
 
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); $('copy').textContent = 'Copied'; } catch { $('share').select(); }
@@ -630,7 +634,7 @@ function apply(rebuild = false) {
     : 'You changed the knobs: you are now on your own frequency. Reset to hear the station.';
   // the genre is always named: the exact genre station, or the genre the station comes closest to
   const exact = presetIdx >= 0 && PRESETS[presetIdx].family;
-  const gi = curGenre = exact ? presetIdx : genreOf(params);
+  const gi = curGenre = exact ? presetIdx : styleOf(params);
   dmDraw($('dm-genre'), PRESETS[gi].name);
   $('genreFam').textContent = `· ${PRESETS[gi].family}${exact ? '' : ' · closest match'}`;
   for (const b of $('genres').querySelectorAll('[data-genre]')) b.classList.toggle('cur', +b.dataset.genre === (presetIdx >= 0 ? presetIdx : gi));
@@ -1212,7 +1216,7 @@ function renderBand() {
     el.onclick = () => { const i = +el.dataset.pin; pins.has(i) ? pins.delete(i) : pins.add(i); renderControls(); };
   });
   root.querySelectorAll('[data-next]').forEach(el => {
-    el.onclick = () => { params = nextSound(params, PRESETS[genreOf(params)], +el.dataset.next, bias); apply(true); renderControls(); };
+    el.onclick = () => { params = nextSound(params, PRESETS[styleOf(params)], +el.dataset.next, bias); apply(true); renderControls(); };
   });
   requestAnimationFrame(() => root.querySelectorAll('canvas[data-label]').forEach(cv => dmDraw(cv, cv.dataset.label)));
   root.querySelectorAll('[data-name]').forEach(el => {
@@ -1277,7 +1281,7 @@ function renderOps() {
   // a new kit for the genre: pinned parts stay, the rest leans by the character sliders
   const reKit = n => {
     kitSeed = n;
-    params = newKit(params, PRESETS[genreOf(params)], n, { pins: [...pins], bias });
+    params = newKit(params, PRESETS[styleOf(params)], n, { pins: [...pins], bias });
     apply(true);
     renderControls();
   };
