@@ -85,11 +85,9 @@ function channel(combs: Line[], allpasses: Line[], x: number): number {
 // the sends in [n - RING, n]; a rebuild starts a whole segment earlier.
 const RING = 2048; // a power of two, longer than every tap
 const PREDELAY = 1152; // 24 ms
-const ROOM_L = [[254, 0.62], [682, 0.45], [1790, 0.28]];
-const ROOM_R = [[293, 0.6], [1133, 0.42], [1910, 0.27]];
-const [[DL0, RL0], [DL1, RL1], [DL2, RL2]] = ROOM_L;
-const [[DR0, RR0], [DR1, RR1], [DR2, RR2]] = ROOM_R;
-const ROOM_WET = 0.35;
+// three reflections per side: delays (samples) and gains
+const DL0 = 254, DL1 = 682, DL2 = 1790, RL0 = 0.22, RL1 = 0.16, RL2 = 0.1;
+const DR0 = 293, DR1 = 1133, DR2 = 1910, RR0 = 0.21, RR1 = 0.15, RR2 = 0.09;
 const ROOM_TAIL = 0.35; // share of the room send that also reaches the tail
 const ROOM_TAIL_TAP = 240; // 5 ms
 
@@ -132,9 +130,8 @@ export class Reverb {
         ps[w] = x;
         rs[w] = S2[i];
         x = ps[(n - PREDELAY) & M] + ROOM_TAIL * rs[(n - ROOM_TAIL_TAP) & M];
-        // three reflections per side, unrolled (this runs for every sample)
-        L[i] += ROOM_WET * (RL0 * rs[(n - DL0) & M] + RL1 * rs[(n - DL1) & M] + RL2 * rs[(n - DL2) & M]);
-        R[i] += ROOM_WET * (RR0 * rs[(n - DR0) & M] + RR1 * rs[(n - DR1) & M] + RR2 * rs[(n - DR2) & M]);
+        L[i] += (RL0 * rs[(n - DL0) & M] + RL1 * rs[(n - DL1) & M] + RL2 * rs[(n - DL2) & M]);
+        R[i] += (RR0 * rs[(n - DR0) & M] + RR1 * rs[(n - DR1) & M] + RR2 * rs[(n - DR2) & M]);
       }
       const cur = even ? this.a : this.b, old = even ? this.b : this.a;
       const w = PI * 0.5 * age / SEGMENT;
