@@ -18,10 +18,10 @@ Song position `n` counts samples at 48 kHz since the station epoch
 
 What makes it hold:
 
-1. **Stateless randomness** (`src/prng.js`). `hash(seed, a, b, c, d)` mixes
+1. **Stateless randomness** (`src/prng.ts`). `hash(seed, a, b, c, d)` mixes
    integers with 32-bit `Math.imul` arithmetic. There is no PRNG stream to
    replay.
-2. **Pure score** (`src/score.js`). `events(step)` returns the notes that start
+2. **Pure score** (`src/score.ts`). `events(step)` returns the notes that start
    at a 16th-note step, computed only from params and the step index. Patterns
    are generated as a whole from hashes and cached, but the cache only saves
    work: a pattern is a pure function of (seed, part, theme, letter).
@@ -29,15 +29,15 @@ What makes it hold:
    pattern. Echoes are generated as extra notes (a note at step
    `s - k * echoSteps` replayed quieter and darker), so even the delay effect
    has no state.
-3. **Self-contained voices** (`src/voice.js`). A voice starts from a fixed
+3. **Self-contained voices** (`src/voice.ts`). A voice starts from a fixed
    state; all modulation (envelopes, PWM, arpeggio, portamento, vibrato) is
    clocked from the note start (control rate: every 16 samples since
    note-on); its lifetime (gate + release) is known up front. Monophonic
    parts cut a note where the next one starts, which the score also knows
    up front.
-4. **Quantized knobs** (`src/schema.js`). Every knob snaps onto a fixed grid,
+4. **Quantized knobs** (`src/schema.ts`). Every knob snaps onto a fixed grid,
    so params and their shareable string render identically.
-5. **Canonical mixing** (`src/engine.js`). Floating-point addition is not
+5. **Canonical mixing** (`src/engine.ts`). Floating-point addition is not
    associative, so voices are always summed in the same order: by start
    sample, then by event order within the step.
 6. **No bus state.** The master stage is a memoryless soft clipper (with
@@ -52,7 +52,7 @@ What makes it hold:
    (`lookback` covers `duckTime`) to find the last kick.
    The studio mix adds a reverb, which has feedback; see *Reverb* below for
    how it stays deterministic.
-7. **Deterministic math** (`src/math.js`). ECMAScript only guarantees correct
+7. **Deterministic math** (`src/math.ts`). ECMAScript only guarantees correct
    rounding for basic arithmetic and `Math.sqrt`. `sin`, `cos`, `tan`, `exp2`
    and `mtof` are implemented with polynomials. A test fails if the audio path
    uses any other `Math` function or the `**` operator.
@@ -60,7 +60,7 @@ What makes it hold:
 ### Master bus (polish)
 
 With `polish` on (studio mix), the master stage is a glue compressor and a
-peak limiter in `src/bus.js` before the soft clipper. A compressor's gain
+peak limiter in `src/bus.ts` before the soft clipper. A compressor's gain
 depends on what it heard, so every gain here is a pure function of a finite
 window of the mix. The engine mixes in chunks of 128 samples on the song
 grid, one chunk ahead of what it plays, and the bus keeps each chunk's mean
@@ -83,7 +83,7 @@ alternates per row).
 
 ### Reverb
 
-A reverb's output depends on everything it heard, so `src/reverb.js`
+A reverb's output depends on everything it heard, so `src/reverb.ts`
 restarts it from silence on a fixed grid of 32768 samples (0.68 s) and
 crossfades two overlapping instances (equal power, with the engine's own
 `dsin`/`dcos`): the one started at the last grid line fades in while the
@@ -128,7 +128,7 @@ the cheapest. On top of that the arc may move to a related key (a fourth,
 fifth or step away, every other arc), lift the last drop by a semitone or
 two in genres that like it, and give one lead, arp or pad a different patch
 from the station's kit family for the whole arc. Such a swap only goes to a
-patch that fits (`src/match.js`, the same rules as shuffle) and is
+patch that fits (`src/match.ts`, the same rules as shuffle) and is
 level-matched to the patch it replaces. An arc plan is a pure function
 of the seed and the arc index, cached per arc, so late joiners compute the
 same arc plan without having heard the arcs before.
@@ -214,7 +214,7 @@ for every sample. With `tempoDrift` 0 the map is exactly `step * sps`.
 
 ### Harmony (theory composer)
 
-`src/harmony.js` holds the progression library: palettes per genre family, each
+`src/harmony.ts` holds the progression library: palettes per genre family, each
 with minor and major progressions written as roman numerals relative to the
 key (`i7 bVImaj7 iv7 v7`, `iiø7 V7 i7:2`, `!i bII i bII` with a tonic pedal).
 A theme picks one from its palette by hash. For every chord the engine
@@ -236,7 +236,7 @@ and cached; it is still a pure function of (seed, theme, step).
 
 ### Melody (theory composer)
 
-`src/melody.js` holds a library of one-bar rhythm cells (`x` note, `-`
+`src/melody.ts` holds a library of one-bar rhythm cells (`x` note, `-`
 hold, `.` rest) and short contours in scale steps. A lead phrase picks a
 rhythm close to the part's density (or keeps the part's fixed
 `rhythm` grid), a contour whose largest leap fits `leap`, and a starting
@@ -250,7 +250,7 @@ chord root. Arps play the chord's own tones (7ths and 9ths included).
 
 ### Grooves
 
-`src/grooves.js` holds one-bar grooves per palette: a line per role (`X`
+`src/grooves.ts` holds one-bar grooves per palette: a line per role (`X`
 accent, `x` hit, `o` ghost for drums; chord members `0` `3` `5` `7` `8`
 with `-` holds for the bass). With `beat` set, a theme picks a groove by
 hash and pattern letters after A take the next ones. A part's density still
@@ -316,7 +316,7 @@ fingerprint panel makes that a manual side-by-side check.
 ## Playback path
 
 The audio thread only plays. `createPlayer` starts a module Worker running
-the same core module (`src/worklet.js`) as the AudioWorklet: the worker
+the same core module (`src/worklet.ts`) as the AudioWorklet: the worker
 keeps the engine about 340 ms ahead of the playhead and sends 1024-sample
 chunks, addressed by song position, straight to the worklet over a
 MessageChannel. Heavy moments (a new arc plan, pattern generation, a
@@ -355,7 +355,7 @@ worklet as before (the browser test checks that path bit for bit).
 
 ## Radio sync
 
-`src/flowcast.js` maps the AudioContext's frame counter onto song position:
+`src/flowcast.ts` maps the AudioContext's frame counter onto song position:
 
 ```
 frameOffset = round((trueWallMs(outputPerfTime) - epochMs) * 48 - contextTime * 48000)
@@ -366,7 +366,7 @@ The worklet renders block `currentFrame + frameOffset`. The anchor is
 re-measured every 2 s; corrections under 5 ms are ignored, larger ones cause a
 rebuild (a jump, not a glitch-free resample, for now).
 
-`trueWallMs` comes from `Clock` (`src/clock.js`): `performance.timeOrigin +
+`trueWallMs` comes from `Clock` (`src/clock.ts`): `performance.timeOrigin +
 performance.now()` (monotonic, immune to system clock jumps) plus an offset.
 Without a time server the offset is 0 and accuracy is that of the device's
 NTP sync, usually within a few tens of milliseconds. With `timeUrl`, the offset
@@ -438,7 +438,7 @@ start like everything else:
   master), and **bursts**: a sawtooth gate over the first 11 ms periods for
   hand claps.
 
-Patches, kits and genres live in `src/patches.js` and `src/presets.js`.
+Patches, kits and genres live in `src/patches.ts` and `src/presets.ts`.
 They only supply knob values, which `resolveParams` layers under the knobs a
 part sets itself. The AudioWorklet always receives resolved params, so
 `npm run build` replaces that data with name-only stubs in the worklet

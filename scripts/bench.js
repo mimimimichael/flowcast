@@ -5,14 +5,22 @@
 //   node scripts/bench.js --json bench.json   also write the numbers as JSON
 //   node scripts/bench.js --base ../main      compare against another checkout
 //
+// Each side is the engine as it ships: src/ bundled by esbuild (what the
+// browser runs), not the sources Node would load, so a .js base and a .ts
+// head compare like for like.
+//
 // With --base, both engines render every preset in alternating rounds on the
 // same machine (the fastest of the rounds counts), so runner speed cancels
 // out. The run fails when the total render time is more than --budget
 // percent slower than the base (default 10), or any single preset more than
-// twice that.
+// twice that. A preset over its budget is measured again (CONFIRM more
+// alternating rounds, fastest counts) before it fails the run: on a shared CI
+// runner one round of one preset can be off by 25 % either way.
 
-import { writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { build } from 'esbuild';
 import { pathToFileURL } from 'node:url';
 
 const args = process.argv.slice(2);
@@ -22,12 +30,22 @@ const ROUNDS = Number(opt('--rounds', 3));
 const BUDGET = Number(opt('--budget', 10));
 const JSON_OUT = opt('--json', null);
 const BASE = opt('--base', null);
+const CONFIRM = 6;
 
+const tmp = mkdtempSync(join(tmpdir(), 'flowcast-bench-'));
+let bundles = 0;
 async function load(dir) {
-  const url = p => pathToFileURL(resolve(dir, p)).href;
-  const [{ Engine }, { SR, EPOCH_MS }, { PRESETS }, { resolveParams }] = await Promise.all(
-    ['src/engine.js', 'src/constants.js', 'src/presets.js', 'src/schema.js'].map(p => import(url(p))));
-  return { Engine, SR, EPOCH_MS, PRESETS, resolveParams };
+  // extensionless imports: a base checkout may predate the .ts sources
+  const out = join(tmp, `engine-${bundles++}.mjs`);
+  await build({
+    stdin: {
+      contents: `export { Engine } from './src/engine';\nexport { SR, EPOCH_MS } from './src/constants';\n`
+        + `export { PRESETS } from './src/presets';\nexport { resolveParams } from './src/schema';\n`,
+      resolveDir: resolve(dir),
+    },
+    bundle: true, format: 'esm', target: 'es2020', outfile: out, logLevel: 'error',
+  });
+  return import(pathToFileURL(out).href);
 }
 
 // One fixed moment, so every run renders the same music.
@@ -80,7 +98,16 @@ if (base) {
   const both = Object.values(best).filter(b => b.base !== undefined);
   const total = (both.reduce((s, b) => s + b.head, 0) / both.reduce((s, b) => s + b.base, 0) - 1) * 100;
   console.log(`total render time vs base: ${total >= 0 ? '+' : ''}${total.toFixed(1)} % (budget +${BUDGET} %, +${2 * BUDGET} % per preset)`);
-  const slow = rows.filter(r => r['change %'] > 2 * BUDGET);
-  for (const r of slow) console.error(`${r.preset} is ${r['change %']} % slower than base`);
+  const slow = [];
+  for (const r of rows.filter(r => r['change %'] > 2 * BUDGET)) {
+    const b = best[r.preset];
+    const preset = side => (side === 'head' ? head : base).PRESETS.find(q => q.name === r.preset);
+    for (let k = 0; k < CONFIRM; k++) {
+      for (const [side, lib] of k % 2 ? [...libs].reverse() : libs) b[side] = Math.min(b[side], time(lib, preset(side)));
+    }
+    const change = +((b.head / b.base - 1) * 100).toFixed(1);
+    console.log(`${r.preset}: ${r['change %']} % slower in the first rounds, ${change} % after ${CONFIRM} more`);
+    if (change > 2 * BUDGET) { slow.push(r.preset); console.error(`${r.preset} is ${change} % slower than base`); }
+  }
   if (total > BUDGET || slow.length) process.exit(1);
 }

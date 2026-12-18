@@ -1,6 +1,6 @@
 # Knobs
 
-Every knob is a register with a fixed range and step (see `src/schema.js`).
+Every knob is a register with a fixed range and step (see `src/schema.ts`).
 Values are snapped onto that grid, so each knob has a finite number of
 positions, each with a fixed, deterministic effect. A test checks that moving
 any knob changes the sound.
@@ -44,7 +44,7 @@ station.
 
 Shuffle only makes swaps that fit. A patch may not bring a flavour the genre
 lacks (chip, lofi or organic patches), and by the measurements in
-`src/fit.js` it must behave like the patch it replaces: it may not choke
+`src/fit.ts` it must behave like the patch it replaces: it may not choke
 (sound in under 70% of the time the old one did), add low-end mud or get
 much harsher. Each swap is level-matched to the patch it replaces. Melodic
 patches are measured at several note lengths, because a slow pad sounds full
@@ -52,10 +52,10 @@ on long chords and hardly at all on short stabs: the checks and the level
 match use the part's own `gate`. `npm run fit` (scripts/fit.js) renders
 every swappable patch solo in each role in a few reference genres and
 rewrites that table; run it after adding or changing patches. The
-conductor's patch swaps (`src/match.js`) follow the same rules. By hand,
+conductor's patch swaps (`src/match.ts`) follow the same rules. By hand,
 every combination stays possible.
 
-Presets (`src/presets.js`), patch names and kit names are append-only: a
+Presets (`src/presets.ts`), patch names and kit names are append-only: a
 string refers to them by index. Until 1.0 the format may still change.
 
 ### Patches in the string

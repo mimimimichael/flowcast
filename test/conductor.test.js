@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderRange, sha256, firstDiff } from './helpers.js';
-import { SR } from '../src/constants.js';
-import { PRESETS } from '../src/presets.js';
-import { resolveParams } from '../src/schema.js';
-import { compileScore } from '../src/score.js';
+import { SR } from '../src/constants.ts';
+import { PRESETS } from '../src/presets.ts';
+import { resolveParams } from '../src/schema.ts';
+import { compileScore } from '../src/score.ts';
 
 const preset = name => resolveParams(PRESETS.find(p => p.name === name));
 const rowsPerSection = p => 16 * p.sectionBars;
@@ -92,7 +92,7 @@ test('tempoDrift 0 keeps a fixed grid', () => {
 });
 
 test('planner: a track of two arcs keeps one key, tempo, theme and set of sounds', async () => {
-  const { shuffleParams } = await import('../src/shuffle.js');
+  const { shuffleParams } = await import('../src/shuffle.ts');
   for (let n = 1; n <= 8; n++) {
     const p = shuffleParams(n * 7919);
     const sc = compileScore(p);
@@ -116,7 +116,7 @@ test('planner: a track of two arcs keeps one key, tempo, theme and set of sounds
 });
 
 test('planner: at most one part sits out a phrase', async () => {
-  const { shuffleParams } = await import('../src/shuffle.js');
+  const { shuffleParams } = await import('../src/shuffle.ts');
   for (let n = 1; n <= 12; n++) {
     const p = { ...shuffleParams(n * 7919), drift: 1 };
     if (!(p.conduct > 0 && p.arrange >= 0.5)) continue; // the planner needs the full arrangement

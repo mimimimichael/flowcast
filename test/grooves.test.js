@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GROOVES, BEATS } from '../src/grooves.js';
-import { resolveParams } from '../src/schema.js';
-import { compileScore } from '../src/score.js';
-import { PRESETS } from '../src/presets.js';
+import { GROOVES, BEATS } from '../src/grooves.ts';
+import { resolveParams } from '../src/schema.ts';
+import { compileScore } from '../src/score.ts';
+import { PRESETS } from '../src/presets.ts';
 
 test('the groove library is well formed', () => {
   let n = 0;

@@ -10,7 +10,7 @@
 //   <name>    a patch from the library below (mix and match)
 //
 // Patches sit under the channel's knobs: a knob the channel sets explicitly
-// wins over the patch (see resolveParams in src/schema.js).
+// wins over the patch (see resolveParams in src/schema.ts).
 //
 // The library emulates the character of well-known drum machines and synths
 // with the engine's own synthesis. Names are descriptive; the comments say
@@ -19,7 +19,12 @@
 // Patch names, kit names and the generator are append-only: parameter
 // strings refer to them by index, and 'gen' patches by generator output.
 
-import { rand } from './prng.js';
+import { rand } from './prng.ts';
+
+/** A named set of sound knob values. */
+export type Patch = Record<string, number | string>;
+/** A kit: one patch name per role, plus its name and what inspired it. */
+export type Kit = { name: string; inspired: string; [role: string]: string };
 
 /** Knobs that belong to the instrument (set by patches, reset when a patch loads). */
 export const SOUND_KNOBS = [
@@ -31,10 +36,10 @@ export const SOUND_KNOBS = [
 ];
 
 // Envelope shorthands: [attack, decay, sustain, release].
-const env = (attack, decay, sustain, release) => ({ attack, decay, sustain, release });
-const drum = (decay, release = 0.05) => env(0, decay, 0, release);
+const env = (attack: number, decay: number, sustain: number, release: number) => ({ attack, decay, sustain, release });
+const drum = (decay: number, release = 0.05) => env(0, decay, 0, release);
 
-export const PATCHES = {
+export const PATCHES: Record<string, Patch> = {
   // ---- kicks ------------------------------------------------------------
   // long sine boom with a slow pitch sweep (1980 analog drum machine)
   'boom kick': { wave: 'sine', note: 31, pitchAmt: 30, pitchDecay: 0.04, ...drum(0.7, 0.1), filter: 'off', drive: 0.15 },
@@ -258,8 +263,8 @@ export const PATCH_NAMES = Object.keys(PATCHES);
 /** Roles a kit fills. clap, ohat (open hat) and perc are drum roles. */
 export const KIT_ROLES = ['kick', 'snare', 'clap', 'hat', 'ohat', 'perc', 'bass', 'lead', 'arp', 'pad'];
 
-const kit = (name, inspired, ...patches) => {
-  const k = { name, inspired };
+const kit = (name: string, inspired: string, ...patches: string[]): Kit => {
+  const k: Kit = { name, inspired };
   KIT_ROLES.forEach((r, i) => { k[r] = patches[i]; });
   return k;
 };
@@ -333,7 +338,7 @@ export const KITS = [
 export const KIT_NAMES = KITS.map(k => k.name);
 
 /** Patch name a kit plays for a role. */
-export function kitPatch(kitName, role) {
+export function kitPatch(kitName: string, role: string): string {
   const k = KITS[Math.max(0, KIT_NAMES.indexOf(kitName))];
   return k[role] || k.lead;
 }
@@ -342,15 +347,15 @@ export function kitPatch(kitName, role) {
 // genPatch(role, n): a patch rolled from a number, within ranges that suit
 // the role. Deterministic; part of the station format, so append-only.
 
-const DRUMS = { kick: 1, snare: 1, clap: 1, hat: 1, ohat: 1, perc: 1 };
+const DRUMS: Record<string, number> = { kick: 1, snare: 1, clap: 1, hat: 1, ohat: 1, perc: 1 };
 
-export function genPatch(role, n) {
+export function genPatch(role: string, n: number): Patch {
   let k = 0;
   const r = () => rand(n >>> 0, 0x9a7c, k++);
-  const pick = list => list[Math.floor(r() * list.length)];
-  const range = (lo, hi) => lo + (hi - lo) * r();
-  const chance = x => r() < x;
-  const p = {};
+  const pick = <T>(list: T[]): T => list[Math.floor(r() * list.length)];
+  const range = (lo: number, hi: number) => lo + (hi - lo) * r();
+  const chance = (x: number) => r() < x;
+  const p: Patch = {};
   const lofi = () => {
     if (chance(0.2)) p.crush = pick([4, 5, 6, 8]);
     if (chance(0.2)) p.hold = pick([2, 3, 4]);

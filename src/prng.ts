@@ -6,7 +6,7 @@
 // (seed, channel, position, purpose). Only 32-bit integer ops are used, which
 // behave identically in every JavaScript engine.
 
-function fmix(h) {
+function fmix(h: number): number {
   h ^= h >>> 16;
   h = Math.imul(h, 0x85ebca6b);
   h ^= h >>> 13;
@@ -16,7 +16,7 @@ function fmix(h) {
 }
 
 // Mix one number (integer up to 2^53, may be negative) into a hash state.
-function mix(h, v) {
+function mix(h: number, v: number): number {
   const lo = v | 0;
   const hi = Math.floor(v / 4294967296) | 0;
   h = Math.imul(h ^ lo, 0x9e3779b1);
@@ -26,7 +26,7 @@ function mix(h, v) {
 }
 
 // Hash any number of integers to a uint32.
-export function hash(seed, a = 0, b = 0, c = 0, d = 0) {
+export function hash(seed: number, a = 0, b = 0, c = 0, d = 0) {
   let h = seed | 0;
   h = mix(h, a);
   h = mix(h, b);
@@ -36,17 +36,17 @@ export function hash(seed, a = 0, b = 0, c = 0, d = 0) {
 }
 
 // Uniform float in [0, 1).
-export function rand(seed, a, b, c, d) {
+export function rand(seed: number, a?: number, b?: number, c?: number, d?: number): number {
   return hash(seed, a, b, c, d) / 4294967296;
 }
 
 // Uniform integer in [0, n).
-export function randInt(seed, n, a, b, c, d) {
+export function randInt(seed: number, n: number, a?: number, b?: number, c?: number, d?: number): number {
   return Math.floor(rand(seed, a, b, c, d) * n);
 }
 
 // Seed from a string (FNV-1a over UTF-16 code units) or a number.
-export function seedOf(value) {
+export function seedOf(value: unknown): number {
   if (typeof value === 'number') return fmix(value >>> 0);
   let h = 0x811c9dc5;
   const s = String(value);

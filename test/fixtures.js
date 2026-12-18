@@ -1,5 +1,5 @@
 // Params that switch on every tracker effect at once, to stress determinism.
-import { DEFAULT_PARAMS } from '../src/schema.js';
+import { DEFAULT_PARAMS } from '../src/schema.ts';
 
 export const TORTURE = {
   ...DEFAULT_PARAMS,

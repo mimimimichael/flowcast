@@ -52,24 +52,24 @@ a late joiner never heard it. In return it knows the future. So:
 
 | Faculty | Horizon | Decides | Code today | Knobs |
 | --- | --- | --- | --- | --- |
-| **Curator** | station | genre, kit, scale, tempo, which patches fit together | `shuffle.js`, `presets.js`, `match.js`, `fit.js` | `seed`, preset, `kit`, `patch` |
-| **Planner** | set, track | tracks of two arcs; key, tempo and patch swaps per track; the change budget | `score.js` (`plan`, `trackKey`) | `plan`, `tempoDrift`, `swapRate` |
-| **Conductor** | arc | the arc plan: where breakdown and drops sit, which parts join in which order, key lift | `score.js` (`planOf`) | `conduct` |
-| **Arranger** | section | section kinds, energy, build-up devices | `score.js` (`kind`, `arrangement`, `riserSpec`) | `arrange`, `sectionBars` |
-| **Composer** | theme | progression, chord scales, voicings, melody, cells and hook, grooves | `harmony.js`, `melody.js`, `grooves.js`, `score.js` | `composer`, `harmony`, `beat`, `motif`, `groove`, `evolve`, `form`, `patternBars` |
-| **Performer** | phrase, bar | turnarounds, mute jams, mutations, the foreground part, wandering macros | `score.js` (`wander`, `macrosAt`, `jamMuted`, `phraseMove`, `foreground`) | `drift`, `driftRate`, `phrase`, `variation` |
+| **Curator** | station | genre, kit, scale, tempo, which patches fit together | `shuffle.ts`, `presets.ts`, `match.ts`, `fit.ts` | `seed`, preset, `kit`, `patch` |
+| **Planner** | set, track | tracks of two arcs; key, tempo and patch swaps per track; the change budget | `score.ts` (`plan`, `trackKey`) | `plan`, `tempoDrift`, `swapRate` |
+| **Conductor** | arc | the arc plan: where breakdown and drops sit, which parts join in which order, key lift | `score.ts` (`planOf`) | `conduct` |
+| **Arranger** | section | section kinds, energy, build-up devices | `score.ts` (`kind`, `arrangement`, `riserSpec`) | `arrange`, `sectionBars` |
+| **Composer** | theme | progression, chord scales, voicings, melody, cells and hook, grooves | `harmony.ts`, `melody.ts`, `grooves.ts`, `score.ts` | `composer`, `harmony`, `beat`, `motif`, `groove`, `evolve`, `form`, `patternBars` |
+| **Performer** | phrase, bar | turnarounds, mute jams, mutations, the foreground part, wandering macros | `score.ts` (`wander`, `macrosAt`, `jamMuted`, `phraseMove`, `foreground`) | `drift`, `driftRate`, `phrase`, `variation` |
 | **Ear** (offline) | corpus | how produced and how balanced the stream is; never runs in the stream | `scripts/critic.js`, `scripts/fit.js` | none |
 
-Today the faculties live mostly in `score.js`; they will move into
+Today the faculties live mostly in `score.ts`; they will move into
 `src/artist/`, one module per faculty behind one Artist entry point.
 
 ### Units of the Machine
 
 | Unit | Does | Code | Knobs |
 | --- | --- | --- | --- |
-| **Voice** | one sounding note: generator, envelope, filter, effects | `voice.js` | the part's sound knobs |
-| **Studio** | role trims, reverb, width, analog tolerance, mastering | `engine.js`, `reverb.js`, `bus.js` | `mix`, `space`, `polish`, `master`, `duck` |
-| **Transport** | clock sync, render-ahead, crossfades, tuning in | `clock.js`, `flowcast.js`, `worklet.js`, `session.js` | `timeUrl`, `stream` |
+| **Voice** | one sounding note: generator, envelope, filter, effects | `voice.ts` | the part's sound knobs |
+| **Studio** | role trims, reverb, width, analog tolerance, mastering | `engine.ts`, `reverb.ts`, `bus.ts` | `mix`, `space`, `polish`, `master`, `duck` |
+| **Transport** | clock sync, render-ahead, crossfades, tuning in | `clock.ts`, `flowcast.ts`, `worklet.ts`, `session.ts` | `timeUrl`, `stream` |
 
 ### Artist knobs and Artist profiles
 
