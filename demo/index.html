@@ -210,6 +210,24 @@
   .readout .amber { color: #ffb45c; text-shadow: 0 0 6px rgba(255,180,92,.35); }
   .touchrow { grid-template-columns: repeat(3, 1fr); }
 
+  /* ---- the Artist's plan ------------------------------------------------------------------------ */
+  .arrhead { display: flex; align-items: center; gap: 18px; position: relative; z-index: 1; flex-wrap: wrap; }
+  .arrhead .lbl b { color: #8aa29e; font-weight: 400; }
+  .legend { display: flex; gap: 16px; font: 400 9px/1 var(--sans); letter-spacing: .18em; color: #5a706d; }
+  .legend i { display: inline-block; width: 14px; height: 8px; margin-right: 6px; vertical-align: -1px; border-radius: 1px; }
+  .lg-clip { background: rgba(105,245,220,.22); box-shadow: inset 0 0 0 1px rgba(105,245,220,.6); }
+  .lg-level { height: 0 !important; border-top: 2px solid #ffb45c; }
+  .lg-swap { width: 2px !important; background: #d9fff8; }
+  .lg-build { background: rgba(255,180,92,.4); }
+  .zoom { margin-left: auto; display: flex; gap: 6px; }
+  .zoom .touch { min-height: 0; padding: 8px 12px; display: flex; gap: 8px; align-items: center; font-size: 9px; }
+  .arrwrap { position: relative; z-index: 1; margin-top: 14px; touch-action: pan-y; }
+  canvas#arr { display: block; width: 100%; height: 300px; cursor: crosshair; }
+  .tip { position: absolute; z-index: 2; max-width: 320px; padding: 9px 11px; border-radius: 3px; pointer-events: none; font: 400 10px/1.5 var(--mono); color: var(--vfd);
+    background: rgba(3,10,10,.94); box-shadow: 0 0 0 1px rgba(105,245,220,.35), 0 8px 24px rgba(0,0,0,.7); text-shadow: 0 0 6px rgba(105,245,220,.35); }
+  .tip small { display: block; font: 400 8.5px/1.6 var(--sans); letter-spacing: .24em; color: #5a706d; text-shadow: none; text-transform: lowercase; }
+  .tip[hidden] { display: none; }
+
   /* ---- station groups and the band ------------------------------------------------------------- */
   .ops { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
   .group .hint2 { font: 400 9.5px/1.45 var(--sans); color: var(--ink-3); text-shadow: 0 1px 0 rgba(255,255,255,.5); }
@@ -222,6 +240,18 @@
     box-shadow: inset 0 1px 0 rgba(0,0,0,.18), inset 0 0 0 1px rgba(0,0,0,.06), 0 1px 0 rgba(255,255,255,.75); }
   .p.off .knob-row, .p.off .window { opacity: .38; }
   .p .kn { grid-template-columns: 46px 1fr; }
+  .slotwrap { position: relative; display: block; min-width: 0; }
+  .slotwrap .rng { position: absolute; top: 13px; height: 4px; border-radius: 2px; pointer-events: none; background: rgba(105,245,220,.24); box-shadow: 0 0 6px rgba(105,245,220,.25); }
+  .slotwrap .live { position: absolute; top: 13px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; pointer-events: none; background: #d9fff8;
+    box-shadow: 0 0 3px 1px rgba(105,245,220,.95), 0 0 9px rgba(105,245,220,.6); transition: left .4s linear; }
+  .slotwrap .live.rest { background: #2f5a54; box-shadow: none; }
+  .slotwrap::before { content: ""; position: absolute; left: 0; right: 0; top: 12.5px; height: 5px; border-radius: 3px; background: #1d1f21;
+    box-shadow: inset 0 1px 2px rgba(0,0,0,.9), 0 1px 0 rgba(255,255,255,.8), 0 -1px 0 rgba(0,0,0,.12); }
+  .slotwrap input[type=range] { position: relative; z-index: 1; display: block; }
+  .slotwrap input[type=range]::-webkit-slider-runnable-track { background: transparent; box-shadow: none; }
+  .slotwrap input[type=range]::-moz-range-track { background: transparent; box-shadow: none; }
+  .p .state { font: 400 9px/1.3 var(--sans); letter-spacing: .14em; color: var(--ink-3); text-shadow: 0 1px 0 rgba(255,255,255,.5); min-height: 1.3em; }
+  .p .state b { font-weight: 500; color: var(--ink-2); }
 
   /* ---- expert drawer ---------------------------------------------------------------------------- */
   .expert-body { display: grid; gap: 18px; margin-top: 12px; }
@@ -242,6 +272,7 @@
     .deck, header.plate { padding-left: 14px; padding-right: 14px; } .smoke { padding: 16px; }
     .links { margin-left: 0; text-align: left; } .logo i { display: none; }
     .share { grid-template-columns: 1fr 1fr; } .share input { grid-column: 1 / -1; }
+    .legend, .arrhead .lbl b { display: none; } .zoom .touch { padding: 7px 9px; }
     .band8 { grid-template-columns: 1fr 1fr; gap: 10px; } .p { padding: 10px 10px 9px; } .p .knob-row { display: none; }
     #dm-clock { height: 44px; }
   }
@@ -289,6 +320,21 @@
         <label class="pick"><span class="lbl">kit</span><span class="dmsel"><canvas class="dm"></canvas><select id="kit" title="Kit: swaps the patches of every part set to patch 'kit'"></select></span></label>
       </div>
     </div>
+  </section></div>
+
+  <div class="band"><section class="smoke plan">
+    <div class="arrhead">
+      <div class="lbl">the artist's plan <b>· already decided, the same for every listener</b></div>
+      <div class="legend">
+        <span><i class="lg-clip"></i>plays</span><span><i class="lg-level"></i>level</span><span><i class="lg-swap"></i>new sound</span><span><i class="lg-build"></i>build-up</span>
+      </div>
+      <div class="zoom">
+        <button class="touch" data-zoom="phrase"><span class="led"></span>phrase</button>
+        <button class="touch on" data-zoom="tracks"><span class="led"></span>2 tracks</button>
+        <button class="touch" data-zoom="set"><span class="led"></span>set</button>
+      </div>
+    </div>
+    <div class="arrwrap"><canvas id="arr"></canvas><div class="tip" id="tip" hidden></div></div>
   </section></div>
 
   <div class="deck area">
@@ -342,7 +388,7 @@
 </div>
 
 <script type="module">
-import { createPlayer, DEFAULT_PARAMS, GLOBAL_KNOBS, CHANNEL_KNOBS, PRESETS, KITS, CATEGORIES, PADS, ROLE_CATEGORIES, patchesIn, Engine, compileScore, encodeParams, decodeParams, shuffleParams, genreOf, resolveParams, setKit, setPatch, isEnum, SR } from '../src/flowcast.ts';
+import { createPlayer, DEFAULT_PARAMS, GLOBAL_KNOBS, CHANNEL_KNOBS, PRESETS, KITS, CATEGORIES, PADS, ROLE_CATEGORIES, patchesIn, Engine, compileScore, encodeParams, decodeParams, shuffleParams, genreOf, resolveParams, setKit, setPatch, isEnum, SR, planAhead, trackBars } from '../src/flowcast.ts';
 
 const $ = id => document.getElementById(id);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -484,6 +530,7 @@ function apply(rebuild = false) {
   dmSelect($('kit'));
   lastStep = null;
   lastBar = null;
+  lastX = null;
   // while playing, the render worker reports the cost; otherwise the meter
   // renders on the main thread: only for a new station, and briefly
   if (rebuild && !workerCost) { clearTimeout(benchTimer); benchTimer = setTimeout(bench, 1500); }
@@ -560,8 +607,8 @@ function artistReadout(step) {
   const p = score.params, ctx = score.context(step), bar = Math.floor(step / 16);
   const tracked = p.conduct > 0 && p.plan && p.arrange > 0;
   const unit = tracked ? 'track' : 'theme';
-  const arc = score.arcLen && p.conduct > 0 ? ` · arc ${Math.floor(ctx.section / score.arcLen) % (tracked ? 2 : 1e9) + 1}` : '';
-  $('now').innerHTML = `<b>${unit} ${ctx.theme + 1}</b>${arc} · <b>${phaseOf(ctx)}</b> · ${keyAt(ctx)} · ${bpmAt(step)} bpm`;
+  const arc = tracked ? ` · arc ${Math.floor(ctx.section / score.arcLen) % 2 + 1} of 2` : '';
+  $('now').innerHTML = `<b>${phaseOf(ctx)}</b>${arc} · ${keyAt(ctx)} · ${bpmAt(step)} bpm`;
   // next: the next change of phase, and the drop behind a build
   const now = phaseOf(score.context(bar * 16 + 15));
   let next = '';
@@ -578,11 +625,203 @@ function artistReadout(step) {
   for (let b = bar + 1; b < bar + 1025; b++) {
     const c = score.context(b * 16);
     if (c.theme === ctx.theme) continue;
-    then = `${unit} ${c.theme + 1} in ${bars(b - bar)} · ${keyAt(c)} · ${bpmAt(b * 16)} bpm`;
+    then = `next ${unit} in ${bars(b - bar)} · ${keyAt(c)} · ${bpmAt(b * 16)} bpm`;
     break;
   }
   $('then').textContent = then;
 }
+// ---- the Artist's plan: an arrangement view -------------------------------------
+// Lanes per part over the bar grid, the playhead a third in, two thirds of the
+// view the plan ahead. Everything comes from planAhead (src/plan.ts).
+const TEAL = a => `rgba(105,245,220,${a})`, AMBER = a => `rgba(255,180,92,${a})`;
+const PHASE_FILL = { groove: TEAL(0.2), drop: TEAL(0.48), breakdown: TEAL(0.09), build: AMBER(0.38) };
+let zoom = 'tracks', planCache = null, planKey = '', layout = null, lastDraw = 0, lastX = null, tipAt = null;
+// a phone starts on the phrase view: two tracks are too dense at that width
+if (innerWidth < 560) { zoom = 'phrase'; document.querySelectorAll('[data-zoom]').forEach(o => o.classList.toggle('on', o.dataset.zoom === 'phrase')); }
+document.querySelectorAll('[data-zoom]').forEach(el => {
+  el.onclick = () => {
+    zoom = el.dataset.zoom;
+    document.querySelectorAll('[data-zoom]').forEach(o => o.classList.toggle('on', o === el));
+    lastX = null;
+  };
+});
+const spanBars = () => zoom === 'phrase' ? 32 : (zoom === 'set' ? 6 : 2) * trackBars(score);
+const partName = c => DRUM_ROLES[c.role] ? PAD_NAMES[c.role] : c.role;
+function planFor(from, bars) {
+  const key = `${$('share').value}|${from}|${bars}`;
+  if (key !== planKey) { planKey = key; planCache = planAhead(score, from, bars); }
+  return planCache;
+}
+function drawPlan(step) {
+  const cv = $('arr');
+  const W = cv.clientWidth;
+  if (!W) return;
+  const now = step / 16, span = spanBars(), from = now - span / 3;
+  const narrow = W < 560;
+  const HW = narrow ? 64 : 132, RU = 16, SET = 22, SEC = narrow ? 26 : 34, GAP = 4;
+  const px = (W - HW) / span, X = b => HW + (b - from) * px;
+  // redraw when the view moved by half a pixel, at most 30 times a second
+  const t = performance.now();
+  if (lastX !== null && Math.abs((now - lastX) * px) < 0.5) return;
+  if (t - lastDraw < 33 && lastX !== null) return;
+  lastDraw = t; lastX = now;
+  const plan = planFor(Math.floor(from) - 1, Math.ceil(span) + 2);
+  const parts = plan.parts;
+  const LH = narrow ? 24 : Math.max(22, Math.min(30, Math.floor(220 / Math.max(1, parts.length))));
+  const lanesTop = RU + SET + GAP + SEC + GAP;
+  const H = lanesTop + parts.length * LH + 2;
+  const dpr = window.devicePixelRatio || 1;
+  if (cv.style.height !== H + 'px') cv.style.height = H + 'px';
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+  layout = { HW, RU, SET, SEC, GAP, LH, lanesTop, X, px, from, plan, parts };
+  const mono = sz => `${sz}px ui-monospace, "SF Mono", Menlo, monospace`;
+  g.textBaseline = 'middle';
+  g.save(); g.beginPath(); g.rect(HW, 0, W - HW, H); g.clip();
+  // grid: bars (when wide enough) and phrases of 8 bars, counted in the track
+  const trackOf = b => plan.tracks.find(tr => tr.from <= b && b < tr.to) || plan.tracks[0];
+  for (let b = Math.ceil(from); b <= from + span; b++) {
+    const tr = trackOf(b), inTrack = tr ? b - tr.from : b;
+    const phraseLine = inTrack % 8 === 0;
+    if (!phraseLine && px < 6) continue;
+    g.fillStyle = TEAL(phraseLine ? 0.09 : 0.03);
+    g.fillRect(Math.round(X(b)), RU, 1, H - RU);
+    const every = px * 8 < 34 ? (px * 32 < 34 ? 64 : 32) : 8;
+    if (inTrack % every === 0 && Math.abs(b - now) * px > 30) { g.font = mono(9); g.fillStyle = TEAL(0.45); g.fillText(String(inTrack + 1), X(b) + 3, RU / 2); }
+  }
+  // tracks
+  const nowTrack = trackOf(Math.floor(now));
+  plan.tracks.forEach(tr => {
+    const x0 = Math.max(X(tr.from), HW) + 1, x1 = Math.min(X(tr.to), W) - 1;
+    if (x1 <= x0) return;
+    g.fillStyle = TEAL(0.06); g.fillRect(x0, RU + 3, x1 - x0, SET - 6);
+    g.strokeStyle = TEAL(0.35); g.lineWidth = 1; g.strokeRect(x0 + 0.5, RU + 3.5, x1 - x0 - 1, SET - 7);
+    const d = tr.index - nowTrack.index;
+    const name = d === 0 ? 'THIS TRACK' : d === 1 ? 'NEXT TRACK' : d < 0 ? 'EARLIER' : `TRACK +${d}`;
+    const label = `${name} · ${KEYS[tr.key]} ${score.params.scale.toUpperCase()} · ${Math.round(tr.bpm)} BPM`;
+    g.font = mono(9.5); g.fillStyle = TEAL(0.85);
+    g.save(); g.beginPath(); g.rect(x0, RU, x1 - x0 - 4, SET); g.clip();
+    g.fillText(narrow ? name : label, Math.max(x0, HW + 2) + 7, RU + SET / 2);
+    g.restore();
+    if (tr.from > from) { g.setLineDash([2, 3]); g.strokeStyle = TEAL(0.55); g.beginPath(); g.moveTo(X(tr.from) + 0.5, RU); g.lineTo(X(tr.from) + 0.5, H); g.stroke(); g.setLineDash([]); }
+  });
+  // sections: energy as height, build-ups in amber
+  const sy = RU + SET + GAP;
+  plan.sections.forEach(sc => {
+    const x0 = X(sc.from) + 1, x1 = X(sc.to) - 1, h = (SEC - 6) * Math.min(1, sc.energy);
+    if (x1 <= HW) return;
+    g.fillStyle = PHASE_FILL[sc.phase]; g.fillRect(x0, sy + SEC - h, Math.max(1, x1 - x0), h);
+    if (x1 - x0 > 58) { g.font = mono(8.5); g.fillStyle = sc.phase === 'build' ? AMBER(0.95) : TEAL(0.8); g.fillText(sc.phase.toUpperCase(), x0 + 4, sy + 7); }
+  });
+  // part lanes
+  parts.forEach((pt, li) => {
+    const top = lanesTop + li * LH;
+    if (li % 2) { g.fillStyle = 'rgba(255,255,255,.014)'; g.fillRect(HW, top, W - HW, LH); }
+    // two clips at once on a lane (a crossfade) stack at half height
+    const clips = pt.clips;
+    clips.forEach((c, ci) => {
+      const x0 = X(c.from) + 1, x1 = X(c.to) - 1;
+      if (x1 <= HW || x0 >= W) return;
+      const over = clips.some((o, oi) => oi !== ci && o.from < c.to && c.from < o.to);
+      const upper = over && clips.some((o, oi) => oi !== ci && o.from < c.from && c.from < o.to);
+      const ct = top + 3 + (over && upper ? (LH - 6) / 2 : 0), ch = over ? (LH - 6) / 2 - 1 : LH - 6;
+      g.fillStyle = TEAL(0.12); g.fillRect(x0, ct, Math.max(1, x1 - x0), ch);
+      // the foreground part: brighter where it leads
+      for (const sc of plan.sections) {
+        if (sc.foreground !== pt.part || sc.to <= c.from || sc.from >= c.to) continue;
+        g.fillStyle = TEAL(0.16); g.fillRect(Math.max(x0, X(sc.from)), ct, Math.min(x1, X(sc.to)) - Math.max(x0, X(sc.from)), ch);
+      }
+      g.strokeStyle = TEAL(0.5); g.lineWidth = 1; g.strokeRect(x0 + 0.5, ct + 0.5, Math.max(0, x1 - x0 - 1), ch - 1);
+      // level automation
+      const ay = v => ct + 2 + (1 - v) * (ch - 4);
+      g.strokeStyle = AMBER(0.95); g.lineWidth = 1.3; g.beginPath();
+      c.level.forEach(([b, v], i) => { const xx = Math.min(Math.max(X(b), x0), x1); i ? g.lineTo(xx, ay(v)) : g.moveTo(xx, ay(v)); });
+      g.stroke();
+      if (x1 - x0 > 70 && !over) {
+        const prevClip = clips[ci - 1];
+        if (!prevClip || prevClip.patch !== c.patch) { g.font = mono(8.5); g.fillStyle = TEAL(0.6); g.fillText(c.patch.toUpperCase(), x0 + 4, ct + ch - 6); }
+      }
+    });
+    // new sounds
+    for (const sw of pt.swaps) {
+      const xs = X(sw.bar);
+      if (xs < HW || xs > W) continue;
+      g.fillStyle = '#d9fff8'; g.fillRect(xs - 0.5, top + 1, 2, LH - 2);
+      g.beginPath(); g.moveTo(xs - 4, top + 1); g.lineTo(xs + 5, top + 1); g.lineTo(xs + 0.5, top + 6); g.fill();
+      if (!narrow) { g.font = mono(8.5); g.fillText(`→ ${sw.to.toUpperCase()}`, xs + 6, top + 8); }
+    }
+  });
+  // the past, dimmed; the playhead
+  const xn = X(now);
+  g.fillStyle = 'rgba(3,7,7,.45)'; g.fillRect(HW, RU, xn - HW, H - RU);
+  g.fillStyle = TEAL(0.16); g.fillRect(xn - 3, 0, 7, H);
+  g.fillStyle = '#d9fff8'; g.fillRect(xn, 0, 1.5, H);
+  g.font = mono(9); g.fillText('NOW', xn + 5, RU / 2);
+  g.restore();
+  // lane headers
+  g.font = mono(9); g.fillStyle = TEAL(0.4);
+  g.fillText('SET', 0, RU + SET / 2);
+  g.fillText(narrow ? 'FORM' : 'SECTIONS', 0, sy + SEC / 2);
+  parts.forEach((pt, li) => {
+    const top = lanesTop + li * LH, c = score.params.channels[pt.part];
+    g.fillStyle = TEAL(0.07); g.fillRect(0, top + 2, HW - 8, LH - 4);
+    g.font = mono(9.5); g.fillStyle = TEAL(0.95);
+    g.fillText(partName(c).toUpperCase().slice(0, narrow ? 7 : 14), 6, top + (narrow || LH < 26 ? LH / 2 : 10));
+    if (!narrow && LH >= 26) {
+      const cur = pt.clips.find(cl => cl.from <= now && now < cl.to);
+      g.font = mono(8.5); g.fillStyle = TEAL(0.5);
+      g.fillText((cur ? cur.patch : 'sits out').toUpperCase().slice(0, 18), 6, top + 21);
+    }
+  });
+  if (tipAt) showTip(tipAt.x, tipAt.y);
+}
+
+// what is under the pointer, in words: the decision and who made it
+function hitPlan(x, y) {
+  if (!layout || x < layout.HW) return null;
+  const { RU, SET, SEC, GAP, LH, lanesTop, px, from, plan, parts } = layout;
+  const bar = from + (x - layout.HW) / px;
+  const key = k => `${KEYS[k]} ${score.params.scale}`;
+  if (y >= RU && y < RU + SET) {
+    const tr = plan.tracks.find(t => t.from <= bar && bar < t.to);
+    return tr && [`planner · ${tr.to - tr.from} bars`, `a track in ${key(tr.key)} at ${Math.round(tr.bpm)} bpm, one theme and one set of sounds`];
+  }
+  if (y >= RU + SET + GAP && y < RU + SET + GAP + SEC) {
+    const sc = plan.sections.find(s => s.from <= bar && bar < s.to);
+    if (!sc) return null;
+    const fg = sc.foreground >= 0 ? `, ${partName(score.params.channels[sc.foreground])} leads` : '';
+    return [`${sc.phase === 'build' ? 'arranger' : 'conductor'} · ${sc.to - sc.from} bars`, `${sc.phase}, energy ${Math.round(sc.energy * 100)}%${fg}`];
+  }
+  const li = Math.floor((y - lanesTop) / LH);
+  const pt = parts[li];
+  if (!pt) return null;
+  const name = partName(score.params.channels[pt.part]);
+  const sw = pt.swaps.find(s => Math.abs((s.bar - bar) * px) < 6);
+  if (sw) return [`${sw.faculty.toLowerCase()} · new sound`, sw.why.replace(/^\w+ · /, '')];
+  const cl = pt.clips.filter(c => c.from <= bar && bar < c.to);
+  if (!cl.length) return [`${name} · sits out`, 'the arc plan or a mute jam leaves it out here'];
+  return [`${name} · ${cl.map(c => c.patch).join(' into ')}`, `plays ${cl[0].to - cl[0].from} bars${cl.length > 1 ? ', crossfading' : ''}; the amber line is its level as the Artist rides it`];
+}
+function showTip(x, y) {
+  const tip = $('tip'), hit = hitPlan(x, y);
+  if (!hit) { tip.hidden = true; return; }
+  tip.innerHTML = `<small></small><span></span>`;
+  tip.firstChild.textContent = hit[0];
+  tip.lastChild.textContent = hit[1];
+  tip.hidden = false;
+  const W = $('arr').clientWidth;
+  tip.style.left = Math.min(x + 14, W - tip.offsetWidth - 4) + 'px';
+  tip.style.top = (y + 16) + 'px';
+}
+const arr = $('arr');
+const pos = e => { const r = arr.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+arr.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { tipAt = pos(e); showTip(tipAt.x, tipAt.y); } });
+arr.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { tipAt = null; $('tip').hidden = true; } });
+arr.addEventListener('click', e => { tipAt = tipAt && e.pointerType !== 'mouse' ? null : pos(e); if (tipAt) showTip(tipAt.x, tipAt.y); else $('tip').hidden = true; });
+window.addEventListener('resize', () => { lastX = null; });
+
 function tick() {
   const now = player.clock.now();
   const t = new Date(now).toISOString();
@@ -597,8 +836,9 @@ function tick() {
       `pat ${String.fromCharCode(65 + c.letter)} · row ${String(c.row).padStart(2, '0')} · chord ${c.chord + 1}`;
     tracker(step);
     const bar = Math.floor(step / 16);
-    if (bar !== lastBar) { lastBar = bar; artistReadout(step); }
+    if (bar !== lastBar) { lastBar = bar; artistReadout(step); updateHands(step); }
   }
+  drawPlan(step);
   requestAnimationFrame(tick);
 }
 
@@ -764,13 +1004,60 @@ function knob(name, label, c, i) {
   const [, lo, hi, div] = KNOB[name];
   return `<label class="kn"><input type="range" data-ch="${i}" data-name="${name}" min="${lo}" max="${hi}" step="${1 / div}" value="${c[name]}"><span class="kl">${label}</span></label>`;
 }
+// A set point with the Artist's hand: the cap is the Operator's value, the glow
+// how far the drift field may move it, the dot where the Artist has it now.
+function handKnob(name, label, c, i) {
+  const [, lo, hi, div] = KNOB[name];
+  return `<label class="kn"><span class="slotwrap"><input type="range" data-ch="${i}" data-name="${name}" min="${lo}" max="${hi}" step="${1 / div}" value="${c[name]}">` +
+    `<span class="rng" data-rng="${i}:${name}"></span><span class="live" data-live="${i}:${name}"></span></span><span class="kl">${label}</span></label>`;
+}
+// Move the hands and say what each part does; called once a bar and after changes.
+function updateHands(step) {
+  if (!score.chans) return;
+  const bar = Math.floor(step / 16);
+  const plan = planCache && planCache.from <= bar && bar < planCache.to ? planCache : planAhead(score, bar, 129);
+  const sec = plan.sections.find(sc => sc.from <= bar && bar < sc.to);
+  const at = (v, lo, hi) => `calc(6px + ${Math.max(0, Math.min(1, (v - lo) / (hi - lo)))} * (100% - 12px))`;
+  score.chans.forEach((c, i) => {
+    const live = document.querySelector(`[data-live="${i}:level"]`);
+    if (!live) return;
+    const m = score.artist.macrosAt(c, step), d = score.drift;
+    const pt = plan.parts.find(x => x.part === i);
+    const playing = !!pt && pt.clips.some(cl => cl.from <= bar && bar < cl.to);
+    const set = (name, v, lo, hi, a, b) => {
+      const dot = document.querySelector(`[data-live="${i}:${name}"]`), rng = document.querySelector(`[data-rng="${i}:${name}"]`);
+      dot.style.left = at(v, lo, hi);
+      dot.classList.toggle('rest', !playing);
+      rng.style.left = at(a, lo, hi);
+      rng.style.width = `calc(${Math.max(0, Math.min(1, (b - lo) / (hi - lo))) - Math.max(0, Math.min(1, (a - lo) / (hi - lo)))} * (100% - 12px))`;
+    };
+    const lr = 2 ** (0.35 * d);
+    set('level', Math.min(1, c.level * m.level), 0, 1, c.level / lr, Math.min(1, c.level * lr));
+    set('bright', m.bright, -1, 1, c.bright - 0.5 * d, c.bright + 0.5 * d);
+    // one line of state from the plan
+    let text = '';
+    if (!c.on) text = 'off (expert)';
+    else if (playing) {
+      text = sec && sec.foreground === i ? '<b>leads</b> this section' : 'plays';
+      const sw = pt.swaps.find(x => x.bar > bar);
+      if (sw) text += ` · new sound in <b>${sw.bar - bar} bars</b>`;
+    } else {
+      const next = pt && pt.clips.find(cl => cl.from > bar);
+      text = next ? `sits out · back in <b>${next.from - bar} bars</b>` : 'sits out';
+    }
+    const el = document.querySelector(`[data-state="${i}"]`);
+    if (el.innerHTML !== text) el.innerHTML = text;
+  });
+}
+
 // The band: one strip per part with the Artist's current patch, level and tone.
 // Everything else a part has lives in the expert table.
 function renderBand() {
   const strips = params.channels.map((c, i) => {
     const name = DRUM_ROLES[c.role] ? PAD_NAMES[c.role] : c.role;
-    return `<div class="p ${c.on ? '' : 'off'}"><div class="head">${name}<em>part ${i + 1}</em></div>` +
-      patchSelect(c, i) + `<div class="knob-row">${knob('level', 'Level', c, i)}${knob('bright', 'Tone', c, i)}</div></div>`;
+    return `<div class="p ${c.on ? '' : 'off'}" data-strip="${i}"><div class="head">${name}<em>part ${i + 1}</em></div>` +
+      patchSelect(c, i) + `<div class="knob-row">${handKnob('level', 'Level', c, i)}${handKnob('bright', 'Tone', c, i)}</div>` +
+      `<div class="state" data-state="${i}"></div></div>`;
   });
   const root = $('band');
   root.innerHTML = strips.join('');
