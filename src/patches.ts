@@ -10,7 +10,7 @@
 //   <name>    a patch from the library below (mix and match)
 //
 // Patches sit under the channel's knobs: a knob the channel sets explicitly
-// wins over the patch (see resolveParams in src/schema.js).
+// wins over the patch (see resolveParams in src/schema.ts).
 //
 // The library emulates the character of well-known drum machines and synths
 // with the engine's own synthesis. Names are descriptive; the comments say
@@ -19,7 +19,7 @@
 // Patch names, kit names and the generator are append-only: parameter
 // strings refer to them by index, and 'gen' patches by generator output.
 
-import { rand } from './prng.js';
+import { rand } from './prng.ts';
 
 /** Knobs that belong to the instrument (set by patches, reset when a patch loads). */
 export const SOUND_KNOBS = [

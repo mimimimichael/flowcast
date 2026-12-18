@@ -4,25 +4,25 @@
 //   const player = createPlayer({ params, timeUrl: '/time' });
 //   button.onclick = () => player.start();
 
-import { SR, EPOCH_MS } from './constants.js';
-import { Clock } from './clock.js';
-import { decodeParams } from './share.js';
-import { resolveParams, DEFAULT_PARAMS } from './schema.js';
-import { claimPlaybackSession } from './session.js';
+import { SR, EPOCH_MS } from './constants.ts';
+import { Clock } from './clock.ts';
+import { decodeParams } from './share.ts';
+import { resolveParams, DEFAULT_PARAMS } from './schema.ts';
+import { claimPlaybackSession } from './session.ts';
 
-export { Engine, Fingerprint } from './engine.js';
-export { compileScore } from './score.js';
+export { Engine, Fingerprint } from './engine.ts';
+export { compileScore } from './score.ts';
 export {
   DEFAULT_PARAMS, SCALES, PROGRESSIONS, FORMS, ARPS, ROLES, RHYTHMS, GLOBAL_KNOBS, CHANNEL_KNOBS, MAX_CHANNELS,
   resolveParams, quantize, isEnum, setKit, setPatch, reloadChannel,
-} from './schema.js';
-export { PRESETS } from './presets.js';
-export { PATCHES, PATCH_NAMES, KITS, KIT_NAMES, SOUND_KNOBS, genPatch } from './patches.js';
-export { CATALOGUE, CATEGORIES, PADS, TAGS, ROLE_CATEGORIES, patchesIn } from './library.js';
-export { encodeParams, decodeParams } from './share.js';
-export { shuffleParams, genreOf, GENRES } from './shuffle.js';
-export { Clock } from './clock.js';
-export { claimPlaybackSession } from './session.js';
+} from './schema.ts';
+export { PRESETS } from './presets.ts';
+export { PATCHES, PATCH_NAMES, KITS, KIT_NAMES, SOUND_KNOBS, genPatch } from './patches.ts';
+export { CATALOGUE, CATEGORIES, PADS, TAGS, ROLE_CATEGORIES, patchesIn } from './library.ts';
+export { encodeParams, decodeParams } from './share.ts';
+export { shuffleParams, genreOf, GENRES } from './shuffle.ts';
+export { Clock } from './clock.ts';
+export { claimPlaybackSession } from './session.ts';
 export { SR, EPOCH_MS };
 
 /* global __FLOWCAST_WORKLET__ */
@@ -32,7 +32,7 @@ function workletUrl(explicit) {
   if (typeof __FLOWCAST_WORKLET__ === 'string') {
     return inlineWorklet || (inlineWorklet = URL.createObjectURL(new Blob([__FLOWCAST_WORKLET__], { type: 'text/javascript' })));
   }
-  return new URL('./worklet.js', import.meta.url).href;
+  return new URL('./worklet.ts', import.meta.url).href;
 }
 
 const ANCHOR_INTERVAL_MS = 2000;

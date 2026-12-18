@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderRange, sha256, firstDiff } from './helpers.js';
-import { SR } from '../src/constants.js';
-import { PRESETS } from '../src/presets.js';
-import { resolveParams } from '../src/schema.js';
-import { compileScore } from '../src/score.js';
+import { SR } from '../src/constants.ts';
+import { PRESETS } from '../src/presets.ts';
+import { resolveParams } from '../src/schema.ts';
+import { compileScore } from '../src/score.ts';
 
 const FAR = 16 * 200_000;
 

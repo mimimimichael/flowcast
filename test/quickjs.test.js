@@ -7,9 +7,9 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { getQuickJS } from 'quickjs-emscripten';
 import { SLOW } from './helpers.js';
-import { DEFAULT_PARAMS, resolveParams } from '../src/schema.js';
-import { SR } from '../src/constants.js';
-import { Engine } from '../src/engine.js';
+import { DEFAULT_PARAMS, resolveParams } from '../src/schema.ts';
+import { SR } from '../src/constants.ts';
+import { Engine } from '../src/engine.ts';
 import { TORTURE, SYNTH } from './fixtures.js';
 
 const N0 = 1_234_567_891 * 1000 + 12345;
@@ -34,7 +34,7 @@ function run(params, n0, frames) {
 
 test('QuickJS renders bit-identical samples to V8', { ...SLOW, timeout: 300_000 }, async () => {
   const bundle = await build({
-    stdin: { contents: "export { Engine } from './src/engine.js';", resolveDir: new URL('..', import.meta.url).pathname },
+    stdin: { contents: "export { Engine } from './src/engine.ts';", resolveDir: new URL('..', import.meta.url).pathname },
     bundle: true, format: 'iife', globalName: 'FC', write: false,
   });
   const run = new Function('Engine', `${program}; return run;`)(Engine);

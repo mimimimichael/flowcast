@@ -16,10 +16,10 @@ import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { renderRange, sha256 } from './helpers.js';
-import { DEFAULT_PARAMS, resolveParams } from '../src/schema.js';
-import { PRESETS } from '../src/presets.js';
+import { DEFAULT_PARAMS, resolveParams } from '../src/schema.ts';
+import { PRESETS } from '../src/presets.ts';
 import { SYNTH } from './fixtures.js';
-import { SR } from '../src/constants.js';
+import { SR } from '../src/constants.ts';
 
 const playwright = createRequire(import.meta.url)('playwright');
 const BROWSERS = (process.env.BROWSERS || 'chromium').split(',').map(s => s.trim()).filter(Boolean);
@@ -70,7 +70,7 @@ async function checkBrowser(engine, browser) {
   }`;
 
   const mainThread = params => page.evaluate(async ({ N0, FRAMES, hashInPage, params }) => {
-    const { Engine } = await import('/src/flowcast.js');
+    const { Engine } = await import('/src/flowcast.ts');
     const e = new Engine(params);
     const L = new Float32Array(FRAMES), R = new Float32Array(FRAMES);
     for (let i = 0; i < FRAMES; i += 128) e.render(L.subarray(i, i + 128), R.subarray(i, i + 128), N0 + i, 128);
@@ -95,7 +95,7 @@ async function checkBrowser(engine, browser) {
   console.log(`== ${engine} ${browser.version()}`);
   for (const { name, params, want } of cases) {
     console.log(`${name}\n  node                      ${want}`);
-    const results = [[`${engine} main thread`, await mainThread(params)], [`${engine} worklet (src)`, await viaWorklet('/src/worklet.js', params)]];
+    const results = [[`${engine} main thread`, await mainThread(params)], [`${engine} worklet (src)`, await viaWorklet('/src/worklet.ts', params)]];
     if (dist) results.push([`${engine} worklet (dist)`, await viaWorklet('/dist/flowcast-worklet.js', params)]);
     for (const [label, got] of results) {
       const ok = got === want;

@@ -6,8 +6,8 @@
 // lets the engine rebuild the exact same voice when a listener tunes in
 // halfway through a note.
 
-import { SR, WAVE, FILTER } from './constants.js';
-import { PI, TAU, dsin, dcos, dtan, dexp2, decayCoef, clamp, softclip } from './math.js';
+import { SR, WAVE, FILTER } from './constants.ts';
+import { PI, TAU, dsin, dcos, dtan, dexp2, decayCoef, clamp, softclip } from './math.ts';
 
 const CONTROL_RATE = 16; // samples between modulation updates
 const VIB_FADE = 0.15 * SR; // vibrato fade-in after its delay
@@ -72,7 +72,7 @@ function osc(wave, p, dt, pw) {
 
 export class Voice {
   /**
-   * @param {object} s resolved voice spec (see score.js `voiceSpec`)
+   * @param {object} s resolved voice spec (see score.ts `voiceSpec`)
    * @param {number} start absolute start sample
    * @param {number} order tie breaker for voices that start on the same sample
    */

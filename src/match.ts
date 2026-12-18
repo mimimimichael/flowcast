@@ -1,11 +1,11 @@
 // Sound matching: whether one sound can stand in for another in a role, and
-// at what gain, from the measurements in fit.js. Shuffle and the conductor's
+// at what gain, from the measurements in fit.ts. Shuffle and the conductor's
 // sound swaps both use it, so a swap keeps the style, the feel and the level
 // of the part it replaces.
 
-import { FIT, FIT_GATES } from './fit.js';
-import { CATALOGUE } from './library.js';
-import { PATCHES } from './patches.js';
+import { FIT, FIT_GATES } from './fit.ts';
+import { CATALOGUE } from './library.ts';
+import { PATCHES } from './patches.ts';
 
 // Styles a sound may only bring into a station that already has them.
 const STYLES = ['chip', 'lofi', 'organic'];
@@ -64,7 +64,7 @@ export function fits(role, old, name, palette, gate = 1) {
 
 /**
  * Gain for sound `name` in `role` (its own gain is `gain`) that makes it as
- * loud as `old` played at `oldGain`, at note length `gate`. fit.js measured
+ * loud as `old` played at `oldGain`, at note length `gate`. fit.ts measured
  * every sound at its own patch gain. Limited to the gain knob's range.
  */
 export function matchGain(role, old, oldGain, name, gain, gate = 1) {

@@ -6,14 +6,14 @@
 // [name, values, default] hold an index into `values`.
 //
 // resolveParams() snaps every value onto this grid. That makes a params
-// object and its shareable string (src/share.js) render bit-identically, and
+// object and its shareable string (src/share.ts) render bit-identically, and
 // it means every knob has a finite number of positions with a fixed effect.
 
-import { WAVE_NAMES, FILTER_NAMES } from './constants.js';
-import { PRESETS } from './presets.js';
-import { PATCHES, PATCH_NAMES, KIT_NAMES, SOUND_KNOBS, kitPatch, genPatch } from './patches.js';
-import { HARMONIES } from './harmony.js';
-import { BEATS } from './grooves.js';
+import { WAVE_NAMES, FILTER_NAMES } from './constants.ts';
+import { PRESETS } from './presets.ts';
+import { PATCHES, PATCH_NAMES, KIT_NAMES, SOUND_KNOBS, kitPatch, genPatch } from './patches.ts';
+import { HARMONIES } from './harmony.ts';
+import { BEATS } from './grooves.ts';
 
 export const SCALES = {
   major: [0, 2, 4, 5, 7, 9, 11],

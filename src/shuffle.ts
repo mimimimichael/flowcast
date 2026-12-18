@@ -5,21 +5,21 @@
 // or keeps the one it is given, then rolls within that genre: tempo inside
 // its range, key, one of its scales, form and feel. Instruments get mixed:
 // sometimes another kit of the same family, and single channels swap to
-// another sound for their role (see match.js).
+// another sound for their role (see match.ts).
 //
 // Swaps only go where they fit. A sound must suit the genre's style (no chip
 // sounds in a jazz band unless the genre already has some) and must behave
-// like the sound it replaces, by the measurements in fit.js: no sound that
+// like the sound it replaces, by the measurements in fit.ts: no sound that
 // chokes where the old one sustained, no sudden mud or harsh highs. A swap is
 // then level-matched to the sound it replaces, so the mix keeps its balance.
 // By hand every combination is still possible; only shuffle is careful.
 
-import { rand } from './prng.js';
-import { PRESETS } from './presets.js';
-import { KIT_NAMES, SOUND_KNOBS, kitPatch } from './patches.js';
-import { ROLE_CATEGORIES, patchesIn } from './library.js';
-import { FORMS, resolveParams, setKit, setPatch } from './schema.js';
-import { fits, isTuned, matchGain, paletteOf } from './match.js';
+import { rand } from './prng.ts';
+import { PRESETS } from './presets.ts';
+import { KIT_NAMES, SOUND_KNOBS, kitPatch } from './patches.ts';
+import { ROLE_CATEGORIES, patchesIn } from './library.ts';
+import { FORMS, resolveParams, setKit, setPatch } from './schema.ts';
+import { fits, isTuned, matchGain, paletteOf } from './match.ts';
 
 export { fits };
 

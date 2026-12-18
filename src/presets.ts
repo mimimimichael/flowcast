@@ -1,7 +1,7 @@
 // Presets: named starting points in the knob space.
 //
 // A preset only lists the knobs it changes; everything else takes the knob's
-// default from src/schema.js. Shareable parameter strings (src/share.js) are
+// default from src/schema.ts. Shareable parameter strings (src/share.ts) are
 // stored as a preset index plus the knobs that differ from it, so presets are
 // append-only: changing or reordering one changes every string that refers
 // to it. Until 1.0 the format may still break.
@@ -191,7 +191,7 @@ const FEEL = {
   'organic': { arrange: 0.6, duck: 0.15, groove: 1, space: 0.55 },
 };
 
-// Chord palette per genre (see src/harmony.js).
+// Chord palette per genre (see src/harmony.ts).
 const HARMONY = {
   'deep house': 'deep', 'tech house': 'techno', 'acid house': 'techno', 'french house': 'funk',
   'chicago house': 'house', 'minimal techno': 'techno', 'dub techno': 'deep', 'industrial techno': 'dark',
@@ -204,7 +204,7 @@ const HARMONY = {
   'cinematic': 'dark', 'chillhop': 'jazz', 'folktronica': 'modal', 'sacred ambient': 'ambient',
 };
 
-// Groove style per genre (see src/grooves.js).
+// Groove style per genre (see src/grooves.ts).
 const BEAT = {
   'deep house': 'house', 'tech house': 'techno', 'acid house': 'house', 'french house': 'disco',
   'chicago house': 'house', 'minimal techno': 'techno', 'dub techno': 'techno', 'industrial techno': 'techno',

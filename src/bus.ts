@@ -20,8 +20,8 @@
 // value. Both ends are safe for the chunk's peak, so the ramp is too. The
 // soft clipper after the bus only catches what rounding leaves.
 
-import { SR } from './constants.js';
-import { decayCoef } from './math.js';
+import { SR } from './constants.ts';
+import { decayCoef } from './math.ts';
 
 export const CHUNK = 128;
 const GLUE_RELEASE = 0.25; // seconds

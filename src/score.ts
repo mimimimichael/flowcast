@@ -28,18 +28,18 @@
 // one step to the next, so any moment of the song can be computed directly.
 // Patterns are cached, but the cache only saves work.
 
-import { SR, STEPS_PER_BAR, WAVE, FILTER, WAVE_NAMES, FILTER_NAMES } from './constants.js';
-import { hash, rand, seedOf } from './prng.js';
-import { mtof, dsin, dcos, dexp2, clamp, PI } from './math.js';
-import { SCALES, PROGRESSIONS, ARPS, RHYTHMS, resolveParams, setPatch } from './schema.js';
-import { PATCHES, SOUND_KNOBS, kitPatch } from './patches.js';
-import { fits, isTuned, matchGain, paletteOf } from './match.js';
-import { ROLE_CATEGORIES, patchesIn } from './library.js';
-import { paletteFor, chordScale, voiceLead } from './harmony.js';
-import { MELODY_RHYTHMS, MELODY_CONTOURS, rhythmCell } from './melody.js';
-import { GROOVES, grooveLine, BASS_STEP } from './grooves.js';
+import { SR, STEPS_PER_BAR, WAVE, FILTER, WAVE_NAMES, FILTER_NAMES } from './constants.ts';
+import { hash, rand, seedOf } from './prng.ts';
+import { mtof, dsin, dcos, dexp2, clamp, PI } from './math.ts';
+import { SCALES, PROGRESSIONS, ARPS, RHYTHMS, resolveParams, setPatch } from './schema.ts';
+import { PATCHES, SOUND_KNOBS, kitPatch } from './patches.ts';
+import { fits, isTuned, matchGain, paletteOf } from './match.ts';
+import { ROLE_CATEGORIES, patchesIn } from './library.ts';
+import { paletteFor, chordScale, voiceLead } from './harmony.ts';
+import { MELODY_RHYTHMS, MELODY_CONTOURS, rhythmCell } from './melody.ts';
+import { GROOVES, grooveLine, BASS_STEP } from './grooves.ts';
 
-export { SCALES, PROGRESSIONS, FORMS, ARPS, ROLES, RHYTHMS, DEFAULT_PARAMS, resolveParams } from './schema.js';
+export { SCALES, PROGRESSIONS, FORMS, ARPS, ROLES, RHYTHMS, DEFAULT_PARAMS, resolveParams } from './schema.ts';
 
 const DRUM_NOTES = { kick: 33, snare: 96, hat: 120, clap: 110, ohat: 118, perc: 76 };
 const MELODIC = { bass: 1, lead: 1, arp: 1, pad: 1 };
@@ -456,7 +456,7 @@ export function compileScore(params) {
   }
 
   // Theory composer: progressions from the harmony library, chord scales,
-  // voice-led pad voicings (see harmony.js), one set per theme.
+  // voice-led pad voicings (see harmony.ts), one set per theme.
   const theory = p.composer === 'theory';
   const palette = theory ? paletteFor(p.harmony, p.scale) : null;
   const harmCache = new Map();

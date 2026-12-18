@@ -14,7 +14,7 @@
 // the stream stays bit-exact: the worker renders exactly what engine mode
 // would have rendered at the same positions.
 
-import { Engine, Fingerprint } from './engine.js';
+import { Engine, Fingerprint } from './engine.ts';
 
 const RESYNC_TOLERANCE = 240; // samples (5 ms), engine mode. The player filters anchors itself.
 const CHUNK = 1024; // samples per message from the worker

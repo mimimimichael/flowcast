@@ -26,7 +26,7 @@ const BASE = opt('--base', null);
 async function load(dir) {
   const url = p => pathToFileURL(resolve(dir, p)).href;
   const [{ Engine }, { SR, EPOCH_MS }, { PRESETS }, { resolveParams }] = await Promise.all(
-    ['src/engine.js', 'src/constants.js', 'src/presets.js', 'src/schema.js'].map(p => import(url(p))));
+    ['src/engine.ts', 'src/constants.ts', 'src/presets.ts', 'src/schema.ts'].map(p => import(url(p))));
   return { Engine, SR, EPOCH_MS, PRESETS, resolveParams };
 }
 

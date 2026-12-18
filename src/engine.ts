@@ -3,22 +3,22 @@
 // Determinism contract: for given params, the sample at absolute position n is
 // the same no matter when rendering started, which block sizes were used, or
 // which JavaScript engine runs it. This holds because
-//   - every voice is a pure function of its spec and its age (see voice.js),
+//   - every voice is a pure function of its spec and its age (see voice.ts),
 //   - voices are summed in a canonical order (start sample, then event order),
 //   - there is no state outside voices (no feedback effects on the bus);
 //     the sidechain gain is a pure function of the time since the last kick,
 //     and the kicks are events of the score; the reverb restarts on a fixed
-//     grid (see reverb.js), so tuning in replays at most two segments,
-//   - all math is deterministic (see math.js).
+//     grid (see reverb.ts), so tuning in replays at most two segments,
+//   - all math is deterministic (see math.ts).
 // Tuning in at position n rebuilds the voices that are sounding at n by
 // fast-forwarding them from their start.
 
-import { SR } from './constants.js';
-import { compileScore, DUCK_ATTACK } from './score.js';
-import { Voice } from './voice.js';
-import { softclip } from './math.js';
-import { Reverb, SEGMENT } from './reverb.js';
-import { Bus, CHUNK, HISTORY, DRIVE } from './bus.js';
+import { SR } from './constants.ts';
+import { compileScore, DUCK_ATTACK } from './score.ts';
+import { Voice } from './voice.ts';
+import { softclip } from './math.ts';
+import { Reverb, SEGMENT } from './reverb.ts';
+import { Bus, CHUNK, HISTORY, DRIVE } from './bus.ts';
 
 // A sliced rebuild (prepare) yields after about this many 128-sample blocks
 // of work: a few milliseconds on a phone.

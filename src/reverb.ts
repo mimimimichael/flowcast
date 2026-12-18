@@ -14,7 +14,7 @@
 // (Schroeder/Moorer, freeverb tunings scaled to 48 kHz), the right channel
 // slightly longer for width. Plain + and * only.
 
-import { dsin, dcos, PI } from './math.js';
+import { dsin, dcos, PI } from './math.ts';
 
 export const SEGMENT = 32768; // samples (0.68 s at 48 kHz)
 

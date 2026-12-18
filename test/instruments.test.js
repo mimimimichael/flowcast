@@ -1,16 +1,16 @@
 import { test } from 'node:test';
-import { CATALOGUE, PADS, CATEGORIES, TAGS, ROLE_CATEGORIES, patchesIn } from '../src/library.js';
+import { CATALOGUE, PADS, CATEGORIES, TAGS, ROLE_CATEGORIES, patchesIn } from '../src/library.ts';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { renderRange, sha256, firstDiff, SLOW } from './helpers.js';
 import { SYNTH } from './fixtures.js';
-import { SR } from '../src/constants.js';
-import { PRESETS } from '../src/presets.js';
-import { PATCHES, PATCH_NAMES, KITS, KIT_NAMES, KIT_ROLES, SOUND_KNOBS, genPatch } from '../src/patches.js';
-import { CHANNEL_KNOBS, ROLES, resolveParams, setKit, setPatch } from '../src/schema.js';
-import { encodeParams, decodeParams } from '../src/share.js';
-import { GENRES } from '../src/shuffle.js';
+import { SR } from '../src/constants.ts';
+import { PRESETS } from '../src/presets.ts';
+import { PATCHES, PATCH_NAMES, KITS, KIT_NAMES, KIT_ROLES, SOUND_KNOBS, genPatch } from '../src/patches.ts';
+import { CHANNEL_KNOBS, ROLES, resolveParams, setKit, setPatch } from '../src/schema.ts';
+import { encodeParams, decodeParams } from '../src/share.ts';
+import { GENRES } from '../src/shuffle.ts';
 
 const N0 = 987_654_321 * 1000 + 4242;
 const KNOBS = new Set(CHANNEL_KNOBS.map(d => d[0]));

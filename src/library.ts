@@ -6,9 +6,9 @@
 // for "warm keys" or "bright plucks" instead of naming a patch.
 //
 // Each entry: 'category tag tag ...'. Every patch must have an entry (a test
-// checks), so this file grows with patches.js.
+// checks), so this file grows with patches.ts.
 
-import { PATCHES } from './patches.js';
+import { PATCHES } from './patches.ts';
 
 /** Pads of a drum kit, in the order a drum track lists them. */
 export const PADS = ['kick', 'snare', 'clap', 'hat', 'ohat', 'ride', 'crash', 'tom', 'perc'];

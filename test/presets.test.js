@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderRange, sha256, firstDiff, SLOW } from './helpers.js';
-import { SR } from '../src/constants.js';
-import { PRESETS } from '../src/presets.js';
-import { resolveParams } from '../src/schema.js';
-import { encodeParams, decodeParams } from '../src/share.js';
-import { shuffleParams, genreOf, fits, GENRES } from '../src/shuffle.js';
-import { FIT } from '../src/fit.js';
-import { KITS, kitPatch } from '../src/patches.js';
-import { CATALOGUE, ROLE_CATEGORIES, patchesIn } from '../src/library.js';
+import { SR } from '../src/constants.ts';
+import { PRESETS } from '../src/presets.ts';
+import { resolveParams } from '../src/schema.ts';
+import { encodeParams, decodeParams } from '../src/share.ts';
+import { shuffleParams, genreOf, fits, GENRES } from '../src/shuffle.ts';
+import { FIT } from '../src/fit.ts';
+import { KITS, kitPatch } from '../src/patches.ts';
+import { CATALOGUE, ROLE_CATEGORIES, patchesIn } from '../src/library.ts';
 
 const N0 = 555_555_555 * 1000 + 777;
 

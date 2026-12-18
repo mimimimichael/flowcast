@@ -12,7 +12,7 @@
 //
 // Instruments load like in a tracker: setting `kit`, or a channel's `role`,
 // `patch` or `patchSeed`, reloads the sound knobs of the channels it affects
-// from their patch (see reloadChannel in src/schema.js). The decoder does
+// from their patch (see reloadChannel in src/schema.ts). The decoder does
 // that as it reads, and the encoder writes those knobs first, so switching a
 // channel to another instrument costs one pair, and only tweaks on top of
 // the patch are stored.
@@ -27,8 +27,8 @@
 //   encodeParams(params) -> 'AgAAB...'
 //   decodeParams(str)    -> resolved params, bit-identical sound
 
-import { GLOBAL_KNOBS, CHANNEL_KNOBS, MAX_CHANNELS, resolveParams, reloadChannel, toRegister, fromRegister, registerCount } from './schema.js';
-import { PRESETS } from './presets.js';
+import { GLOBAL_KNOBS, CHANNEL_KNOBS, MAX_CHANNELS, resolveParams, reloadChannel, toRegister, fromRegister, registerCount } from './schema.ts';
+import { PRESETS } from './presets.ts';
 
 const VERSION = 15;
 // [global knobs, channel knobs] per format; knobs are append-only

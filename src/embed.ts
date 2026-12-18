@@ -14,8 +14,8 @@
 // AudioContext is created synchronously inside the click, before the engine
 // has loaded, so browser autoplay rules are satisfied even on a cold start.
 
-import { SR } from './constants.js';
-import { claimPlaybackSession } from './session.js';
+import { SR } from './constants.ts';
+import { claimPlaybackSession } from './session.ts';
 
 const TAG = 'flowcast-player';
 
