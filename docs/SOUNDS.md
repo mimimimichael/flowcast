@@ -54,6 +54,11 @@ Every patch is filed under a drum pad or an instrument category and
 carries tags (`src/library.ts`). Genres, shuffle and the conductor pick
 by category, so a part keeps its job when its sound changes.
 
+Every patch also carries traits (`src/traits.ts`): its lineage (the
+family of machines or instruments it comes from), era, character, texture,
+the genre families it suits (the first is its home) and, for pitched
+patches, the jobs it can do. The Curator will assemble kits from them.
+
 | category | patches |
 | --- | --- |
 | kick | boom kick, chip kick, deep kick, hard kick, lofi kick, punch kick, soft kick, tight kick, tone kick, tracker kick |
@@ -231,6 +236,163 @@ by category, so a part keeps its job when its sound changes.
 | wind | fx | organic, swelling |  | noise, lp 900 Hz resonant, wobble |
 | crystal pad | pads | bright, swelling |  | modal, body 10 |
 | sweep pad | fx | dark, swelling |  | saw x3, lp24 500 Hz, wobble |
+
+| patch | lineage | era | character | texture | families | uses |
+| --- | --- | --- | --- | --- | --- | --- |
+| boom kick | analog-box | 80s | warm, dark | saturated | house, synth, techno, electronica, organic | - |
+| punch kick | hybrid-box | 80s | gritty | saturated | techno, house, breaks & bass, trance & rave, synth, electronica, organic | - |
+| chip kick | chip | 80s | hollow | crushed | retro | - |
+| tracker kick | tracker | 90s | warm | lofi | retro, breaks & bass | - |
+| hard kick | modern-synth | modern | gritty, dark | saturated | trance & rave, techno, synth | - |
+| soft kick | acoustic | timeless | warm, clean | pristine | downtempo, organic, house | - |
+| deep kick | analog-box | 80s | dark, warm | pristine | techno, house, downtempo, synth | - |
+| tight kick | modern-synth | modern | clean | saturated | breaks & bass, electronica, trance & rave | - |
+| lofi kick | sampler | 90s | warm, dark | lofi | downtempo | - |
+| tone kick | chip | 80s | hollow | crushed | retro | - |
+| analog snare | analog-box | 80s | warm | pristine | house, synth, techno, organic | - |
+| crack snare | hybrid-box | 80s | bright | saturated | house, techno, electronica, organic | - |
+| chip snare | chip | 80s | bright | crushed | retro | - |
+| tracker snare | tracker | 90s | bright | lofi | retro | - |
+| gated snare | polysynth | 80s | bright | saturated | synth, house | - |
+| break snare | sampler | 90s | gritty, bright | saturated | breaks & bass, downtempo, techno | - |
+| lofi snare | sampler | 90s | warm, dark | lofi | downtempo | - |
+| white snare | modern-synth | 90s | bright | saturated | trance & rave, breaks & bass, electronica | - |
+| rim shot | analog-box | 80s | clean, woody | pristine | house, techno, downtempo, organic, trance & rave | - |
+| tone snare | chip | 80s | bright | crushed | retro | - |
+| hand clap | analog-box | 80s | warm | pristine | house, techno, synth, trance & rave, organic | - |
+| big clap | hybrid-box | 90s | bright | saturated | trance & rave, breaks & bass, techno | - |
+| chip clap | chip | 80s | bright | crushed | retro | - |
+| snap | acoustic | timeless | clean, bright | pristine | downtempo, organic, house | - |
+| metal hat | analog-box | 80s | metallic | pristine | house, techno, synth, organic, electronica | - |
+| metal open | analog-box | 80s | metallic | pristine | house, techno, synth, breaks & bass, trance & rave, downtempo, electronica, retro | - |
+| bright hat | hybrid-box | 80s | bright, metallic | pristine | techno, house, trance & rave, breaks & bass, synth, downtempo, organic, electronica | - |
+| bright open | hybrid-box | 80s | bright, metallic | pristine | techno, house, trance & rave, breaks & bass, downtempo, synth, electronica | - |
+| noise hat | modern-synth | 90s | clean, bright | pristine | breaks & bass, electronica, house, trance & rave, downtempo, synth | - |
+| chip hat | chip | 80s | bright | crushed | retro | - |
+| tracker hat | tracker | 90s | bright | lofi | retro | - |
+| tracker open | tracker | 90s | bright | lofi | retro | - |
+| shaker | acoustic | timeless | airy | pristine | organic, downtempo, house | - |
+| ride | hybrid-box | 80s | bright, metallic | pristine | techno, organic, downtempo | - |
+| soft hat | sampler | 90s | warm, airy | lofi | downtempo, techno, organic | - |
+| cowbell | analog-box | 80s | hollow, metallic | pristine | house, synth | - |
+| conga | analog-box | 80s | warm, hollow | pristine | house, techno, electronica, breaks & bass | - |
+| tom | analog-box | 80s | warm | pristine | synth, house, retro | - |
+| clave | analog-box | 80s | woody, clean | pristine | techno, downtempo, house | - |
+| zap | modern-synth | 90s | bright | pristine | trance & rave, synth | - |
+| blip | chip | 80s | hollow | crushed | retro, electronica | - |
+| metal perc | modern-synth | 90s | gritty, metallic | saturated | techno, breaks & bass, trance & rave | - |
+| acid bass | monosynth | 80s | gritty | saturated | house, electronica, trance & rave | bassline, melody |
+| acid square | monosynth | 80s | gritty, hollow | saturated | house, trance & rave, electronica | bassline, arpeggio, melody |
+| boom bass | analog-box | 80s | warm, dark | saturated | synth, house | bassline |
+| ladder bass | monosynth | 70s | warm | saturated | house, synth | bassline |
+| reese bass | modern-synth | 90s | dark, gritty | saturated | breaks & bass | bassline |
+| wobble bass | modern-synth | modern | gritty | saturated | breaks & bass | bassline |
+| pulse bass | chip | 80s | hollow | pristine | retro | bassline |
+| tracker bass | tracker | 90s | warm | lofi | retro | bassline |
+| fm bass | fm | 80s | bright | pristine | electronica, breaks & bass, synth | bassline |
+| sub bass | modern-synth | timeless | dark, clean | pristine | breaks & bass, trance & rave, downtempo, techno | bassline |
+| poly bass | polysynth | 80s | warm | pristine | house, techno, synth | bassline |
+| ebm bass | monosynth | 80s | gritty | saturated | synth, techno | bassline |
+| chip bass | chip | 80s | hollow | crushed | retro | bassline |
+| wave bass | chip | 80s | bright | crushed | retro | bassline |
+| disco bass | monosynth | 70s | bright, warm | pristine | house, synth | bassline |
+| dub bass | monosynth | 70s | dark, warm | saturated | techno, downtempo | bassline |
+| psy bass | modern-synth | modern | gritty | saturated | trance & rave | bassline |
+| sid lead | chip | 80s | hollow, bright | pristine | retro | melody |
+| mono lead | monosynth | 70s | warm | saturated | breaks & bass, synth, techno | melody |
+| supersaw | modern-synth | 90s | bright | pristine | trance & rave | melody, chords |
+| square lead | chip | 80s | hollow | crushed | retro, synth | melody |
+| duty lead | chip | 80s | hollow, bright | crushed | retro | melody |
+| tracker lead | tracker | 90s | bright | lofi | retro | melody |
+| fm bell | fm | 80s | glassy, bright | pristine | electronica, downtempo | melody, arpeggio |
+| e-piano | fm | 80s | warm, glassy | pristine | house, downtempo, electronica | chords, melody |
+| hoover | modern-synth | 90s | gritty | saturated | trance & rave, electronica | melody |
+| rave stab | modern-synth | 90s | bright | pristine | trance & rave, house, techno | chords |
+| synth brass | polysynth | 80s | bright | pristine | synth | chords, melody |
+| whistle | modern-synth | timeless | clean, airy | pristine | downtempo, techno | melody |
+| acid lead | monosynth | 80s | gritty | saturated | techno, trance & rave, house, breaks & bass | melody |
+| poly lead | polysynth | 80s | warm | pristine | synth, house | melody |
+| pluck | modern-synth | modern | bright | pristine | house, techno, trance & rave, breaks & bass | arpeggio, melody |
+| chip arp | chip | 80s | hollow, bright | crushed | retro | arpeggio |
+| bell arp | fm | 80s | glassy, bright | pristine | electronica, trance & rave | arpeggio, melody |
+| glass arp | fm | 80s | glassy, clean | pristine | downtempo, electronica | arpeggio |
+| poly arp | polysynth | 80s | warm | pristine | synth, house, techno, breaks & bass, trance & rave | arpeggio |
+| tracker arp | tracker | 90s | hollow | lofi | retro | arpeggio |
+| marimba | fm | 80s | woody | pristine | downtempo, electronica | arpeggio, melody |
+| string machine | polysynth | 70s | warm | pristine | house, synth, techno, breaks & bass, trance & rave | chords, texture |
+| poly pad | polysynth | 80s | warm | pristine | synth, house, breaks & bass, trance & rave | chords, texture |
+| warm pad | polysynth | timeless | warm, airy | pristine | downtempo, techno, breaks & bass, trance & rave | chords, texture |
+| glass pad | fm | 80s | glassy, clean | pristine | downtempo, electronica | chords, texture |
+| dub chord | polysynth | 90s | dark | saturated | techno, house | chords |
+| organ | fm | 90s | bright, hollow | pristine | house, breaks & bass | chords |
+| choir | polysynth | 90s | airy | pristine | trance & rave | chords, texture |
+| chip pad | chip | 80s | hollow | crushed | retro | chords |
+| tracker pad | tracker | 90s | warm | lofi | retro | chords |
+| drone | modern-synth | timeless | dark | saturated | techno, downtempo, breaks & bass | texture |
+| nylon guitar | acoustic | timeless | warm, woody | pristine | organic, downtempo | arpeggio, chords, melody |
+| steel guitar | acoustic | timeless | bright, metallic | pristine | organic | arpeggio, chords |
+| muted guitar | acoustic | 70s | woody | pristine | organic, house | arpeggio |
+| harp | orchestral | timeless | clean, glassy | pristine | downtempo | arpeggio |
+| koto | acoustic | timeless | bright, woody | pristine | organic, house | melody, arpeggio |
+| pizzicato | orchestral | timeless | woody | pristine | downtempo | arpeggio, bassline |
+| banjo | acoustic | timeless | bright, metallic | pristine | organic | arpeggio |
+| clav | acoustic | 70s | gritty, bright | saturated | organic, house | chords, arpeggio |
+| sitar | acoustic | timeless | gritty, metallic | saturated | organic | melody |
+| dulcimer | acoustic | timeless | bright, metallic | pristine | organic, electronica | arpeggio, melody |
+| upright bass | acoustic | timeless | warm, woody | pristine | organic, downtempo, house | bassline |
+| pluck bass | acoustic | timeless | gritty | saturated | electronica, organic | bassline |
+| fretless bass | acoustic | 80s | warm | pristine | organic, house | bassline |
+| marimba bar | acoustic | timeless | warm, woody | pristine | organic, electronica, house | arpeggio, melody |
+| vibraphone | acoustic | timeless | clean, metallic | pristine | organic, downtempo | melody, chords |
+| glockenspiel | orchestral | timeless | bright, glassy | pristine | electronica | melody |
+| xylophone | orchestral | timeless | bright, woody | pristine | electronica | melody, arpeggio |
+| church bell | orchestral | timeless | dark, metallic | pristine | downtempo | texture |
+| tubular bell | orchestral | timeless | bright, metallic | pristine | downtempo | arpeggio, melody |
+| kalimba | acoustic | timeless | warm, woody | pristine | organic, house | arpeggio |
+| steel drum | acoustic | timeless | bright, hollow | pristine | organic, house | melody |
+| music box | acoustic | timeless | bright, glassy | lofi | downtempo, electronica | melody, arpeggio |
+| glass harp | acoustic | timeless | clean, glassy | pristine | electronica, downtempo | chords, texture |
+| gamelan | acoustic | timeless | metallic | pristine | organic, electronica | arpeggio, texture |
+| toy piano | acoustic | timeless | bright, glassy | lofi | electronica, downtempo | melody |
+| low tom | acoustic | timeless | warm, hollow | pristine | organic | - |
+| mid tom | acoustic | timeless | warm, hollow | pristine | organic | - |
+| high tom | acoustic | timeless | warm, hollow | pristine | organic, downtempo | - |
+| conga hi | acoustic | timeless | warm, hollow | pristine | organic, house | - |
+| conga low | acoustic | timeless | warm, hollow | pristine | organic, house | - |
+| bongo | acoustic | timeless | bright, hollow | pristine | organic, house, downtempo | - |
+| timpani | orchestral | timeless | dark | pristine | downtempo | - |
+| tabla | acoustic | timeless | warm, hollow | pristine | organic, house | - |
+| wood block | acoustic | timeless | woody, bright | pristine | electronica, organic | - |
+| agogo | acoustic | timeless | metallic, bright | pristine | organic, house | - |
+| ride bell | acoustic | timeless | bright, metallic | pristine | organic, house, downtempo | - |
+| crash | acoustic | timeless | bright, metallic | pristine | downtempo, organic | - |
+| tambourine | acoustic | timeless | bright, metallic | pristine | organic, house | - |
+| tonewheel jazz | tonewheel | 70s | warm | pristine | organic | chords |
+| tonewheel full | tonewheel | 70s | gritty, bright | saturated | house, organic | chords, melody |
+| gospel organ | tonewheel | 70s | warm | pristine | house, organic | chords |
+| ballad organ | tonewheel | 70s | warm, airy | pristine | downtempo, organic | chords, texture |
+| church organ | tonewheel | timeless | clean, airy | pristine | downtempo | chords, texture |
+| combo organ | tonewheel | 70s | bright, hollow | pristine | synth, organic | chords, melody |
+| flute organ | tonewheel | 70s | clean, hollow | pristine | downtempo, organic | chords, melody |
+| wurli | acoustic | 70s | warm, gritty | saturated | house, downtempo, organic | chords |
+| dx tine | fm | 80s | glassy, bright | pristine | synth, downtempo | chords |
+| bell piano | fm | 80s | glassy, bright | pristine | house, electronica | chords, melody |
+| string ensemble | orchestral | timeless | warm, airy | pristine | downtempo, house | chords, texture |
+| synth strings | polysynth | 80s | warm | pristine | synth | chords, texture |
+| brass section | orchestral | 70s | bright | pristine | organic, house | chords, melody |
+| horn stab | orchestral | 70s | bright | pristine | house, organic | chords |
+| choir aah | orchestral | timeless | warm, airy | pristine | house, downtempo | chords, texture |
+| choir ooh | orchestral | timeless | dark, airy | pristine | house, downtempo | chords, texture |
+| vox lead | modern-synth | modern | airy | pristine | downtempo, house | melody |
+| talk bass | modern-synth | modern | gritty | saturated | breaks & bass, synth | bassline |
+| flute | acoustic | timeless | airy, clean | pristine | downtempo, organic | melody |
+| ocarina | acoustic | timeless | hollow, clean | pristine | organic, downtempo | melody |
+| reed lead | acoustic | timeless | gritty, hollow | saturated | organic | melody |
+| slap bass | fm | 80s | bright | saturated | organic, synth | bassline |
+| organ bass | tonewheel | 70s | warm | pristine | house, organic | bassline |
+| wind | acoustic | timeless | airy | pristine | downtempo | texture |
+| crystal pad | acoustic | timeless | bright, glassy | pristine | downtempo, electronica | chords, texture |
+| sweep pad | modern-synth | timeless | dark | saturated | techno, downtempo | texture |
 
 ## Genres
 
