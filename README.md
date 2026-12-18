@@ -37,9 +37,15 @@ npm install
 npm run serve        # http://localhost:8080/demo/
 ```
 
-Open the demo in two browsers (or on two machines) and press *Tune in*. The
-fingerprint panel shows a checksum for every second of audio; matching
-checksums mean bit-identical output.
+Open the demo in two browsers (or on two machines) and press *Play*. The
+fingerprint panel (under *expert*) shows a checksum for every second of
+audio; matching checksums mean bit-identical output.
+
+The main view is built around the Artist: the display says what it plays
+now, what comes next and when the next track starts; below sit the station
+(seed, home key and tempo), how much the Artist moves (steady, live,
+restless), the mix, and one strip per part. Every other knob, the sequencer
+and the engine readout live in the *expert* drawer.
 
 The demo is styled as an 80s hi-fi unit (satin and polished aluminium,
 smoked glass, blue-green dot-matrix displays, linear faders) and is tuned for
