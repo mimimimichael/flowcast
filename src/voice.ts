@@ -151,6 +151,18 @@ const SCOOP = -0.6; // semitones the note starts below
 const SCOOP_TIME = 0.035; // seconds
 const BLAT = 0.25; // noise at the onset
 const BRASS_BODY = 1.5;
+// Voices (`wave: 'voice'`, picked by `model`): singers, their spread in
+// cents, breath (aspiration noise while the glottis is open) and the open
+// quotient (share of the cycle the folds are apart). The source is the
+// derivative of a Rosenberg glottal pulse, shaped by the formant filter.
+export const VOICE_MODELS: [string, number, number, number, number][] = [
+  ['solo', 1, 0, 0.04, 0.6],
+  ['ensemble', 4, 12, 0.06, 0.6],
+  ['breathy', 1, 0, 0.3, 0.75],
+  ['low ensemble', 4, 9, 0.05, 0.5],
+];
+const VOICE_JITTER = 0.03; // semitones of pitch jitter per singer
+const VOICE_SHIMMER = 0.12; // amplitude jitter per singer
 const BOW_JITTER = 0.05; // semitones of bow-to-string pitch jitter (low-passed noise)
 const BOW_NOISE = 0.06; // rosin noise
 const BOWED_BODY = 2.5; // the body is most of a bowed string's colour
@@ -284,6 +296,11 @@ export class Voice {
   declare wPh2: Float64Array | null;
   declare wMul: Float64Array | null;
   declare wJit: Float64Array | null;
+  declare vTp: number;
+  declare vTe: number;
+  declare vA: number;
+  declare vB: number;
+  declare vBreath: number;
   declare wLp: number;
   declare wA: number;
   declare rMp: Float64Array | null;
@@ -457,7 +474,15 @@ export class Voice {
       this.rBlat = BLAT * clamp(s.tone, 0, 1);
       this.rBlatK = decayCoef(SCOOP_TIME * SR);
     }
-    const players = bowed || brass;
+    const voice = s.wave === WAVE.VOICE ? VOICE_MODELS[s.model % VOICE_MODELS.length] : null;
+    this.vTp = 0; this.vTe = 0; this.vA = 0; this.vB = 0; this.vBreath = 0;
+    if (voice) {
+      // opening takes 65 % of the open phase, closing (the sharp part) 35 %
+      const oq = voice[4], tp = 0.65 * oq, tn = 0.35 * oq;
+      this.vTp = tp; this.vTe = tp + tn; this.vA = PI / tp; this.vB = PI / (2 * tn);
+      this.vBreath = voice[3] * (0.5 + clamp(s.tone, 0, 1));
+    }
+    const players = bowed || brass || voice;
     if (players) {
       const n = players[1];
       this.wPh2 = new Float64Array(n); this.wMul = new Float64Array(n); this.wJit = new Float64Array(n);
@@ -834,6 +859,35 @@ export class Voice {
     return y;
   }
 
+  /**
+   * One sample of voice: per singer the derivative of a glottal pulse (a
+   * smooth opening, a sharp closing that carries the brightness, then
+   * closed), with its pitch and loudness jittering a little, and breath
+   * while the folds are open. The formant filter makes the vowel.
+   */
+  voiceSample(dt: number): number {
+    const ph = this.wPh2!, mul = this.wMul!, jit = this.wJit!, n = ph.length;
+    const tp = this.vTp, te = this.vTe, a = this.vA, b = this.vB, nb = 1 / b;
+    let y = 0, open = 0;
+    for (let u = 0; u < n; u++) {
+      const d = dt * mul[u] * (1 + SEMI * VOICE_JITTER * jit[u]);
+      const q = ph[u];
+      let g: number;
+      if (q < tp) { g = 0.5 * a * nb * dsin(a * q); open++; } else if (q < te) { g = -dsin(b * (q - tp)); open++; } else g = 0;
+      // the closing ends in a jump back to 0: band-limit it
+      let c = q - te;
+      if (c < 0) c += 1;
+      g += 0.5 * blep(c, d);
+      y += g * (1 + VOICE_SHIMMER * jit[u]);
+      ph[u] = q + d >= 1 ? q + d - 1 : q + d;
+    }
+    let x = this.xs;
+    x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+    this.xs = x;
+    y += this.vBreath * (open / n) * (((x >>> 8) & 0xffffff) / 8388608 - 1);
+    return y * (n > 1 ? 1.25 : 2.5); // about as loud as a saw through the formants
+  }
+
   /** The body under a plucked or bowed string, or a brass bell: its resonances added. */
   bodySample(y: number): number {
     const bd = this.body!, g = this.bodyG!;
@@ -929,6 +983,8 @@ export class Voice {
         y = this.blownSample(p, t);
       } else if (wave === WAVE.BOWED) {
         y = this.bowedSample(dt);
+      } else if (wave === WAVE.VOICE) {
+        y = this.voiceSample(dt);
       } else if (wave === WAVE.BRASS) {
         y = this.brassSample(dt);
       } else if (wave === WAVE.METAL) {

@@ -245,6 +245,9 @@ const T: Record<string, string> = {
   'trumpet': 'orchestral timeless | bright metallic | pristine | organic house | melody',
   'trombone': 'orchestral timeless | warm | pristine | organic house | melody',
   'muted trumpet': 'orchestral timeless | dark hollow | pristine | downtempo organic | melody',
+  'solo voice': 'orchestral timeless | warm airy | pristine | downtempo house | melody',
+  'breathy vox': 'modern-synth modern | airy | pristine | downtempo house | melody',
+  'low choir': 'orchestral timeless | dark warm | pristine | house downtempo | chords texture',
   'stage piano': 'acoustic 70s | warm bright | saturated | downtempo house organic | chords melody',
 };
 
