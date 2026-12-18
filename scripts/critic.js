@@ -5,10 +5,10 @@
 //   node scripts/critic.js [--stations 40] [--audio] [--json] [knob=value ...]
 //
 // Score metrics (from the score, fast):
-//   rep8       share of melodic bars equal to the bar 8 (or 16, where a
-//              16-bar progression plays to its end) bars earlier, in the
-//              same section kind (a breakdown quotes the hook and a drop
-//              plays it, so they differ from the groove on purpose)
+//   rep8       share of melodic bars equal to the bar 8 bars earlier (or 16,
+//              where a 16-bar progression plays to its end), in the same
+//              section kind (a breakdown quotes the hook and a drop plays it,
+//              so they differ from the groove on purpose)
 //   offGrid4   share of change points (a part entering or leaving, a key or
 //              tempo move) that are not on a 4-bar line
 //   offGrid8   the same for 8-bar lines (build-ups of 2 or 4 bars count here)

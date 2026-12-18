@@ -811,7 +811,7 @@ export function compileScore(params: ParamsInput) {
         const nt = copy(last)[0];
         const step = rnd(0) < 0.5 ? 1 : -1;
         if (nt.vx !== undefined) for (const v of rows[at(last)]!) v.sh = v.sh! + step;
-        else if (nt.kd !== undefined) nt.kd += step; // a strong note still lands on the chord
+        else if (nt.kd !== undefined) { nt.kd += step; nt.cad = 0; } // a strong note still lands on the chord; a varied cadence is a passing turn
         else if (c.role === 'bass') { /* the bass keeps its ground */ }
         else if (nt.d !== undefined) nt.d += 2 * step; // chord tone to chord tone
       }
