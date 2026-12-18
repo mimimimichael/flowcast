@@ -1,5 +1,7 @@
-// Build minified bundles into dist/ and report sizes against the budget:
-// everything has to fit on a 3.5" HD floppy (1,474,560 bytes).
+// Build minified bundles into dist/ and report sizes against the budgets:
+// everything has to fit on a 3.5" HD floppy (1,474,560 bytes), and the
+// gzip size of each bundle (what a listener downloads) must stay under its
+// budget in GZIP_BUDGET, so size regressions fail CI.
 //
 //   dist/flowcast.js         ES module, worklet inlined (single file)
 //   dist/flowcast-worklet.js the worklet on its own
@@ -12,6 +14,13 @@ import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { gzipSync, brotliCompressSync } from 'node:zlib';
 
 const FLOPPY = 1_474_560;
+// gzip bytes per bundle, about 6 % above the size when the budget was set (Dec 2026)
+const GZIP_BUDGET = {
+  'dist/flowcast.js': 84_000,
+  'dist/flowcast-worklet.js': 38_000,
+  'dist/embed.js': 4_000,
+  'dist/embed.esm.js': 4_000,
+};
 const root = new URL('..', import.meta.url).pathname;
 mkdirSync(root + 'dist', { recursive: true });
 
@@ -51,9 +60,13 @@ for (const [file, format] of [['embed.js', 'iife'], ['embed.esm.js', 'esm']]) {
 
 const rows = ['dist/flowcast.js', 'dist/flowcast-worklet.js', 'dist/embed.js', 'dist/embed.esm.js'].map(f => {
   const buf = readFileSync(root + f);
-  return { file: f, bytes: buf.length, gzip: gzipSync(buf, { level: 9 }).length, brotli: brotliCompressSync(buf).length };
+  const gzip = gzipSync(buf, { level: 9 }).length;
+  return { file: f, bytes: buf.length, gzip, 'gzip budget': GZIP_BUDGET[f], brotli: brotliCompressSync(buf).length };
 });
 console.table(rows);
+const over = rows.filter(r => r.gzip > r['gzip budget']);
+for (const r of over) console.error(`${r.file} is ${r.gzip} bytes gzipped, over its budget of ${r['gzip budget']}.`);
+if (over.length) process.exit(1);
 const total = rows[0].bytes;
 console.log(`flowcast.js is ${(total / FLOPPY * 100).toFixed(2)}% of a 1.44 MB floppy (${total} / ${FLOPPY} bytes).`);
 if (total > FLOPPY) { console.error('Over the floppy budget!'); process.exit(1); }

@@ -4,14 +4,20 @@
   "description": "Deterministic procedural electronic music in the browser, synced to wall-clock time like a radio station.",
   "type": "module",
   "main": "src/flowcast.js",
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
-    "test": "node --test test/*.test.js",
+    "test": "FLOWCAST_FAST=1 node --test test/*.test.js",
+    "test:full": "node --test test/*.test.js",
+    "lint": "biome lint",
     "test:browser": "node test/browser.js",
     "test:live": "node test/live.js",
     "test:embed": "node test/embed.js",
     "build": "node scripts/build.js",
     "serve": "node scripts/serve.js",
     "render": "node scripts/render.js",
+    "bench": "node scripts/bench.js",
     "site": "node scripts/site.js",
     "docs:sounds": "node scripts/sounds.js",
     "fit": "node scripts/fit.js",
@@ -21,8 +27,10 @@
   "license": "UNLICENSED",
   "private": true,
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "esbuild": "^0.28.2",
     "marked": "^18.4.2",
+    "playwright": "1.63.0",
     "quickjs-emscripten": "^0.32.0"
   }
 }

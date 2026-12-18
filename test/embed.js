@@ -39,9 +39,9 @@ try {
   });
 
   const state = id => page.$eval(id, el => ({
-    state: el.state, ctx: el.player && el.player.context && el.player.context.state,
-    gain: el._gain && el._gain.gain.value, label: el.shadowRoot.querySelector('.label').textContent,
-    seed: el.player && el.player.params.seed, kit: el.player && el.player.params.kit,
+    state: el.state, ctx: el.player?.context?.state,
+    gain: el._gain?.gain.value, label: el.shadowRoot.querySelector('.label').textContent,
+    seed: el.player?.params.seed, kit: el.player?.params.kit,
   }));
 
   await step('click starts playback', async () => {
@@ -87,7 +87,7 @@ try {
   });
 
   await step('starting another player stops the first', async () => {
-    const ctxA = await page.$eval('#a', el => { window.ctxA = el.player.context; return true; });
+    await page.$eval('#a', el => { window.ctxA = el.player.context; return true; });
     await page.click('#b >> .play');
     await page.waitForFunction(() => document.getElementById('b').state === 'playing', null, { timeout: 5000 });
     assert.equal((await state('#a')).state, 'idle');

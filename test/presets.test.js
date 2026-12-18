@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderRange, sha256, firstDiff } from './helpers.js';
+import { renderRange, sha256, firstDiff, SLOW } from './helpers.js';
 import { SR } from '../src/constants.js';
 import { PRESETS } from '../src/presets.js';
 import { resolveParams } from '../src/schema.js';
@@ -23,7 +23,7 @@ function loudness(p) {
 }
 
 for (const [i, preset] of PRESETS.entries()) {
-  test(`preset ${i} "${preset.name}" plays, is sane and survives late joins`, () => {
+  test(`preset ${i} "${preset.name}" plays, is sane and survives late joins`, SLOW, () => {
     const p = resolveParams(preset);
     const { peak, rms } = loudness(p);
     assert.ok(peak > 0.1 && peak <= 1, `peak ${peak}`);
@@ -81,7 +81,7 @@ test('the fit table covers every sound shuffle can pick (npm run fit)', () => {
   }
 });
 
-test('presets differ from each other', () => {
+test('presets differ from each other', SLOW, () => {
   const hashes = PRESETS.map(p => { const r = renderRange(resolveParams(p), N0, SR / 2); return sha256(r.L, r.R); });
   assert.equal(new Set(hashes).size, PRESETS.length);
 });

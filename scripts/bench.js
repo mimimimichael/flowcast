@@ -1,0 +1,86 @@
+// CPU benchmark: how many times faster than realtime each preset renders.
+//
+//   node scripts/bench.js                     report every preset
+//   node scripts/bench.js --seconds 5         shorter renders (default 10)
+//   node scripts/bench.js --json bench.json   also write the numbers as JSON
+//   node scripts/bench.js --base ../main      compare against another checkout
+//
+// With --base, both engines render every preset in alternating rounds on the
+// same machine (the fastest of the rounds counts), so runner speed cancels
+// out. The run fails when the total render time is more than --budget
+// percent slower than the base (default 10), or any single preset more than
+// twice that.
+
+import { writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const args = process.argv.slice(2);
+const opt = (name, dflt) => { const i = args.indexOf(name); return i < 0 ? dflt : args[i + 1]; };
+const SECONDS = Number(opt('--seconds', 10));
+const ROUNDS = Number(opt('--rounds', 3));
+const BUDGET = Number(opt('--budget', 10));
+const JSON_OUT = opt('--json', null);
+const BASE = opt('--base', null);
+
+async function load(dir) {
+  const url = p => pathToFileURL(resolve(dir, p)).href;
+  const [{ Engine }, { SR, EPOCH_MS }, { PRESETS }, { resolveParams }] = await Promise.all(
+    ['src/engine.js', 'src/constants.js', 'src/presets.js', 'src/schema.js'].map(p => import(url(p))));
+  return { Engine, SR, EPOCH_MS, PRESETS, resolveParams };
+}
+
+// One fixed moment, so every run renders the same music.
+const AT = Date.parse('2026-06-01T12:00:00Z');
+
+function time(lib, preset) {
+  const { Engine, SR, EPOCH_MS, resolveParams } = lib;
+  const n0 = Math.round((AT - EPOCH_MS) * SR / 1000), frames = SECONDS * SR;
+  const L = new Float32Array(128), R = new Float32Array(128);
+  const engine = new Engine(resolveParams(preset));
+  const t = performance.now();
+  for (let i = 0; i < frames; i += 128) engine.render(L, R, n0 + i, 128);
+  return performance.now() - t;
+}
+
+const root = resolve(new URL('..', import.meta.url).pathname);
+const head = await load(root);
+const base = BASE ? await load(BASE) : null;
+const libs = base ? [['head', head], ['base', base]] : [['head', head]];
+
+const best = {}; // name -> { head, base } in ms
+for (let r = 0; r < ROUNDS; r++) {
+  for (const preset of head.PRESETS) {
+    const b = (best[preset.name] ||= {});
+    // alternate the order each round so neither side always runs warm
+    for (const [side, lib] of r % 2 ? [...libs].reverse() : libs) {
+      const p = lib.PRESETS.find(q => q.name === preset.name);
+      if (!p) continue;
+      const ms = time(lib, p);
+      b[side] = Math.min(b[side] ?? Infinity, ms);
+    }
+  }
+}
+
+const rows = Object.entries(best).map(([name, b]) => {
+  const row = { preset: name, 'x realtime': +(SECONDS * 1000 / b.head).toFixed(1) };
+  if (b.base !== undefined) {
+    row['base x realtime'] = +(SECONDS * 1000 / b.base).toFixed(1);
+    row['change %'] = +((b.head / b.base - 1) * 100).toFixed(1);
+  }
+  return row;
+}).sort((a, b) => a['x realtime'] - b['x realtime']);
+
+console.table(rows);
+const worst = rows[0];
+console.log(`worst preset: ${worst.preset} at ${worst['x realtime']}x realtime; ${rows.length} presets, ${SECONDS} s each, best of ${ROUNDS}`);
+if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify({ seconds: SECONDS, rounds: ROUNDS, presets: rows }, null, 2) + '\n');
+
+if (base) {
+  const both = Object.values(best).filter(b => b.base !== undefined);
+  const total = (both.reduce((s, b) => s + b.head, 0) / both.reduce((s, b) => s + b.base, 0) - 1) * 100;
+  console.log(`total render time vs base: ${total >= 0 ? '+' : ''}${total.toFixed(1)} % (budget +${BUDGET} %, +${2 * BUDGET} % per preset)`);
+  const slow = rows.filter(r => r['change %'] > 2 * BUDGET);
+  for (const r of slow) console.error(`${r.preset} is ${r['change %']} % slower than base`);
+  if (total > BUDGET || slow.length) process.exit(1);
+}

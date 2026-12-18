@@ -751,7 +751,7 @@ export function compileScore(params) {
     const lo = -floorDiv(c.range, 3), hi = c.range - floorDiv(c.range, 3);
     const fold = x => { while (x > hi || x < lo) x = x > hi ? 2 * hi - x : 2 * lo - x; return x; };
     const cl = contour.length;
-    const line = rhythm.map((o, j) => fold(start + contour[j % cl] + floorDiv(j, cl) * (contour[cl - 1] - contour[0])));
+    const line = rhythm.map((_o, j) => fold(start + contour[j % cl] + floorDiv(j, cl) * (contour[cl - 1] - contour[0])));
     const rows = new Array(patRows).fill(null);
     const change = 0.2 + 0.6 * (1 - p.motif);
     const nearest = (x, opts) => opts.reduce((b, o) => (Math.abs(o - x) < Math.abs(b - x) ? o : b));
@@ -1198,9 +1198,9 @@ export function compileScore(params) {
     return chans.map(c => {
       if (!c.on || !active(c, ctx)) return 'off';
       const notes = notesAt(c, ctx);
-      return notes && notes.map(n => ({
+      return notes ? notes.map(n => ({
         midi: midiOf(c, n, ctx), vel: n.v, len: n.len, glide: n.from !== undefined, arp: c.arp !== 'off',
-      }));
+      })) : notes;
     });
   }
 

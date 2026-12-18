@@ -56,7 +56,7 @@ test('snares get ghost notes and accents with groove, none without', () => {
   const vels = groove => {
     const score = compileScore({ ...base, groove });
     const v = new Set();
-    for (let s = FAR; s < FAR + 256; s++) for (const c of [score.cells(s)[0]]) if (Array.isArray(c)) c.forEach(n => v.add(n.vel));
+    for (let s = FAR; s < FAR + 256; s++) for (const c of [score.cells(s)[0]]) if (Array.isArray(c)) for (const n of c) v.add(n.vel);
     return v;
   };
   assert.deepEqual([...vels(0)], [0.85]);

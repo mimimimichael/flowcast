@@ -66,7 +66,7 @@ function apply(p, g, c, id, r) {
 function diffs(p, b) {
   const out = [];
   const put = (id, r) => { out.push(id, r); apply(b, G, C, id, r); };
-  b.channels = p.channels.map((c, ch) => ({ ...(b.channels[ch] || BLANK) }));
+  b.channels = p.channels.map((_c, ch) => ({ ...(b.channels[ch] || BLANK) }));
   if (p.kit !== b.kit) put(KIT, toRegister(GLOBAL_KNOBS[KIT], p.kit));
   GLOBAL_KNOBS.forEach((def, k) => {
     if (p[def[0]] !== b[def[0]]) put(k, toRegister(def, p[def[0]]));

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderRange, sha256, firstDiff } from './helpers.js';
+import { renderRange, sha256, firstDiff, SLOW } from './helpers.js';
 import { TORTURE } from './fixtures.js';
 import { SR } from '../src/constants.js';
 import { DEFAULT_PARAMS, GLOBAL_KNOBS, CHANNEL_KNOBS, resolveParams, fromRegister, registerCount, toRegister } from '../src/schema.js';
@@ -87,7 +87,7 @@ test('euclidean rhythm places pulses evenly', () => {
 });
 
 // Every knob must do something: moving it changes the sound.
-test('every knob has an audible effect', () => {
+test('every knob has an audible effect', SLOW, () => {
   const lead = {
     role: 'lead', pulses: 4, density: 0.6, presence: 0.9, fill: 0.8, gate: 3, mono: true, octave: 4,
     arp: 'chord', glide: 0.7, glideTime: 0.1, vibDepth: 0.5, vibRate: 6, vibDelay: 0.1, pitchAmt: 5,

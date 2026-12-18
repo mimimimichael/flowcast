@@ -264,7 +264,7 @@ export class Voice {
       const fade = v < VIB_FADE ? v / VIB_FADE : 1;
       semis += s.vibDepth * fade * dsin(TAU * s.vibRate * v / SR);
     }
-    let inc = s.freq * dexp2(semis / 12) / SR;
+    const inc = s.freq * dexp2(semis / 12) / SR;
     this.inc = s.wave === WAVE.NOISE ? clamp(inc, 0, 1) : clamp(inc, 0, 0.5);
 
     if (s.pwmDepth > 0) {

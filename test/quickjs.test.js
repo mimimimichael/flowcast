@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { getQuickJS } from 'quickjs-emscripten';
+import { SLOW } from './helpers.js';
 import { DEFAULT_PARAMS, resolveParams } from '../src/schema.js';
 import { SR } from '../src/constants.js';
 import { Engine } from '../src/engine.js';
@@ -31,7 +32,7 @@ function run(params, n0, frames) {
   return (h >>> 0).toString(16);
 }`;
 
-test('QuickJS renders bit-identical samples to V8', { timeout: 300_000 }, async () => {
+test('QuickJS renders bit-identical samples to V8', { ...SLOW, timeout: 300_000 }, async () => {
   const bundle = await build({
     stdin: { contents: "export { Engine } from './src/engine.js';", resolveDir: new URL('..', import.meta.url).pathname },
     bundle: true, format: 'iife', globalName: 'FC', write: false,

@@ -13,7 +13,7 @@ import { decodeParams } from '../src/share.js';
 const out = process.argv[2] || 'flowcast.wav';
 const seconds = Number(process.argv[3] || 30);
 const t4 = process.argv[4] === 'now' ? null : process.argv[4];
-const at = t4 ? (isNaN(t4) ? Date.parse(t4) : Number(t4)) : Date.now();
+const at = t4 ? (Number.isNaN(Number(t4)) ? Date.parse(t4) : Number(t4)) : Date.now();
 const n0 = Math.round((at - EPOCH_MS) * SR / 1000);
 const frames = Math.round(seconds * SR);
 
