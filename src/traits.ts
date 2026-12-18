@@ -248,6 +248,10 @@ const T: Record<string, string> = {
   'solo voice': 'orchestral timeless | warm airy | pristine | downtempo house | melody',
   'breathy vox': 'modern-synth modern | airy | pristine | downtempo house | melody',
   'low choir': 'orchestral timeless | dark warm | pristine | house downtempo | chords texture',
+  'grand piano': 'acoustic timeless | warm bright | pristine | downtempo house organic electronica | chords melody',
+  'upright piano': 'acoustic timeless | warm woody | pristine | downtempo house organic | chords melody',
+  'honky tonk': 'acoustic timeless | bright gritty | saturated | house organic | chords',
+  'felt piano': 'acoustic timeless | dark warm | pristine | downtempo electronica | chords melody',
   'stage piano': 'acoustic 70s | warm bright | saturated | downtempo house organic | chords melody',
 };
 

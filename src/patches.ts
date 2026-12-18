@@ -269,6 +269,10 @@ export const PATCHES: Record<string, Patch> = {
   'solo voice': { wave: 'voice', model: 0, ...env(0.08, 0.5, 0.85, 0.4), filter: 'formant', tone: 0.1, reso: 0.45, vibDepth: 0.15, vibRate: 5.2, vibDelay: 0.25, gain: 0.63 },
   'breathy vox': { wave: 'voice', model: 2, ...env(0.1, 0.6, 0.8, 0.5), filter: 'formant', tone: 0.6, reso: 0.35, vibDepth: 0.06, vibRate: 4.8, vibDelay: 0.3, gain: 0.64 },
   'low choir': { wave: 'voice', model: 3, ...env(0.5, 1, 0.9, 1.2), filter: 'formant', tone: 0.75, reso: 0.45, vibDepth: 0.06, vibRate: 4.6, gain: 1.89 },
+  'grand piano': { wave: 'piano', model: 0, tone: 0.55, ...env(0, 4, 1, 0.25), filter: 'off', gain: 1 },
+  'upright piano': { wave: 'piano', model: 1, tone: 0.5, ...env(0, 3, 1, 0.2), filter: 'off', gain: 1.16 },
+  'honky tonk': { wave: 'piano', model: 2, tone: 0.65, ...env(0, 2.5, 1, 0.2), filter: 'off', gain: 1.56 },
+  'felt piano': { wave: 'piano', model: 3, tone: 0.5, ...env(0, 3, 1, 0.35), filter: 'off', gain: 1.25 },
   'stage piano': { wave: 'tine', model: 0, tone: 0.75, ...env(0.001, 2, 0.3, 0.3), filter: 'off', drive: 0.15, gain: 0.73 },
 };
 

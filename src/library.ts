@@ -83,6 +83,7 @@ const C = {
   'violin': 'leads organic warm', 'cello': 'leads organic dark', 'low strings': 'ensembles warm dark swelling',
   'trumpet': 'leads bright organic', 'trombone': 'leads warm organic', 'muted trumpet': 'leads dark organic',
   'solo voice': 'leads warm organic', 'breathy vox': 'leads airy organic', 'low choir': 'ensembles dark swelling',
+  'grand piano': 'keys warm organic', 'upright piano': 'keys warm vintage', 'honky tonk': 'keys bright vintage', 'felt piano': 'keys dark organic',
 };
 
 /** { category, tags } of a patch. */

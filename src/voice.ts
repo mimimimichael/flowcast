@@ -161,6 +161,19 @@ export const VOICE_MODELS: [string, number, number, number, number][] = [
   ['breathy', 1, 0, 0.3, 0.75],
   ['low ensemble', 4, 9, 0.05, 0.5],
 ];
+// Acoustic pianos (`wave: 'piano'`, picked by `model`): the string's
+// stiffness (inharmonicity B at middle C), the detune in cents between the
+// strings of a note, where the hammer strikes (as a share of the string,
+// which silences every partial at a multiple of its inverse), and the
+// soundboard's resonances [Hz, gain].
+export const PIANO_MODELS: [string, number, number, number, number[][]][] = [
+  ['grand', 0.0004, 1.2, 1 / 8, [[110, 0.8], [240, 0.6], [560, 0.5], [1400, 0.3]]],
+  ['upright', 0.0008, 2.5, 1 / 7, [[150, 0.9], [330, 0.7], [800, 0.4], [1900, 0.25]]],
+  ['honky tonk', 0.0006, 14, 1 / 8, [[150, 0.9], [330, 0.7], [800, 0.4], [1900, 0.25]]],
+  ['felt', 0.0004, 1, 1 / 9, [[110, 0.8], [240, 0.6], [560, 0.5], [1400, 0.3]]],
+];
+const PIANO_PARTIALS = 10; // per string
+const PIANO_BODY = 1;
 const VOICE_JITTER = 0.03; // semitones of pitch jitter per singer
 const VOICE_SHIMMER = 0.12; // amplitude jitter per singer
 const BOW_JITTER = 0.05; // semitones of bow-to-string pitch jitter (low-passed noise)
@@ -442,6 +455,7 @@ export class Voice {
     // modal resonators: decaying partials as rotating phasors
     this.mx = null; this.my = null; this.mc = null; this.ms = null; this.mk = null; this.mr = null; this.mn = 0;
     if (s.wave === WAVE.MODAL) this.initModal();
+    if (s.wave === WAVE.PIANO) this.initPiano();
     // drawbar organ: harmonics of the 16' pitch by Chebyshev recursion
     this.oPh = 0; this.oLev = null; this.oMax = 0; this.perc = 0; this.percK = 0;
     if (s.wave === WAVE.ORGAN) this.initOrgan();
@@ -453,9 +467,10 @@ export class Voice {
     // a body under a plucked string: three resonances (ic1, ic2, a1, a2, a3 each)
     const bowed = s.wave === WAVE.BOWED ? BOWED_MODELS[s.model % BOWED_MODELS.length] : null;
     const brass = s.wave === WAVE.BRASS ? BRASS_MODELS[s.model % BRASS_MODELS.length] : null;
-    const bm = bowed ? bowed[3] : brass ? brass[3] : s.wave === WAVE.PLUCK ? BODIES[s.model % BODIES.length] : null;
+    const piano = s.wave === WAVE.PIANO ? PIANO_MODELS[s.model % PIANO_MODELS.length] : null;
+    const bm = bowed ? bowed[3] : brass ? brass[3] : piano ? piano[4] : s.wave === WAVE.PLUCK ? BODIES[s.model % BODIES.length] : null;
     this.bodyG = bm ? bm.map(r => r[1]) : null;
-    this.bodyMix = bowed ? BOWED_BODY : brass ? BRASS_BODY : BODY_MIX;
+    this.bodyMix = bowed ? BOWED_BODY : brass ? BRASS_BODY : piano ? PIANO_BODY : BODY_MIX;
     this.body = null;
     if (bm) {
       this.body = new Float64Array(5 * bm.length);
@@ -580,6 +595,48 @@ export class Voice {
       norm += amp;
       this.mk![i] = decayCoef(s.decay * SR * m[3][i]);
     }
+    const g = 1 / Math.max(1, 0.6 * norm);
+    for (let i = 0; i < n; i++) this.mx[i] *= g;
+  }
+
+  /**
+   * A piano note as two strings of stiff-string partials (f_n = n f sqrt(1 +
+   * B n^2), so the upper partials run sharp), played by the modal
+   * resonators: the hammer's hardness (`tone`, which velocity drives) sets
+   * how fast the partials fall off with n, the strike point notches some
+   * out, upper partials die sooner, and the two strings beat against each
+   * other, which gives the piano's two-stage decay.
+   */
+  initPiano() {
+    const s = this.s;
+    const m = PIANO_MODELS[s.model % PIANO_MODELS.length];
+    const felt = m[0] === 'felt';
+    const hard = clamp(s.tone, 0, 1) * (felt ? 0.4 : 1);
+    // stiffer strings up the keyboard (a straight line through middle C)
+    const B = m[1] * clamp(0.3 + 0.7 * s.freq / 261.63, 0.3, 6);
+    const P = PIANO_PARTIALS, n = 2 * P;
+    this.mn = n;
+    this.mx = new Float64Array(n); this.my = new Float64Array(n);
+    this.mc = new Float64Array(n); this.ms = new Float64Array(n);
+    this.mk = new Float64Array(n);
+    const r: number[] = [];
+    const roll = 0.6 + 2.2 * (1 - hard); // dB per octave-ish slope, as an exponent of 2 per partial
+    let norm = 0;
+    for (let k = 0; k < P; k++) {
+      const h = k + 1;
+      const ratio = h * Math.sqrt((1 + B * h * h) / (1 + B)); // the fundamental stays in tune
+      const strike = Math.abs(dsin(PI * h * m[3]));
+      const amp = (h === 1 ? 1 : dexp2(-roll * (h - 1) * 0.5)) * (0.15 + 0.85 * strike);
+      const decay = decayCoef(s.decay * SR / (1 + 0.35 * k));
+      for (let st = 0; st < 2; st++) {
+        const i = 2 * k + st;
+        r.push(ratio * dexp2((st ? 0.5 : -0.5) * m[2] / 1200));
+        this.mx[i] = amp * (st ? 0.6 : 0.4); // the strings are struck a little unevenly
+        this.mk[i] = decay;
+      }
+      norm += amp;
+    }
+    this.mr = r;
     const g = 1 / Math.max(1, 0.6 * norm);
     for (let i = 0; i < n; i++) this.mx[i] *= g;
   }
@@ -954,7 +1011,7 @@ export class Voice {
         b[w] = this.ksG * ((1 - this.ksD) * y + this.ksD * this.ksPrev);
         this.ksPrev = y;
         this.ksW = w + 1 === N ? 0 : w + 1;
-      } else if (wave === WAVE.MODAL) {
+      } else if (wave === WAVE.MODAL || wave === WAVE.PIANO) {
         const x = this.mx!, z = this.my!, c = this.mc!, sn = this.ms!;
         y = 0;
         for (let i = 0; i < this.mn; i++) {
