@@ -22,6 +22,7 @@
     "site": "node scripts/site.js",
     "docs:sounds": "node scripts/sounds.js",
     "fit": "node scripts/fit.js",
+    "ear": "node scripts/ear.js",
     "critic": "node scripts/critic.js",
     "stream": "node scripts/stream.js"
   },

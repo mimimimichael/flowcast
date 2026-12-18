@@ -58,7 +58,7 @@ a late joiner never heard it. In return it knows the future. So:
 | **Arranger** | section | section kinds, energy, build-up devices | `artist/arranger.ts` (`kind`, `arrangement`, `presentIn`); build-up sounds in `score.ts` | `arrange`, `sectionBars` |
 | **Composer** | theme | progression, chord scales, voicings, melody, cells and hook, grooves | `harmony.ts`, `melody.ts`, `grooves.ts`, `score.ts` | `composer`, `harmony`, `groove`, `motif`, `feel`, `evolve`, `form`, `patternBars` |
 | **Performer** | phrase, bar | turnarounds, mute jams, mutations, the foreground part, wandering macros | `artist/performer.ts` (`wander`, `macrosAt`, `jamMuted`, `shiftOf`, `thinned`, `foreground`) | `drift`, `driftRate`, `phrase`, `variation` |
-| **Ear** (offline) | corpus | how produced and how balanced the stream is; never runs in the stream | `scripts/critic.js`, `scripts/fit.js` | none |
+| **Ear** (offline) | corpus | how produced and how balanced the stream is, what every patch does; never runs in the stream | `scripts/critic.js`, `scripts/fit.js`, `scripts/ear.js` | none |
 
 The faculties live in `src/artist/`, one module per faculty, wired by
 `createArtist` in `src/artist/index.ts`. The score builds one Artist per
@@ -142,7 +142,7 @@ refers to them by index. (Planned; not in the code yet.)
 | **reference kit** | one of the hand-made, named kits (`KITS`); the `kit` knob picks one |
 | **traits** | what a patch is, written by hand in `src/traits.ts`: lineage, era, character, texture, the genre families it suits, the jobs it can do |
 | **lineage** | the family of machines or instruments a patch comes from (analog box, chip, FM, tonewheel, acoustic, ...); the strongest glue in a kit |
-| **descriptors** | what a patch does, measured offline by the Ear (`src/fit.ts` today: level, activity, low and high share) |
+| **descriptors** | what a patch does, measured offline by the Ear: one note's attack, length, brightness (centroid), punch, noise and, for drums, pitch (`src/descriptors.ts`), and how it sits in each role (`src/fit.ts`: level, activity, low and high share) |
 | **brief** | what a genre wants its kit to feel like; the Curator assembles a kit from it (planned) |
 | **variant** | a patch with a small, named, deterministic offset (tuned, short, long, soft, hard) (planned) |
 | **pin** | an Operator's choice of one part's patch that the Curator keeps (planned) |
