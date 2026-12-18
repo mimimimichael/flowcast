@@ -6,6 +6,7 @@
 import { writeFileSync } from 'node:fs';
 import { PATCHES, KITS, KIT_ROLES } from '../src/patches.ts';
 import { CATALOGUE, PADS, CATEGORIES, patchesIn } from '../src/library.ts';
+import { TRAITS } from '../src/traits.ts';
 import { PRESETS } from '../src/presets.ts';
 import { resolveParams } from '../src/schema.ts';
 import { encodeParams } from '../src/share.ts';
@@ -65,6 +66,11 @@ Every patch is filed under a drum pad or an instrument category and
 carries tags (\`src/library.ts\`). Genres, shuffle and the conductor pick
 by category, so a part keeps its job when its sound changes.
 
+Every patch also carries traits (\`src/traits.ts\`): its lineage (the
+family of machines or instruments it comes from), era, character, texture,
+the genre families it suits (the first is its home) and, for pitched
+patches, the jobs it can do. The Curator will assemble kits from them.
+
 | category | patches |
 | --- | --- |
 ${[...PADS, ...CATEGORIES].map(c => `| ${c} | ${patchesIn(c).join(', ')} |`).join('\n')}
@@ -72,6 +78,10 @@ ${[...PADS, ...CATEGORIES].map(c => `| ${c} | ${patchesIn(c).join(', ')} |`).joi
 | patch | category | tags | in kits as | synthesis |
 | --- | --- | --- | --- | --- |
 ${Object.entries(PATCHES).map(([n, p]) => `| ${n} | ${CATALOGUE[n].category} | ${CATALOGUE[n].tags.join(', ')} | ${[...(usedBy[n] || [])].join(', ')} | ${summary(p)} |`).join('\n')}
+
+| patch | lineage | era | character | texture | families | uses |
+| --- | --- | --- | --- | --- | --- | --- |
+${Object.keys(PATCHES).map(n => { const t = TRAITS[n]; return `| ${n} | ${t.lineage} | ${t.era} | ${t.character.join(', ')} | ${t.texture} | ${Object.keys(t.affinity).join(', ')} | ${t.uses.join(', ') || '-'} |`; }).join('\n')}
 
 ## Genres
 
