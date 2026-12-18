@@ -136,6 +136,7 @@ See [docs/ENGINE.md](docs/ENGINE.md). In short:
 | `npm run build` | minified bundles in `dist/` (engine and embed), with a size report; fails over the gzip budget |
 | `npm run serve` | dev server with a `/time` endpoint |
 | `npm run render` | offline render to WAV (optionally of a parameter string) |
+| `npm run bench` | CPU benchmark: realtime factor per preset; `-- --base ../other-checkout` compares (CI fails on a +10 % regression) |
 | `npm run site` | assemble the GitHub Pages site in `_site/` (after `build`) |
 | `npm run docs:sounds` | regenerate docs/SOUNDS.md from the library |
 | `node scripts/icons.js` | render the app icons in `demo/icons/` from `icon.svg` |

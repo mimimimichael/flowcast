@@ -36,3 +36,17 @@ jobs:
       - run: npm run test:browser
         env:
           BROWSERS: ${{ matrix.browser }}
+  # CPU cost per preset against the PR's base, both rendered on the same
+  # runner in alternating rounds. Fails on a regression over the budget.
+  bench:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: git worktree add ../base ${{ github.event.pull_request.base.sha }}
+      - run: npm run bench -- --base ../base --seconds 5
