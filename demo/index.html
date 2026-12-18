@@ -35,8 +35,8 @@
     --sans: "Helvetica Neue", Helvetica, "Inter", "Segoe UI", Arial, sans-serif;
     --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
   }
-  /* --lx / --ly (0..1): where the light comes from, moved by the device's tilt
-     (or the pointer). Sheen, glass reflections and polished parts follow it. */
+  /* --lx / --ly (0..1): where the light comes from. Sheen, glass reflections and
+     polished parts are placed by it; fixed at the centre. */
   :root { --lx: .5; --ly: .5; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html { background: #1b1a19; }
@@ -362,7 +362,6 @@ const playLabel = on => {
   $('play').classList.toggle('on', on);
 };
 $('play').onclick = async () => {
-  startTilt(); // iOS asks for motion access on a tap
   if (player.node) {
     await player.stop();
     playLabel(false);
@@ -618,49 +617,6 @@ function dmSelect(sel) {
   if (cv) dmDraw(cv, o ? o.textContent : '');
 }
 window.addEventListener('resize', () => document.querySelectorAll('canvas.dm').forEach(cv => cv._text != null && dmDraw(cv, cv._text)));
-
-// ---- light ------------------------------------------------------------------------------
-// The device's tilt moves the reflections; without a gyroscope (or before iOS grants
-// it, which needs a tap: the first Play), the pointer does. Smoothed and limited to
-// ~30 updates a second, and only style variables change: audio runs off this thread.
-const light = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, raf: 0, last: 0, base: null, gyro: false };
-const clamp01 = v => Math.max(0, Math.min(1, v));
-function lightTo(x, y) {
-  light.tx = clamp01(x); light.ty = clamp01(y);
-  if (!light.raf) light.raf = requestAnimationFrame(lightStep);
-}
-function lightStep(t) {
-  light.raf = 0;
-  if (t - light.last < 33) { light.raf = requestAnimationFrame(lightStep); return; }
-  light.last = t;
-  light.x += (light.tx - light.x) * 0.35; light.y += (light.ty - light.y) * 0.35;
-  const root = document.documentElement.style;
-  root.setProperty('--lx', light.x.toFixed(3));
-  root.setProperty('--ly', light.y.toFixed(3));
-  if (Math.abs(light.tx - light.x) + Math.abs(light.ty - light.y) > 0.004) light.raf = requestAnimationFrame(lightStep);
-}
-function onTilt(e) {
-  if (e.beta == null || e.gamma == null) return;
-  light.gyro = true;
-  const angle = (screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0;
-  let x = e.gamma, y = e.beta;
-  if (angle === 90) [x, y] = [e.beta, -e.gamma];
-  else if (angle === -90 || angle === 270) [x, y] = [-e.beta, e.gamma];
-  if (!light.base) light.base = { x, y };
-  // drift the rest position slowly, so the way you hold the iPad becomes "centre"
-  light.base.x += (x - light.base.x) * 0.002; light.base.y += (y - light.base.y) * 0.002;
-  lightTo(0.5 + (x - light.base.x) / 50, 0.5 + (y - light.base.y) / 50);
-}
-function startTilt() {
-  const D = window.DeviceOrientationEvent;
-  if (!D || startTilt.done) return;
-  startTilt.done = true;
-  if (typeof D.requestPermission === 'function') {
-    D.requestPermission().then(st => { if (st === 'granted') addEventListener('deviceorientation', onTilt); }).catch(() => {});
-  } else addEventListener('deviceorientation', onTilt);
-}
-addEventListener('pointermove', e => { if (!light.gyro) lightTo(e.clientX / innerWidth, e.clientY / innerHeight); }, { passive: true });
-if (!(window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function')) startTilt();
 
 // ---- faders --------------------------------------------------------------------------
 // Native range inputs styled as linear faders; --p paints the travelled part of the slot.
