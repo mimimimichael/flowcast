@@ -143,7 +143,7 @@ writeFileSync(`${root}src/fit.ts`, `// How each swappable sound behaves in each 
 /** Note lengths (rows) melodic sounds are measured at. */
 export const FIT_GATES = [${FIT_GATES.join(', ')}];
 
-export const FIT = {
+export const FIT: Record<string, Record<string, number[]>> = {
 ${lines.join('\n')}
 };
 `);

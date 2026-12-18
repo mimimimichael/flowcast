@@ -71,10 +71,10 @@ patches, the jobs it can do. The Curator will assemble kits from them.
 | tom | high tom, low tom, mid tom, timpani, tom |
 | perc | agogo, blip, bongo, clave, conga, conga hi, conga low, cowbell, metal perc, rim shot, shaker, tabla, tambourine, wood block, zap |
 | bass | acid bass, acid square, boom bass, chip bass, disco bass, dub bass, ebm bass, fm bass, fretless bass, ladder bass, organ bass, pluck bass, poly bass, psy bass, pulse bass, reese bass, slap bass, sub bass, talk bass, tracker bass, upright bass, wave bass, wobble bass |
-| keys | ballad organ, bell piano, church organ, clav, combo organ, dx tine, e-piano, flute organ, gospel organ, organ, tonewheel full, tonewheel jazz, wurli |
+| keys | ballad organ, bell piano, church organ, clav, combo organ, dx tine, e-piano, flute organ, gospel organ, organ, stage piano, tonewheel full, tonewheel jazz, wurli |
 | mallets | bell arp, church bell, fm bell, gamelan, glass arp, glass harp, glockenspiel, kalimba, marimba, marimba bar, music box, steel drum, toy piano, tubular bell, vibraphone, xylophone |
 | plucks | banjo, chip arp, dulcimer, harp, koto, muted guitar, nylon guitar, pizzicato, pluck, poly arp, sitar, steel guitar, tracker arp |
-| leads | acid lead, duty lead, flute, hoover, mono lead, ocarina, poly lead, reed lead, sid lead, square lead, supersaw, tracker lead, vox lead, whistle |
+| leads | acid lead, clarinet, duty lead, flute, hoover, mono lead, ocarina, pan pipe, poly lead, reed lead, sid lead, square lead, supersaw, tracker lead, vox lead, whistle |
 | pads | chip pad, crystal pad, glass pad, poly pad, tracker pad, warm pad |
 | ensembles | brass section, choir, choir aah, choir ooh, string ensemble, string machine, synth brass, synth strings |
 | stabs | dub chord, horn stab, rave stab |
@@ -148,7 +148,7 @@ patches, the jobs it can do. The Curator will assemble kits from them.
 | duty lead | leads | chip | lead | pulse, 4-bit, vibrato |
 | tracker lead | leads | lofi, 90s | lead | saw, lp 2500 Hz, 8-bit, hold 2, vibrato |
 | fm bell | mallets | digital, 80s, percussive |  | sine, FM 3.5:1 |
-| e-piano | keys | warm, 80s | lead | sine, FM 1:1 |
+| e-piano | keys | warm, 80s | lead | tine |
 | hoover | leads | gritty, 90s | lead | saw x5, pitch env, lp 4000 Hz, vibrato |
 | rave stab | stabs | bright, 90s | lead, arp | pulse x2, lp 2200 Hz |
 | synth brass | ensembles | bright, 80s | lead | saw x2, lp24 500 Hz |
@@ -217,8 +217,8 @@ patches, the jobs it can do. The Curator will assemble kits from them.
 | church organ | keys | clean, sustained | pad | drawbar organ, registration 6 |
 | combo organ | keys | bright, 70s |  | drawbar organ, registration 7, lp 3500 Hz, vibrato |
 | flute organ | keys | clean |  | drawbar organ, registration 4 |
-| wurli | keys | warm, 70s | arp, pad | sine, FM 1:1, drive |
-| dx tine | keys | digital, 80s |  | sine, FM 14:1 |
+| wurli | keys | warm, 70s | arp, pad | tine |
+| dx tine | keys | digital, 80s |  | tine |
 | bell piano | keys | digital, bright |  | sine, FM 3.5:1 |
 | string ensemble | ensembles | warm, swelling | pad | saw x5, lp 3500 Hz |
 | synth strings | ensembles | 80s, swelling |  | pulse x4, PWM, lp 2600 Hz |
@@ -228,14 +228,17 @@ patches, the jobs it can do. The Curator will assemble kits from them.
 | choir ooh | ensembles | dark, swelling | pad | saw x4, formant 2000 Hz resonant, vibrato |
 | vox lead | leads | organic, modern | lead | saw x2, formant 2000 Hz resonant, wobble, vibrato |
 | talk bass | bass | gritty, modern |  | saw, sub, formant 2000 Hz resonant, wobble |
-| flute | leads | organic, clean | lead | sine, +noise, lp 3000 Hz, vibrato |
-| ocarina | leads | organic, clean |  | tri, +noise, vibrato |
-| reed lead | leads | organic, gritty |  | pulse, lp 2500 Hz, drive, vibrato |
+| flute | leads | organic, clean | lead | blown, vibrato |
+| ocarina | leads | organic, clean |  | blown, vibrato |
+| reed lead | leads | organic, gritty |  | blown, lp 3500 Hz, drive, vibrato |
 | slap bass | bass | bright, 80s, percussive | bass | sine, FM 1:1, drive |
 | organ bass | bass | warm, 70s | bass | drawbar organ, registration 4, lp 1200 Hz |
 | wind | fx | organic, swelling |  | noise, lp 900 Hz resonant, wobble |
 | crystal pad | pads | bright, swelling |  | modal, body 10 |
 | sweep pad | fx | dark, swelling |  | saw x3, lp24 500 Hz, wobble |
+| clarinet | leads | organic, warm |  | blown, lp 2800 Hz, vibrato |
+| pan pipe | leads | organic, clean |  | blown, vibrato |
+| stage piano | keys | warm, 70s |  | tine, drive |
 
 | patch | lineage | era | character | texture | families | uses |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -305,7 +308,7 @@ patches, the jobs it can do. The Curator will assemble kits from them.
 | duty lead | chip | 80s | hollow, bright | crushed | retro | melody |
 | tracker lead | tracker | 90s | bright | lofi | retro | melody |
 | fm bell | fm | 80s | glassy, bright | pristine | electronica, downtempo | melody, arpeggio |
-| e-piano | fm | 80s | warm, glassy | pristine | house, downtempo, electronica | chords, melody |
+| e-piano | acoustic | 70s | warm, glassy | pristine | downtempo, house, electronica | chords, melody |
 | hoover | modern-synth | 90s | gritty | saturated | trance & rave, electronica | melody |
 | rave stab | modern-synth | 90s | bright | pristine | trance & rave, house, techno | chords |
 | synth brass | polysynth | 80s | bright | pristine | synth | chords, melody |
@@ -393,6 +396,9 @@ patches, the jobs it can do. The Curator will assemble kits from them.
 | wind | acoustic | timeless | airy | pristine | downtempo | texture |
 | crystal pad | acoustic | timeless | bright, glassy | pristine | downtempo, electronica | chords, texture |
 | sweep pad | modern-synth | timeless | dark | saturated | techno, downtempo | texture |
+| clarinet | acoustic | timeless | warm, woody | pristine | organic, downtempo | melody |
+| pan pipe | acoustic | timeless | airy, hollow | pristine | organic, downtempo | melody |
+| stage piano | acoustic | 70s | warm, bright | saturated | downtempo, house, organic | chords, melody |
 
 ## Genres
 

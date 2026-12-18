@@ -14,10 +14,11 @@ import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { gzipSync, brotliCompressSync } from 'node:zlib';
 
 const FLOPPY = 1_474_560;
-// gzip bytes per bundle, about 6 % above the size when the budget was set (Dec 2026)
+// gzip bytes per bundle, about 6 % above the size when the budget was set
+// (Dec 2026; engine bundles reset with the tine and blown engines)
 const GZIP_BUDGET = {
-  'dist/flowcast.js': 84_000,
-  'dist/flowcast-worklet.js': 38_000,
+  'dist/flowcast.js': 92_000,
+  'dist/flowcast-worklet.js': 42_000,
   'dist/embed.js': 4_000,
   'dist/embed.esm.js': 4_000,
 };
