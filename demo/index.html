@@ -227,6 +227,10 @@
     background: rgba(3,10,10,.94); box-shadow: 0 0 0 1px rgba(105,245,220,.35), 0 8px 24px rgba(0,0,0,.7); text-shadow: 0 0 6px rgba(105,245,220,.35); }
   .tip small { display: block; font: 400 8.5px/1.6 var(--sans); letter-spacing: .24em; color: #5a706d; text-shadow: none; text-transform: lowercase; }
   .tip[hidden] { display: none; }
+  .scrub { display: grid; grid-template-columns: auto 1fr 9em; gap: 16px; align-items: center; margin-top: 14px; position: relative; z-index: 1; }
+  .scrub .touch { min-height: 0; padding: 9px 14px; display: flex; gap: 8px; align-items: center; font-size: 9px; }
+  #scrubAt { font: 400 10px/1 var(--mono); color: var(--vfd-2); text-shadow: 0 0 6px rgba(105,245,220,.35); text-align: right; white-space: nowrap; }
+  #scrubAt.away { color: #ffb45c; text-shadow: 0 0 6px rgba(255,180,92,.35); }
 
   /* ---- station groups and the band ------------------------------------------------------------- */
   .ops { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
@@ -304,7 +308,7 @@
         <div id="clock">--:--:--.---</div>
         <canvas id="scope" width="900" height="96"></canvas>
         <div class="readout artist">
-          <span>now</span><span id="now">-</span>
+          <span id="nowLbl">now</span><span id="now">-</span>
           <span>next</span><span id="next" class="amber">-</span>
           <span>then</span><span id="then">-</span>
         </div>
@@ -335,6 +339,11 @@
       </div>
     </div>
     <div class="arrwrap"><canvas id="arr"></canvas><div class="tip" id="tip" hidden></div></div>
+    <div class="scrub">
+      <button class="touch on" id="live" title="Back to what plays now"><span class="led"></span>live</button>
+      <input type="range" id="scrub" min="-3600" max="3600" step="1" value="0" aria-label="look back or ahead in time">
+      <span id="scrubAt">now</span>
+    </div>
   </section></div>
 
   <div class="deck area">
@@ -758,7 +767,7 @@ function drawPlan(step) {
   g.fillStyle = 'rgba(3,7,7,.45)'; g.fillRect(HW, RU, xn - HW, H - RU);
   g.fillStyle = TEAL(0.16); g.fillRect(xn - 3, 0, 7, H);
   g.fillStyle = '#d9fff8'; g.fillRect(xn, 0, 1.5, H);
-  g.font = mono(9); g.fillText('NOW', xn + 5, RU / 2);
+  g.font = mono(9); g.fillText(scrub ? fmtOffset(scrub).toUpperCase() : 'NOW', xn + 5, RU / 2);
   g.restore();
   // lane headers
   g.font = mono(9); g.fillStyle = TEAL(0.4);
@@ -819,8 +828,41 @@ const arr = $('arr');
 const pos = e => { const r = arr.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
 arr.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { tipAt = pos(e); showTip(tipAt.x, tipAt.y); } });
 arr.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { tipAt = null; $('tip').hidden = true; } });
-arr.addEventListener('click', e => { tipAt = tipAt && e.pointerType !== 'mouse' ? null : pos(e); if (tipAt) showTip(tipAt.x, tipAt.y); else $('tip').hidden = true; });
+arr.addEventListener('click', e => { if (drag?.moved) return; tipAt = tipAt && e.pointerType !== 'mouse' ? null : pos(e); if (tipAt) showTip(tipAt.x, tipAt.y); else $('tip').hidden = true; });
 window.addEventListener('resize', () => { lastX = null; });
+
+// ---- time scrub: look back or ahead through the plan ------------------------------
+// Only the view moves. Every Listener keeps hearing the stream on the clock.
+let scrub = 0;
+const fmtOffset = sec => {
+  const a = Math.abs(Math.round(sec)), h = Math.floor(a / 3600), m = Math.floor(a / 60) % 60, s = a % 60;
+  return `${sec < 0 ? '-' : '+'}${h ? `${h}h ` : ''}${h || m ? `${m}m ` : ''}${s}s`;
+};
+function setScrub(sec) {
+  scrub = Math.max(-3600, Math.min(3600, Math.round(sec)));
+  $('scrub').value = scrub;
+  $('scrub').style.setProperty('--p', (scrub + 3600) / 7200);
+  $('live').classList.toggle('on', scrub === 0);
+  $('scrubAt').textContent = scrub ? fmtOffset(scrub) : 'now';
+  $('scrubAt').classList.toggle('away', !!scrub);
+  $('nowLbl').textContent = scrub ? (scrub < 0 ? 'then' : 'there') : 'now';
+  lastBar = null; lastX = null;
+}
+$('scrub').oninput = () => setScrub(+$('scrub').value);
+$('live').onclick = () => setScrub(0);
+// drag the plan sideways to scrub too
+let drag = null;
+$('arr').addEventListener('pointerdown', e => { drag = { x: e.clientX, from: scrub, moved: false }; });
+window.addEventListener('pointermove', e => {
+  if (!drag || !layout) return;
+  const dx = e.clientX - drag.x;
+  if (Math.abs(dx) > 4) drag.moved = true;
+  if (!drag.moved) return;
+  const secPerBar = 240 / (SR * 15 / score.spsAt(lastStep || 0));
+  setScrub(drag.from - dx / layout.px * secPerBar);
+  $('tip').hidden = true;
+});
+window.addEventListener('pointerup', () => { setTimeout(() => { drag = null; }, 0); });
 
 function tick() {
   const now = player.clock.now();
@@ -829,16 +871,18 @@ function tick() {
   const shown = t.slice(11, 21); // tenths: the matrix redraws ten times a second
   if (shown !== lastClock) { lastClock = shown; dmDraw($('dm-clock'), shown); }
   const step = score.stepAt(Math.floor(player.position() * SR));
+  // the plan, the readout and the hands follow the scrub; sound and sequencer stay live
+  const view = scrub ? score.stepAt(Math.floor((player.position() + scrub) * SR)) : step;
+  const vbar = Math.floor(view / 16);
+  if (vbar !== lastBar) { lastBar = vbar; artistReadout(view); updateHands(view); }
   if (step !== lastStep) {
     lastStep = step;
     const c = score.context(step);
     $('pos').textContent = `theme ${c.theme} · sect ${c.section} · bar ${c.barInSection + 1}/${score.params.sectionBars} · ` +
       `pat ${String.fromCharCode(65 + c.letter)} · row ${String(c.row).padStart(2, '0')} · chord ${c.chord + 1}`;
     tracker(step);
-    const bar = Math.floor(step / 16);
-    if (bar !== lastBar) { lastBar = bar; artistReadout(step); updateHands(step); }
   }
-  drawPlan(step);
+  drawPlan(view);
   requestAnimationFrame(tick);
 }
 

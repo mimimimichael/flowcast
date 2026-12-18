@@ -46,6 +46,11 @@ now, what comes next and when the next track starts; below sit the station
 (seed, home key and tempo), how much the Artist moves (steady, live,
 restless), the mix, and one strip per part. Every other knob, the sequencer
 and the engine readout live in the *expert* drawer.
+Under the display, the arrangement view draws the Artist's plan: one lane
+per part, sections, tracks, levels and new sounds, a third behind and two
+thirds ahead of the playhead. The *live* key and the scrub rail (or a drag
+on the plan) look up to an hour back or ahead; only the view moves, the
+sound stays on the clock.
 
 The demo is styled as an 80s hi-fi unit (satin and polished aluminium,
 smoked glass, blue-green dot-matrix displays, linear faders) and is tuned for
