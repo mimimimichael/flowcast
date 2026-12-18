@@ -834,7 +834,7 @@ export function compileScore(params: ParamsInput) {
         decay *= (1 + 2 * HIT_DECAY * r(9)) * (1 + HIT_VEL_DECAY * v);
         cut = 1 + 2 * HIT_CUT * r(10);
       }
-      if (c.waveId === WAVE.PLUCK || c.waveId === WAVE.MODAL || c.waveId === WAVE.ORGAN) tone = clamp(tone + VEL_TONE * v, 0, 1);
+      if (c.waveId >= WAVE.PLUCK) tone = clamp(tone + VEL_TONE * v, 0, 1);
       click *= 1 + VEL_CLICK * v;
       fmAmt *= 1 + VEL_MOD * v;
       if (c.melodic) {

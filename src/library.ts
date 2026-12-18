@@ -79,6 +79,7 @@ const C = {
   'flute': 'leads organic clean', 'ocarina': 'leads organic clean', 'reed lead': 'leads organic gritty',
   'slap bass': 'bass bright 80s percussive', 'organ bass': 'bass warm 70s',
   'wind': 'fx organic swelling', 'crystal pad': 'pads bright swelling', 'sweep pad': 'fx dark swelling',
+  'clarinet': 'leads organic warm', 'pan pipe': 'leads organic clean', 'stage piano': 'keys warm 70s',
 };
 
 /** { category, tags } of a patch. */

@@ -139,7 +139,7 @@ const T: Record<string, string> = {
   'duty lead': 'chip 80s | hollow bright | crushed | retro | melody',
   'tracker lead': 'tracker 90s | bright | lofi | retro | melody',
   'fm bell': 'fm 80s | glassy bright | pristine | electronica downtempo | melody arpeggio',
-  'e-piano': 'fm 80s | warm glassy | pristine | house downtempo electronica | chords melody',
+  'e-piano': 'acoustic 70s | warm glassy | pristine | downtempo house electronica | chords melody',
   'hoover': 'modern-synth 90s | gritty | saturated | rave electronica | melody',
   'rave stab': 'modern-synth 90s | bright | pristine | rave house techno | chords',
   'synth brass': 'polysynth 80s | bright | pristine | synth | chords melody',
@@ -237,6 +237,9 @@ const T: Record<string, string> = {
   'wind': 'acoustic timeless | airy | pristine | downtempo | texture',
   'crystal pad': 'acoustic timeless | bright glassy | pristine | downtempo electronica | chords texture',
   'sweep pad': 'modern-synth timeless | dark | saturated | techno downtempo | texture',
+  'clarinet': 'acoustic timeless | warm woody | pristine | organic downtempo | melody',
+  'pan pipe': 'acoustic timeless | airy hollow | pristine | organic downtempo | melody',
+  'stage piano': 'acoustic 70s | warm bright | saturated | downtempo house organic | chords melody',
 };
 
 /** Traits of every sound with an entry, by name. */

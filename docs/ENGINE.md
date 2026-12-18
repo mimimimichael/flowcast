@@ -412,7 +412,7 @@ All knobs, their ranges and their effects: [KNOBS.md](KNOBS.md).
 ## Patches and voices
 
 A voice has one generator (pulse, saw, tri, sine, noise, metal, plucked
-string, modal body or drawbar organ) with
+string, modal body, drawbar organ, electric piano or blown) with
 optional extras, all started from fixed states and clocked from the note
 start like everything else:
 
@@ -436,6 +436,20 @@ start like everything else:
 - **drawbar organ** (`organ`): nine drawbars summed as harmonics of the 16'
   pitch, computed with the Chebyshev recursion from one sine and cosine per
   sample; `tone` adds a decaying percussion on the third harmonic.
+- **electric piano** (`tine`): a sine phase-modulated by its own pitch with
+  an index that falls from a velocity-dependent peak (`tone`: a hard hit
+  barks) to a floor over about 0.35 s, a metallic partial that rings for
+  25 ms, and the pickup's nonlinearity (even harmonics of a magnetic pickup,
+  or odd ones of a reed). `model` picks tine, reed or digital.
+- **blown** (`blown`): the steady tone of a flute, clarinet or pan pipe
+  (`model`) as harmonics by Chebyshev recursion, brighter at the onset
+  (a 40 ms chiff) and with `tone` as breath pressure, plus breath: white noise
+  ringing in a comb tuned to the pitch. The pitch starts 0.15 semitones low
+  and rises within 50 ms. A full waveguide (bore plus jet or reed) was tried
+  and drifted up to 35 cents with the register, so this hybrid keeps exact
+  pitch and the organic parts.
+- **bodies** for plucked strings (`model` of `pluck`: 1 guitar top, 2 banjo
+  head, 3 bass body): three band-pass resonances added to the string.
 - **formant filter** (`filter: 'formant'`): three parallel band-passes at
   the formants of a vowel, morphing a-e-i-o-u by `tone` and `wobble`.
 - **metal**: six naive square waves at the inharmonic ratios of the classic

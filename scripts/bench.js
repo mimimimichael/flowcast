@@ -15,12 +15,16 @@
 // percent slower than the base (default 10), or any single preset more than
 // twice that. A preset over its budget is measured again (CONFIRM more
 // alternating rounds, fastest counts) before it fails the run: on a shared CI
-// runner one round of one preset can be off by 25 % either way.
+// runner one round of one preset can be off by 25 % either way. The confirming
+// rounds run each side in a fresh Node process: with both engines loaded in
+// one process, where V8 happens to place one side's compiled code can make
+// a preset 20 to 80 % slower that is as fast as the base on its own.
 
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { build } from 'esbuild';
+import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 const args = process.argv.slice(2);
@@ -31,6 +35,7 @@ const BUDGET = Number(opt('--budget', 10));
 const JSON_OUT = opt('--json', null);
 const BASE = opt('--base', null);
 const CONFIRM = 6;
+const ONE = opt('--one', null); // internal: time one preset of one checkout (--dir) in this process
 
 const tmp = mkdtempSync(join(tmpdir(), 'flowcast-bench-'));
 let bundles = 0;
@@ -48,20 +53,35 @@ async function load(dir) {
   return import(pathToFileURL(out).href);
 }
 
-// One fixed moment, so every run renders the same music.
+// One fixed moment, so every run renders the same music. The conductor is
+// off (conduct 0): its patch swaps draw from the whole sound pool, so any
+// new or refitted patch would change which sounds a preset plays here and
+// the comparison would measure that draw instead of the engine. With it off
+// every part plays its home patch and the whole band is in.
 const AT = Date.parse('2026-06-01T12:00:00Z');
 
 function time(lib, preset) {
   const { Engine, SR, EPOCH_MS, resolveParams } = lib;
   const n0 = Math.round((AT - EPOCH_MS) * SR / 1000), frames = SECONDS * SR;
   const L = new Float32Array(128), R = new Float32Array(128);
-  const engine = new Engine(resolveParams(preset));
+  const engine = new Engine(resolveParams({ ...preset, conduct: 0 }));
   const t = performance.now();
   for (let i = 0; i < frames; i += 128) engine.render(L, R, n0 + i, 128);
   return performance.now() - t;
 }
 
 const root = resolve(new URL('..', import.meta.url).pathname);
+if (ONE) {
+  const lib = await load(opt('--dir', root));
+  const preset = lib.PRESETS.find(q => q.name === ONE);
+  let ms = Infinity;
+  for (let r = 0; r < ROUNDS; r++) ms = Math.min(ms, time(lib, preset));
+  console.log(ms);
+  process.exit(0);
+}
+// one preset of one checkout, timed in a fresh process
+const fresh = (dir, name) => Number(execFileSync(process.execPath,
+  [new URL(import.meta.url).pathname, '--one', name, '--dir', dir, '--seconds', String(SECONDS), '--rounds', '2'], { encoding: 'utf8' }).trim());
 const head = await load(root);
 const base = BASE ? await load(BASE) : null;
 const libs = base ? [['head', head], ['base', base]] : [['head', head]];
@@ -101,12 +121,13 @@ if (base) {
   const slow = [];
   for (const r of rows.filter(r => r['change %'] > 2 * BUDGET)) {
     const b = best[r.preset];
-    const preset = side => (side === 'head' ? head : base).PRESETS.find(q => q.name === r.preset);
-    for (let k = 0; k < CONFIRM; k++) {
-      for (const [side, lib] of k % 2 ? [...libs].reverse() : libs) b[side] = Math.min(b[side], time(lib, preset(side)));
+    const dirs = [['head', root], ['base', resolve(BASE)]];
+    b.head = Infinity; b.base = Infinity; // the shared process's numbers are what is in doubt
+    for (let k = 0; k < CONFIRM / 2; k++) {
+      for (const [side, dir] of k % 2 ? [...dirs].reverse() : dirs) b[side] = Math.min(b[side], fresh(dir, r.preset));
     }
     const change = +((b.head / b.base - 1) * 100).toFixed(1);
-    console.log(`${r.preset}: ${r['change %']} % slower in the first rounds, ${change} % after ${CONFIRM} more`);
+    console.log(`${r.preset}: ${r['change %']} % slower in the first rounds, ${change} % in fresh processes`);
     if (change > 2 * BUDGET) { slow.push(r.preset); console.error(`${r.preset} is ${change} % slower than base`); }
   }
   if (total > BUDGET || slow.length) process.exit(1);

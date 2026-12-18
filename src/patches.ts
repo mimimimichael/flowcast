@@ -140,8 +140,8 @@ export const PATCHES: Record<string, Patch> = {
   'duty lead': { wave: 'pulse', pw: 0.12, vibDepth: 0.15, vibRate: 5, vibDelay: 0.25, ...env(0.002, 0.2, 0.6, 0.03), filter: 'off', crush: 4, gain: 0.7 },
   'tracker lead': { wave: 'saw', vibDepth: 0.2, vibRate: 5, vibDelay: 0.25, ...env(0.01, 0.5, 0.5, 0.25), filter: 'lp', cutoff: 2500, reso: 0.15, hold: 2, crush: 8, gain: 1.5 },
   'fm bell': { wave: 'sine', fmRatio: 3.5, fmAmt: 4, ...env(0.002, 1.2, 0, 0.8), filter: 'off' },
-  // FM electric piano (1983 digital FM synth)
-  'e-piano': { wave: 'sine', fmRatio: 1, fmAmt: 1.5, ...env(0.002, 1.5, 0.1, 0.4), filter: 'off', gain: 1.1 },
+  // electric piano: struck tine, magnetic pickup (1970s suitcase piano)
+  'e-piano': { wave: 'tine', model: 0, tone: 0.45, ...env(0.001, 2.5, 0.25, 0.35), filter: 'off', gain: 0.87 },
   // detuned saws bending up into the note (early-1990s rave)
   'hoover': { wave: 'saw', unison: 5, spread: 45, pitchAmt: -12, pitchDecay: 0.12, vibDepth: 0.3, vibRate: 5, ...env(0.01, 0.6, 0.7, 0.2), filter: 'lp', cutoff: 4000, reso: 0.1, gain: 1.1 },
   'rave stab': { wave: 'pulse', pw: 0.45, unison: 2, spread: 10, ...env(0.002, 0.18, 0, 0.1), filter: 'lp', cutoff: 2200, reso: 0.25, envMod: 1.5, gain: 1.9 },
@@ -180,19 +180,19 @@ export const PATCHES: Record<string, Patch> = {
   // or mallet hardness, organ percussion or the vowel.
 
   // ---- plucked strings (Karplus-Strong) -------------------------------------
-  'nylon guitar': { wave: 'pluck', tone: 0.35, ...env(0, 2.5, 1, 0.15), filter: 'lp', cutoff: 3200, reso: 0, gain: 1.51 },
-  'steel guitar': { wave: 'pluck', tone: 0.75, ...env(0, 3, 1, 0.2), filter: 'off', gain: 1.53 },
+  'nylon guitar': { wave: 'pluck', model: 1, tone: 0.35, ...env(0, 2.5, 1, 0.15), filter: 'lp', cutoff: 3200, reso: 0, gain: 1.51 },
+  'steel guitar': { wave: 'pluck', model: 1, tone: 0.75, ...env(0, 3, 1, 0.2), filter: 'off', gain: 1.53 },
   'muted guitar': { wave: 'pluck', tone: 0.55, ...env(0, 0.22, 1, 0.04), filter: 'lp', cutoff: 2500, reso: 0.1, gain: 4 },
   'harp': { wave: 'pluck', tone: 0.45, ...env(0, 4, 1, 0.8), filter: 'off', gain: 1.2 },
   'koto': { wave: 'pluck', tone: 0.85, ...env(0, 1.8, 1, 0.3), filter: 'bp', cutoff: 1800, reso: 0.15, gain: 3.8 },
   'pizzicato': { wave: 'pluck', tone: 0.4, ...env(0, 0.35, 1, 0.08), filter: 'lp', cutoff: 2800, reso: 0, gain: 2.96 },
-  'banjo': { wave: 'pluck', tone: 0.95, ...env(0, 0.9, 1, 0.1), filter: 'hp', cutoff: 300, reso: 0.2, gain: 2.07 },
+  'banjo': { wave: 'pluck', model: 2, tone: 0.95, ...env(0, 0.9, 1, 0.1), filter: 'hp', cutoff: 300, reso: 0.2, gain: 2.07 },
   'clav': { wave: 'pluck', tone: 0.9, ...env(0, 0.5, 1, 0.03), filter: 'bp', cutoff: 1400, reso: 0.35, drive: 0.35, gain: 1.28 },
   'sitar': { wave: 'pluck', tone: 0.92, ...env(0, 3, 1, 0.3), filter: 'off', drive: 0.55, gain: 0.46 },
   'dulcimer': { wave: 'pluck', tone: 0.8, unison: 1, ...env(0, 2.5, 1, 0.4), filter: 'off', detune: 4, gain: 1.52 },
-  'upright bass': { wave: 'pluck', tone: 0.2, ...env(0, 1.2, 1, 0.08), filter: 'lp', cutoff: 900, reso: 0.1, glideTime: 0.06, gain: 2.94 },
+  'upright bass': { wave: 'pluck', model: 3, tone: 0.2, ...env(0, 1.2, 1, 0.08), filter: 'lp', cutoff: 900, reso: 0.1, glideTime: 0.06, gain: 2.94 },
   'pluck bass': { wave: 'pluck', tone: 0.5, ...env(0, 0.5, 1, 0.05), filter: 'lp', cutoff: 1400, reso: 0.25, drive: 0.3, gain: 1.48 },
-  'fretless bass': { wave: 'pluck', tone: 0.3, ...env(0, 2, 1, 0.1), filter: 'lp', cutoff: 1100, reso: 0.2, gain: 2.56 },
+  'fretless bass': { wave: 'pluck', model: 3, tone: 0.3, ...env(0, 2, 1, 0.1), filter: 'lp', cutoff: 1100, reso: 0.2, gain: 2.56 },
 
   // ---- mallets and bells (modal) -----------------------------------------------
   'marimba bar': { wave: 'modal', model: 0, tone: 0.45, ...env(0, 0.9, 1, 0.1), filter: 'off', gain: 0.63 },
@@ -231,8 +231,8 @@ export const PATCHES: Record<string, Patch> = {
   'church organ': { wave: 'organ', model: 6, tone: 0, ...env(0.05, 0.1, 1, 0.5), filter: 'off', gain: 0.53 },
   'combo organ': { wave: 'organ', model: 7, tone: 0, ...env(0.003, 0.1, 1, 0.04), filter: 'lp', cutoff: 3500, reso: 0.1, vibDepth: 0.12, vibRate: 7, gain: 0.41 },
   'flute organ': { wave: 'organ', model: 4, tone: 0.3, ...env(0.01, 0.1, 1, 0.1), filter: 'off', gain: 0.4 },
-  'wurli': { wave: 'sine', fmRatio: 1, fmAmt: 3, ...env(0.001, 1.5, 0.15, 0.3), filter: 'off', drive: 0.25, gain: 0.39 },
-  'dx tine': { wave: 'sine', fmRatio: 14, fmAmt: 0.6, ...env(0.001, 1.2, 0.2, 0.4), filter: 'off', gain: 0.5 },
+  'wurli': { wave: 'tine', model: 1, tone: 0.55, ...env(0.001, 1.6, 0.2, 0.3), filter: 'off', gain: 0.52 },
+  'dx tine': { wave: 'tine', model: 2, tone: 0.5, ...env(0.001, 1.4, 0.2, 0.4), filter: 'off', gain: 0.53 },
   'bell piano': { wave: 'sine', fmRatio: 3.5, fmAmt: 1.2, ...env(0.001, 1.5, 0.1, 0.6), filter: 'off', gain: 0.49 },
 
   // ---- ensembles and voices -------------------------------------------------------
@@ -246,9 +246,9 @@ export const PATCHES: Record<string, Patch> = {
   'talk bass': { wave: 'saw', sub: 0.3, ...env(0.002, 0.3, 0.6, 0.06), filter: 'formant', tone: 0.6, reso: 0.6, wobble: 6, wobbleSteps: 4, envMod: 2, gain: 3.65 },
 
   // ---- winds and leads ------------------------------------------------------------
-  'flute': { wave: 'sine', noise: 0.12, ...env(0.06, 0.5, 0.85, 0.15), filter: 'lp', cutoff: 3000, reso: 0, vibDepth: 0.15, vibRate: 5, vibDelay: 0.25, gain: 0.97 },
-  'ocarina': { wave: 'tri', noise: 0.06, ...env(0.03, 0.3, 0.8, 0.12), filter: 'off', vibDepth: 0.1, vibRate: 5.5, vibDelay: 0.2, gain: 0.84 },
-  'reed lead': { wave: 'pulse', pw: 0.15, ...env(0.02, 0.4, 0.8, 0.15), filter: 'lp', cutoff: 2500, reso: 0.15, drive: 0.3, vibDepth: 0.12, vibRate: 5.2, vibDelay: 0.2, gain: 0.48 },
+  'flute': { wave: 'blown', model: 0, tone: 0.4, ...env(0.05, 0.5, 0.85, 0.15), filter: 'off', vibDepth: 0.15, vibRate: 5, vibDelay: 0.25, gain: 0.84 },
+  'ocarina': { wave: 'blown', model: 2, tone: 0.3, ...env(0.03, 0.3, 0.8, 0.12), filter: 'off', vibDepth: 0.1, vibRate: 5.5, vibDelay: 0.2, gain: 0.67 },
+  'reed lead': { wave: 'blown', model: 1, tone: 0.6, ...env(0.02, 0.4, 0.8, 0.15), filter: 'lp', cutoff: 3500, reso: 0.1, drive: 0.2, vibDepth: 0.12, vibRate: 5.2, vibDelay: 0.2, gain: 0.4 },
   'slap bass': { wave: 'sine', fmRatio: 1, fmAmt: 4, ...env(0.001, 0.3, 0.2, 0.06), filter: 'off', drive: 0.3, gain: 1.15 },
   'organ bass': { wave: 'organ', model: 4, tone: 0.4, ...env(0.004, 0.1, 1, 0.05), filter: 'lp', cutoff: 1200, reso: 0, gain: 0.68 },
 
@@ -256,6 +256,11 @@ export const PATCHES: Record<string, Patch> = {
   'wind': { wave: 'noise', note: 110, ...env(1, 1, 1, 2), filter: 'lp', cutoff: 900, reso: 0.7, wobble: 3, wobbleSteps: 32, gain: 0.56 },
   'crystal pad': { wave: 'modal', model: 10, tone: 0.7, ...env(0.6, 4, 1, 2), filter: 'off', gain: 2.46 },
   'sweep pad': { wave: 'saw', unison: 3, spread: 16, ...env(0.8, 2, 0.8, 2), filter: 'lp24', cutoff: 500, reso: 0.45, wobble: 2.5, wobbleSteps: 64, gain: 0.73 },
+
+  // ===== appended with the tine and blown engines =====
+  'clarinet': { wave: 'blown', model: 1, tone: 0.3, ...env(0.04, 0.5, 0.85, 0.15), filter: 'lp', cutoff: 2800, reso: 0, vibDepth: 0.06, vibRate: 5, vibDelay: 0.3, gain: 0.8 },
+  'pan pipe': { wave: 'blown', model: 2, tone: 0.5, ...env(0.03, 0.4, 0.8, 0.2), filter: 'off', vibDepth: 0.08, vibRate: 5.5, vibDelay: 0.25, gain: 0.65 },
+  'stage piano': { wave: 'tine', model: 0, tone: 0.75, ...env(0.001, 2, 0.3, 0.3), filter: 'off', drive: 0.15, gain: 0.73 },
 };
 
 export const PATCH_NAMES = Object.keys(PATCHES);
