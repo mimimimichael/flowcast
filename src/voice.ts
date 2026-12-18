@@ -570,6 +570,8 @@ export class Voice {
     const gr = s.gainR * s.velocity;
     const gs = S && s.send > 0 ? s.send * 0.5 * (gl + gr) : 0;
     const life = this.end - this.start;
+    // optional stages, read once per block
+    const phaser = this.apx !== null, chorus = this.cb !== null, warm = this.warm > 0;
 
     for (let i = from; i < to; i++) {
       const t = this.t;
@@ -674,7 +676,7 @@ export class Voice {
       }
 
       // a little saturation before the filter
-      if (this.warm > 0) {
+      if (warm) {
         const lim = this.warmLim;
         const x = y > lim ? lim : y < -lim ? -lim : y;
         y = this.warmG * x * (1 - this.warm * x * x);
@@ -753,11 +755,11 @@ export class Voice {
       }
 
       let wet = 0;
-      if (this.apx) {
+      if (phaser) {
         // four first-order allpasses; added on one side and subtracted on
         // the other, so the moving notches of the two sides fill each other
         // in and the voice keeps its loudness (and its mono sum)
-        const ap = this.apx, a = this.apA;
+        const ap = this.apx!, a = this.apA;
         let x = y;
         for (let k = 0; k < 8; k += 2) {
           const o = a * x + ap[k] - a * ap[k + 1];
@@ -769,15 +771,15 @@ export class Voice {
 
       y *= this.env;
       let yl = y, yr = y;
-      if (this.apx) {
+      if (phaser) {
         const w = wet * this.env, norm = phNorm;
         yl = (y + w) * norm;
         yr = (y - w) * norm;
       }
-      if (this.cb) {
+      if (chorus) {
         // two taps swept against each other, one per side (a stereo chorus)
         // (before the line has filled, the taps read its silent end)
-        const b = this.cb, M = CH_LEN - 1;
+        const b = this.cb!, M = CH_LEN - 1;
         b[t & M] = y;
         const c = s.chorus * chNorm;
         const a0 = b[(t - this.cdL) & M], b0 = b[(t - this.cdR) & M];
