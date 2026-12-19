@@ -102,3 +102,23 @@ test('shuffled stations rarely play outside the scale of their track', () => {
   assert.ok(out / all < 0.04, `${(100 * out / all).toFixed(1)}% of note time outside the track's scale`);
   assert.equal(foreignTones(parseProgression('i bVI bIII bVII'), SCALES.dorian, true), 1); // the bVI's flat sixth
 });
+
+test('the harmonic arc: breakdowns leave home, builds hold the dominant, drops land on the tonic', () => {
+  let brk = 0, brkHome = 0, builds = 0, dom = 0, drops = 0, home = 0;
+  for (let n = 1; n <= 30; n++) {
+    const sc = compileScore(shuffleParams(n * 7919));
+    let prev = null;
+    for (let bar = 32; bar < 160; bar++) {
+      const ctx = sc.context(bar * 16 + 8);
+      const root = ctx.h.prog.chords[ctx.chord].root;
+      if (ctx.kind === 1) { brk++; if (root === 0) brkHome++; }
+      const next = sc.context((bar + 1) * 16);
+      if (next.kind === 2 && ctx.kind !== 2) { builds++; if (root === 7 || root === 10) dom++; }
+      if (ctx.kind === 2 && prev !== 2 && ctx.barInSection === 0) { drops++; if (root === 0) home++; }
+      prev = ctx.kind;
+    }
+  }
+  assert.ok(brk > 0 && brkHome <= 0.1 * brk, `${brkHome} of ${brk} breakdown bars on the tonic chord`);
+  assert.ok(builds > 0 && dom >= 0.85 * builds, `${dom} of ${builds} builds end on V or bVII`);
+  assert.ok(drops > 0 && home >= 0.85 * drops, `${home} of ${drops} drops start on the tonic chord`);
+});

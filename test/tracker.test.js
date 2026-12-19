@@ -96,10 +96,11 @@ test('every knob has an audible effect', SLOW, () => {
     pwmDepth: 0.2, attack: 0.01, decay: 0.2, sustain: 0.5, release: 0.3, envMod: 1,
     echo: 2, pan: 0.3, reso: 0.4, patch: 'kit',
   };
-  // Knobs that only matter in combination with another setting.
+  // Knobs that only matter in combination with another setting. (mono: glide
+  // already ties most notes legato, and the rest end at chord changes.)
   const needs = {
     note: { role: 'kick' }, rotate: { pulses: 3 }, steps: { pulses: 5 }, patchSeed: { patch: 'gen' },
-    spread: { unison: 3 }, fmAmt: { wave: 'sine' }, model: { wave: 'modal' }, tone: { wave: 'pluck' }, fmRatio: { wave: 'sine', fmAmt: 2 }, wobbleSteps: { wobble: 2 },
+    spread: { unison: 3 }, mono: { glide: 0 }, fmAmt: { wave: 'sine' }, model: { wave: 'modal' }, tone: { wave: 'pluck' }, fmRatio: { wave: 'sine', fmAmt: 2 }, wobbleSteps: { wobble: 2 },
   };
   const base = { ...DEFAULT_PARAMS, bpm: 180, sectionBars: 4, evolve: 1, variation: 0.3, swing: 0.2, drift: 0, tempoDrift: 0 };
   const sps = compileScore(base).sps;

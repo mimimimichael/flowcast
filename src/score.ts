@@ -4,7 +4,8 @@
 //   section  `sectionBars` bars. Each channel plays or rests for a whole
 //            section (`presence`). The last bar may get fills.
 //   theme    every `evolve` sections a new theme starts: new chord
-//            progression, new patterns.
+//            progression, new patterns. Its patterns grow from its hook,
+//            which keeps half of the last theme's (see motifPattern).
 //   slot     a section is cut into pattern slots of `patternBars` bars. The
 //            `form` (e.g. AABA) says which of the theme's patterns plays in
 //            each slot, so material repeats like an order list.
@@ -32,7 +33,7 @@ import { SR, STEPS_PER_BAR, WAVE, FILTER, WAVE_NAMES, FILTER_NAMES } from './con
 import { hash, rand, seedOf } from './prng.ts';
 import { mtof, dsin, dcos, dexp2, clamp, PI } from './math.ts';
 import { SCALES, PROGRESSIONS, ARPS, RHYTHMS, resolveParams, setPatch, type Channel, type ParamsInput } from './schema.ts';
-import { paletteFor, chordScale, themeScale, voiceLead, type Progression } from './harmony.ts';
+import { paletteFor, chordScale, themeScale, voiceLead, parseChord, type Progression, type Chord } from './harmony.ts';
 import type { VoiceSpec } from './voice.ts';
 import { MELODY_RHYTHMS, MELODY_CONTOURS, rhythmCell } from './melody.ts';
 import { GROOVES, grooveLine, BASS_STEP } from './grooves.ts';
@@ -59,7 +60,19 @@ const RISER_LEVEL = 0.1;
 const ROLL_DENSITY: Record<string, number> = { 4: 1, 2: 0.7071067811865476, 1: 0.5 }; // 1/sqrt(hits per beat)
 
 // Motifs and groove.
-const HOOK_THEMES = 3; // themes a hook lasts
+// The hook's two halves change on alternate themes: its rhythm on even
+// theme lines, its pitches on odd ones, so a new theme (a new track with
+// the Planner) always keeps half of the hook it follows.
+const HOOK = 0x100000;
+const hookKeys = (theme: number) => [HOOK + floorDiv(theme, 2), HOOK + floorDiv(theme + 1, 2)];
+/** Key of the draws that vary pattern `letter` of a hook (the hook's own for A). */
+const answerKey = (pk: number, letter: number) => (letter ? 0x300000 + pk * 16 + letter : pk);
+// An answer (pattern B, C, ...) restates the hook moved: up or down a third,
+// up a fifth, or (a lead only) mirrored. Even moves keep notes that sat on
+// chord tones on chord tones.
+const ANSWER_MOVES = [2, -2, 4, 0];
+/** Parts whose groove line changes on even theme lines (the others on odd ones). */
+const BACKBONE: Record<string, number> = { kick: 1, snare: 1, clap: 1 };
 const STAB_MOVES = [2, -1, 3, -2, 4, 1];
 const INVERSION_MOVES = [1, -1, 2, 1, -2, -1];
 // Studio mix. Trims bring each role to a sensible level next to the kick
@@ -168,6 +181,8 @@ export type PatNote = {
   /** row this note glides from */
   from?: number;
   vx?: number; sh?: number; kd?: number; s?: number; ct?: number;
+  /** a lead's cadence note: where it lands is decided by its place in the 8-bar period (see leadNote) */
+  cad?: number;
 };
 /** A pattern: one entry per row, null for a rest. */
 export type Rows = (PatNote[] | null)[];
@@ -306,16 +321,56 @@ export function compileScore(params: ParamsInput) {
       ? palette![p.progression % palette!.length]
       : palette![floorDiv(hash(seed, -1, theme) * palette!.length, 4294967296)];
     // the theme's scale: the station's, or the nearest one its progression fits
-    const ts = themeScale(prog, scale);
-    h = {
-      prog,
-      voicing: voiceLead(prog.chords, PAD_CENTER, 4),
-      cs: prog.chords.map(ch => chordScale(ts, ch.tones)),
-      scale: ts,
-    };
+    h = harmonyFor(prog, themeScale(prog, scale));
     if (harmCache.size >= CACHE_LIMIT) harmCache.clear();
     harmCache.set(theme, h);
     return h;
+  }
+
+  function harmonyFor(prog: Progression, ts: number[]): Harmony {
+    return { prog, voicing: voiceLead(prog.chords, PAD_CENTER, 4), cs: prog.chords.map(ch => chordScale(ts, ch.tones)), scale: ts };
+  }
+
+  /** A progression from chords, each `stretch` times as long. */
+  function progOf(chords: Chord[], stretch: number, pedal = false): Progression {
+    let t = 0;
+    const out = chords.map(ch => { const c = { ...ch, dur: ch.dur * stretch, at: t }; t += c.dur; return c; });
+    return { chords: out, units: t, pedal };
+  }
+
+  // The harmonic arc of a track (with the arrangement): the theme's
+  // progression changes its shape by section kind, so the sections lead
+  // somewhere instead of looping the same chords under every one of them.
+  //   breakdown  away from home: the progression without its tonic chords,
+  //              from its bVI or iv on, at half the harmonic rhythm
+  //   build      the last bars before a drop hold the dominant (V, else the
+  //              progression's own bVII), the bass on its root
+  //   drop       starts on the tonic chord, in root position
+  const BUILD = 3; // a section-harmony kind next to GROOVE, BREAK, DROP
+  const SECTION_HARM = new Map<number, Harmony | null>();
+  function sectionHarmony(theme: number, kind: number): Harmony | null {
+    const key = theme * 4 + kind;
+    if (SECTION_HARM.has(key)) return SECTION_HARM.get(key)!;
+    const h = harmonyOf(theme), chords = h.prog.chords;
+    let out: Harmony | null = null;
+    if (kind === BREAK) {
+      const away = chords.filter(ch => ch.root !== 0);
+      if (away.length) {
+        const from = Math.max(0, away.findIndex(ch => ch.root === 8 || ch.root === 5));
+        out = harmonyFor(progOf([...away.slice(from), ...away.slice(0, from)], 2), h.scale);
+      }
+    } else if (kind === BUILD) {
+      const dom = chords.find(ch => ch.root === 7) || chords.find(ch => ch.root === 10) || parseChord('V');
+      out = harmonyFor(progOf([{ ...dom, bass: dom.root, dur: 1 }], 1), h.scale);
+    } else if (kind === DROP) {
+      const home = chords.findIndex(ch => ch.root === 0);
+      if (home > 0) out = harmonyFor(progOf([...chords.slice(home), ...chords.slice(0, home)].map(ch => ({ ...ch })), 1, h.prog.pedal), h.scale);
+      if (out) out.prog.chords[0].bass = 0;
+      else if (home === 0 && chords[0].bass !== 0) out = harmonyFor(progOf([{ ...chords[0], bass: 0 }, ...chords.slice(1)], 1, h.prog.pedal), h.scale);
+    }
+    if (SECTION_HARM.size >= CACHE_LIMIT) SECTION_HARM.clear();
+    SECTION_HARM.set(key, out);
+    return out;
   }
 
   // Chord at a bar of a section: index, and rows left until the next chord.
@@ -355,9 +410,22 @@ export function compileScore(params: ParamsInput) {
     const barInTheme = bar - theme * perTheme * p.sectionBars;
     const slot = floorDiv(barInSection, p.patternBars);
     let h: Harmony | null = null, chord: number, left = 0;
+    const i = step - bar * STEPS_PER_BAR;
+    const arr = arrangement(section, barInSection, i);
     if (theory) {
       h = harmonyOf(theme);
-      ({ chord, left } = chordAt(h, barInSection, barInTheme, step - bar * STEPS_PER_BAR));
+      // the harmonic arc (see sectionHarmony)
+      let hs: Harmony | null = null;
+      if (full && phrase) {
+        const buildBars = Math.min(2, tailBars);
+        if (arr.q >= 0 && arr.kind !== DROP && barInSection >= p.sectionBars - buildBars) hs = sectionHarmony(theme, BUILD);
+        else if (arr.kind === BREAK || arr.kind === DROP) hs = sectionHarmony(theme, arr.kind);
+      }
+      if (hs) {
+        h = hs;
+        ({ chord, left } = chordAt(h, barInSection, barInSection, i));
+        if (hs.prog.chords.length === 1) left = (p.sectionBars - barInSection) * STEPS_PER_BAR - i;
+      } else ({ chord, left } = chordAt(h, barInSection, barInTheme, i));
     } else {
       const prog = p.progression >= 0
         ? PROGRESSIONS[p.progression]
@@ -367,7 +435,7 @@ export function compileScore(params: ParamsInput) {
     return {
       step,
       bar,
-      i: step - bar * STEPS_PER_BAR,
+      i,
       section,
       barInSection,
       theme,
@@ -378,7 +446,7 @@ export function compileScore(params: ParamsInput) {
       chord,
       h,
       left,
-      ...arrangement(section, barInSection, step - bar * STEPS_PER_BAR),
+      ...arr,
       shift: conduct ? arcPlanOf(floorDiv(section, arcLen)).shift[mod(section, arcLen)] : 0,
     };
   }
@@ -389,7 +457,10 @@ export function compileScore(params: ParamsInput) {
   // With `motif`, bass, lead and chord stabs are built from cells instead.
   // Groove library (`groove`): the line a drum or bass channel plays in a
   // pattern, or null. A theme picks a groove; later pattern letters take the
-  // next ones. A busy bass (density >= 0.5) keeps its own line.
+  // next ones. Like the hook, the groove changes by halves: kick, snare and
+  // clap on even theme lines, hats, percussion and bass on odd ones, so a
+  // new theme keeps half the groove it follows. A busy bass (density >= 0.5)
+  // keeps its own line.
   const grooves = p.groove !== 'off' ? GROOVES[p.groove] : null;
   function lineFor(c: Chan, key: number) {
     if (!grooves || (c.melodic && (c.role !== 'bass' || c.density >= 0.5))) return null;
@@ -398,13 +469,15 @@ export function compileScore(params: ParamsInput) {
     if (key < 0) g = grooves[floorDiv(rand(seed, -5, key) * n, 1)];
     else {
       const theme = floorDiv(key, 16);
-      g = grooves[(floorDiv(rand(seed, -4, theme) * n, 1) + key - theme * 16) % n];
+      const group = BACKBONE[c.role] ? floorDiv(theme, 2) : 0x10000 + floorDiv(theme + 1, 2);
+      g = grooves[(floorDiv(rand(seed, -4, group) * n, 1) + key - theme * 16) % n];
     }
     return grooveLine(g, c.role);
   }
 
   function rawPattern(c: Chan, key: number) {
-    const line = lineFor(c, key);
+    // a motif part answers its hook on the hook's own groove line
+    const line = lineFor(c, key >= 0 && p.motif > 0 && hasMotif(c) ? key - mod(key, 16) : key);
     const rows = p.motif > 0 && hasMotif(c) ? motifPattern(c, key, line) : generate(c, key, patRows, false, line);
     if (p.feel > 0 && c.role === 'snare') {
       // ghost notes: soft hits around the backbeat, part of the pattern
@@ -418,11 +491,11 @@ export function compileScore(params: ParamsInput) {
   }
 
   // Rows of a pattern (or, with `cell`, of a motif cell) from hashes.
-  function generate(c: Chan, key: number, patRows: number, cell: boolean, line: string | null = null): Rows {
+  function generate(c: Chan, key: number, patRows: number, cell: boolean, line: string | null = null, pkey = key): Rows {
     const rows = new Array(patRows).fill(null);
     const ch = c.index * 16;
     const dens = c.density * p.density;
-    const mode = floorDiv(hash(seed, ch + 7, key) * 3, 4294967296);
+    const mode = floorDiv(hash(seed, ch + 7, pkey) * 3, 4294967296);
     const lo = -floorDiv(c.range, 3), hi = c.range - floorDiv(c.range, 3);
     let walk = 0, hits = 0;
     for (let r = 0; r < patRows; r++) {
@@ -434,7 +507,7 @@ export function compileScore(params: ParamsInput) {
       if (!euclid && !(rand(seed, ch + 1, key, r) < dens * weight)) continue;
       let v = euclid ? (r % 16 === 0 ? 1 : 0.85) : 0.45 + 0.3 * rand(seed, ch + 2, key, r);
       if (euclid && line) v = g === 'X' ? 1 : g === 'o' ? 0.35 : 0.8;
-      const rnd = (k: number) => rand(seed, ch + k, key, r);
+      const rnd = (k: number) => rand(seed, ch + k, pkey, r);
       let notes: PatNote[];
       switch (c.role) {
         case 'bass': {
@@ -501,28 +574,36 @@ export function compileScore(params: ParamsInput) {
 
   // A pattern made of motif cells, like a phrase: the cell, then repeats and
   // variations of it (sequenced up or down, inverted, shifted in time). Odd
-  // cells end open, on the fifth; the last cell answers on the root. Pattern
-  // A of a theme plays the station's hook, which comes back for HOOK_THEMES
-  // themes; other letters and variation rows get their own cells.
+  // cells end open, on the fifth; the last cell answers on the root.
+  // Every pattern of a theme is built on the theme's hook (hookKeys): A
+  // states it, later letters answer it, moved by ANSWER_MOVES, and end open
+  // so the form leads back to A. Variation rows (key < 0) get their own cells.
   function motifPattern(c: Chan, key: number, line: string | null = null): Rows {
     if (theory && c.role === 'lead') return phrasePattern(c, key);
     const cellRows = patRows <= 32 ? patRows / 2 : 16;
     const n = patRows / cellRows;
-    let mkey = key;
-    if (key >= 0 && key % 16 === 0) mkey = 0x100000 + floorDiv(key / 16, HOOK_THEMES);
-    const motif = generate(c, mkey, cellRows, true, line);
+    const letter = key >= 0 ? mod(key, 16) : 0;
+    const [rk, pk] = key >= 0 ? hookKeys(floorDiv(key, 16)) : [key, key];
+    const motif = generate(c, rk, cellRows, true, line, pk);
+    const mkey = key >= 0 ? answerKey(pk, letter) : key;
     const ch = c.index * 16;
     const lead = c.role === 'lead', bass = c.role === 'bass';
     const hi = c.range - floorDiv(c.range, 3);
     const rows = new Array(patRows).fill(null);
     const change = 0.2 + 0.6 * (1 - p.motif);
+    // an answer: the whole pattern moved. A bass answers by playing its
+    // hook as it is: its notes are the chord's ground and stay there.
+    const move = !letter || bass ? 0 : ANSWER_MOVES[floorDiv(rand(seed, ch + 15, mkey, 0) * (lead ? 4 : 3), 1)];
+    const mirror = letter > 0 && lead && move === 0;
     for (let k = 0; k < n; k++) {
-      let shift = 0, flip = false, rot = 0;
-      if (k > 0 && rand(seed, ch + 12, mkey, k) < change) {
-        const t = floorDiv(rand(seed, ch + 13, mkey, k) * 4, 1);
-        if (bass) { /* bass lines repeat their cell as it is */ } else if (t === 3) rot = 2;
-        else if (t === 2 && lead) flip = true;
-        else shift = t === 0 ? 2 : t === 1 ? -1 : 1;
+      let shift = move, flip = mirror, rot = 0;
+      // a varied cell; with less `motif` a cell may vary twice
+      const vr = k > 0 ? rand(seed, ch + 12, mkey, k) : 1;
+      for (let j = 0; j < (vr < change ? 1 : 0) + (vr < change * change ? 1 : 0); j++) {
+        const t = floorDiv(rand(seed, ch + 13, mkey, k + 64 * j) * 4, 1);
+        if (bass) { /* bass lines repeat their cell as it is */ } else if (t === 3) rot += 2;
+        else if (t === 2 && lead) flip = !flip;
+        else shift += t === 0 ? 2 : t === 1 ? -1 : 1;
       }
       let last = -1;
       for (let r = 0; r < cellRows; r++) {
@@ -536,7 +617,7 @@ export function compileScore(params: ParamsInput) {
       }
       if (lead && last >= 0 && (k === n - 1 || k % 2 === 1)) {
         const nt = rows[last][0];
-        if (k === n - 1) nt.d = nt.d > L / 2 ? L : 0; // answer: home
+        if (k === n - 1 && !letter) nt.d = nt.d > L / 2 ? L : 0; // A comes home
         else nt.d = 4 <= hi ? 4 : 2; // question: open
       }
     }
@@ -552,13 +633,17 @@ export function compileScore(params: ParamsInput) {
   // and vary like motifPattern. Odd cells end on the 2nd or 5th (a half
   // cadence), the last on the tonic. Notes keep key degrees (`kd`); midiOf
   // snaps them to the chord when they play.
+  // Like motifPattern, every letter is built on the theme's hook: its rhythm
+  // cell from one hook key, contour and start from the other; an answer moves
+  // or mirrors it and ends on a half cadence.
   function phrasePattern(c: Chan, key: number) {
     const cellRows = patRows <= 32 ? patRows / 2 : 16;
     const n = patRows / cellRows;
-    let mkey = key;
-    if (key >= 0 && key % 16 === 0) mkey = 0x100000 + floorDiv(key / 16, HOOK_THEMES);
+    const letter = key >= 0 ? mod(key, 16) : 0;
+    const [rk, pk] = key >= 0 ? hookKeys(floorDiv(key, 16)) : [key, key];
+    const mkey = key >= 0 ? answerKey(pk, letter) : key;
     const ch = c.index * 16;
-    const pick = (k: number, len: number) => floorDiv(rand(seed, ch + k, mkey, 0) * len, 1);
+    const pick = (k: number, len: number) => floorDiv(rand(seed, ch + k, k === 1 ? rk : pk, 0) * len, 1);
     const counts = RCOUNT[cellRows];
     const target = clamp(Math.round(cellRows * (c.pulses / c.steps + 0.6 * c.density * p.density)), 2, cellRows);
     const cand = counts.map((_, i: number) => i)
@@ -582,30 +667,63 @@ export function compileScore(params: ParamsInput) {
     const rows = new Array(patRows).fill(null);
     const change = 0.2 + 0.6 * (1 - p.motif);
     const nearest = (x: number, opts: number[]) => opts.reduce((b: number, o: number) => (Math.abs(o - x) < Math.abs(b - x) ? o : b));
+    const move = letter ? ANSWER_MOVES[floorDiv(rand(seed, ch + 15, mkey, 0) * 4, 1)] : 0;
     for (let k = 0; k < n; k++) {
-      let shift = 0, flip = false, rot = 0;
-      if (k > 0 && rand(seed, ch + 12, mkey, k) < change) {
-        const t = floorDiv(rand(seed, ch + 13, mkey, k) * 4, 1);
-        if (t === 3) rot = 2;
-        else if (t === 2) flip = true;
-        else shift = t === 0 ? 2 : -1;
+      let shift = move, flip = letter > 0 && move === 0, rot = 0;
+      const vr = k > 0 ? rand(seed, ch + 12, mkey, k) : 1;
+      for (let j = 0; j < (vr < change ? 1 : 0) + (vr < change * change ? 1 : 0); j++) {
+        const t = floorDiv(rand(seed, ch + 13, mkey, k + 64 * j) * 4, 1);
+        if (t === 3) rot += 2;
+        else if (t === 2) flip = !flip;
+        else shift += t === 0 ? 2 : -1;
       }
       // assigned in the forEach below, which TypeScript does not track
       let last = null as { r: number; nt: PatNote & { kd: number } } | null;
       rhythm.forEach((o, j) => {
         const r = mod(o.r + rot + c.rotate, cellRows);
-        const kd = fold((flip ? 2 * line[0] - line[j] : line[j]) + shift);
-        const nt = { d: 0, kd, s: r % 4 === 0 || o.len >= 4 ? 1 : 0, v: r % 4 === 0 ? 0.9 : 0.75, len: Math.max(o.len, Math.min(c.gate, 2)) };
+        const strong = r % 4 === 0 || o.len >= 4 ? 1 : 0;
+        // with less `motif`, weak notes of later cells wander a step (ornaments)
+        const orn = k > 0 && !strong && rand(seed, ch + 14, mkey, k * cellRows + r) < 0.25 * (1 - p.motif) ? (rand(seed, ch + 11, mkey, k * cellRows + r) < 0.5 ? 1 : -1) : 0;
+        const kd = fold((flip ? 2 * line[0] - line[j] : line[j]) + shift + orn);
+        const nt = { d: 0, kd, s: strong, v: r % 4 === 0 ? 0.9 : 0.75, len: Math.max(o.len, Math.min(c.gate, 2)) };
         rows[k * cellRows + r] = [nt];
         if (!last || r > last.r) last = { r, nt };
       });
       if (last && (k === n - 1 || k % 2 === 1)) {
         const nt = last.nt, L7 = L;
-        nt.kd = k === n - 1 ? nearest(nt.kd, [-L7, 0, L7]) : nearest(nt.kd, [1, 4, L7 + 1, 4 - L7]);
+        // A comes home on the tonic; an answer stays open for A to follow
+        nt.kd = k === n - 1 && !letter ? nearest(nt.kd, [-L7, 0, L7]) : nearest(nt.kd, [1, 4, L7 + 1, 4 - L7]);
         nt.s = 0; // a cadence note keeps its degree unless it clashes
+        if (phrase) nt.cad = 1; // where it lands follows the 8-bar period (leadNote)
       }
     }
     return rows;
+  }
+
+  // A key-space melody note (`kd`), in semitones above the part's key note:
+  // strong notes on chord tones, others on the chord scale. With the phrase
+  // grammar the lead is an 8-bar period with goal tones:
+  //   - its cadence notes (the end of a cell) close on the tonic only at the
+  //     end of the period and only over the tonic chord; anywhere else they
+  //     land on a chord tone other than the tonic, so the line stays open
+  //     and the ear waits for the close
+  //   - bars 5 and 6 carry the period's peak, a third higher, where the hook
+  //     is revealed: in a drop, or always without an arrangement. Grooves
+  //     hold the peak back.
+  function leadNote(c: Chan, note: PatNote, ctx: Ctx) {
+    const h = ctx.h!, ch = h.prog.chords[ctx.chord];
+    const tones = ch.tones.map(t => t % 12);
+    let kd = note.kd!;
+    if (phrase && c === leadCh) {
+      const pos = mod(ctx.bar, PHRASE_BARS);
+      if ((pos === 4 || pos === 5) && (!full || ctx.kind === DROP)) kd += 2;
+      if (note.cad) {
+        if (pos === PHRASE_BARS - 1 && ctx.i >= STEPS_PER_BAR / 2 && ch.root === 0) return snap(semis(kd, h.scale), [0]);
+        const open = tones.filter(t => t !== 0);
+        return snap(semis(kd, h.scale), open.length ? open : tones);
+      }
+    }
+    return snap(semis(kd, h.scale), note.s ? tones : h.cs[ctx.chord]);
   }
 
   // Counterpoint between the outer voices: a strong lead note that would
@@ -624,7 +742,7 @@ export function compileScore(params: ParamsInput) {
       if (!n || n[0].kd === undefined || !n[0].s) continue;
       const pb = bassAt(pctx);
       if (pb === null) return x;
-      const px = base + snap(semis(n[0].kd, pctx.h!.scale), pctx.h!.prog.chords[pctx.chord].tones.map(t => t % 12));
+      const px = base + leadNote(c, n[0], pctx);
       if (px === base + x || pb === b || mod(px - pb, 12) !== iv) return x;
       return snap(x, pcs.filter(q => q !== mod(x, 12))); // parallel: move to another chord tone
     }
@@ -672,26 +790,107 @@ export function compileScore(params: ParamsInput) {
     return rows;
   }
 
+  // A turnaround: the bar at row r0 of `rows`, varied from itself. The 4th
+  // bar of a phrase moves its last melodic note a step or turns an arp
+  // around; the 8th also leads into the next bar: a pickup note a step below
+  // the coming downbeat, a snare or clap pickup, a hat run, a kick that
+  // leaves room. Drum hits are only added or dropped in the last beat.
+  function turnaround(c: Chan, rows: Rows, r0: number, end: boolean, k: number) {
+    const rnd = (x: number) => rand(seed, c.index * 16 + 6, k, x);
+    const at = (r: number) => r0 + r;
+    const copy = (r: number) => (rows[at(r)] = rows[at(r)]!.map(nt => ({ ...nt })));
+    let last = -1;
+    for (let r = STEPS_PER_BAR - 1; r >= 0 && last < 0; r--) if (rows[at(r)]) last = r;
+    if (c.melodic) {
+      const first = rows[(r0 + STEPS_PER_BAR) % rows.length]?.[0];
+      if (c.role === 'arp') {
+        // the second half runs the chord the other way
+        for (let r = STEPS_PER_BAR / 2; r < STEPS_PER_BAR; r++) {
+          if (!rows[at(r)]) continue;
+          for (const nt of copy(r)) if (nt.ct !== undefined) nt.ct = 3 - nt.ct; else if (nt.d !== undefined) nt.d = [L, 4, 2, 0][[0, 2, 4, L].indexOf(nt.d)] ?? nt.d;
+        }
+        return;
+      }
+      if (last >= STEPS_PER_BAR / 2) {
+        const nt = copy(last)[0];
+        const step = rnd(0) < 0.5 ? 1 : -1;
+        if (nt.vx !== undefined) for (const v of rows[at(last)]!) v.sh = v.sh! + step;
+        else if (nt.kd !== undefined) { nt.kd += step; nt.cad = 0; } // a strong note still lands on the chord; a varied cadence is a passing turn
+        else if (c.role === 'bass') { /* the bass keeps its ground */ }
+        else if (nt.d !== undefined) nt.d += 2 * step; // chord tone to chord tone
+      }
+      // a pickup into the next bar: a step below its first note, or the
+      // note itself a 16th early where the line has no chord to snap to
+      if (end && first && c.role !== 'pad' && !rows[at(14)] && !rows[at(15)] && rnd(2) < 0.7) {
+        const r = rnd(3) < 0.5 ? 14 : 15;
+        const v = 0.7, len = STEPS_PER_BAR - r;
+        if (first.kd !== undefined) rows[at(r)] = [{ d: 0, kd: first.kd - 1, s: 0, v, len }];
+        else if (first.d !== undefined && r === 15) rows[at(r)] = [{ d: first.d, v, len }];
+      }
+      return;
+    }
+    if (!end) return;
+    const hit = (r: number, v: number) => { if (!rows[at(r)]) rows[at(r)] = [{ m: c.drumNote, v, len: c.gate }]; };
+    switch (c.role) {
+      case 'snare': case 'clap':
+        if (rnd(0) < 0.5) { hit(14, 0.55); hit(15, 0.7); } else { hit(13, 0.5); hit(15, 0.7); }
+        break;
+      case 'hat':
+        for (let r = 12; r < STEPS_PER_BAR; r++) hit(r, 0.4 + 0.08 * (r - 12));
+        break;
+      case 'perc':
+        if (rnd(0) < 0.6) { hit(13, 0.5); hit(14, 0.6); }
+        break;
+      case 'kick':
+        // room before the downbeat
+        if (rnd(0) < 0.35) for (let r = 12; r < STEPS_PER_BAR; r++) rows[at(r)] = null;
+        break;
+    }
+  }
+
+  // The hook as a breakdown quotes it: its first note every half bar, a
+  // lead's held until the next (a stab stays a stab), so the breakdown
+  // announces what the drop will play.
+  function quoteOf(c: Chan, rows: Rows): Rows {
+    const out: Rows = new Array(rows.length).fill(null);
+    let prev = -1;
+    for (let r0 = 0; r0 < rows.length; r0 += STEPS_PER_BAR / 2) {
+      let r = r0;
+      while (r < r0 + 4 && !rows[r]) r++;
+      if (r === r0 + 4) continue;
+      out[r] = rows[r]!.map(nt => ({ ...nt, v: 0.8, ...(nt.kd !== undefined ? { s: 1 } : {}) }));
+      if (prev >= 0 && c.role === 'lead') for (const nt of out[prev]!) nt.len = r - prev;
+      prev = r;
+    }
+    if (prev >= 0 && c.role === 'lead') for (const nt of out[prev]!) nt.len = rows.length - prev;
+    return out;
+  }
+
   function pattern(c: Chan, ctx: Ctx) {
-    const base = ctx.theme * 16 + ctx.letter;
+    // the hook's arc: a breakdown quotes pattern A, a drop plays it in full
+    const hooked = A > 0 && p.motif > 0 && hasMotif(c) && c.role !== 'bass' && ctx.kind !== GROOVE;
+    const quote = hooked && ctx.kind === BREAK;
+    const base = ctx.theme * 16 + (hooked ? 0 : ctx.letter);
     const inst = ctx.section * 64 + ctx.slot;
     // bar of the phrase this pattern starts on (phrases run on the absolute bar grid)
     const at = mod(ctx.section * p.sectionBars + ctx.slot * p.patternBars, PHRASE_BARS);
-    const ck = p.variation > 0 ? phrase ? `${c.index}:${base}:p${at}` : `${c.index}:${base}:${inst}` : `${c.index}:${base}`;
+    const ck = quote ? `${c.index}:${base}:quote` : p.variation > 0 ? phrase ? `${c.index}:${base}:p${at}` : `${c.index}:${base}:${inst}` : `${c.index}:${base}`;
     let rows = cache.get(ck);
     if (rows) return rows;
     rows = rawPattern(c, base);
-    if (p.variation > 0 && phrase) {
+    if (quote) rows = quoteOf(c, rows);
+    else if (p.variation > 0 && phrase) {
       // placed variation: only the 4th and 8th bar of a phrase turn around,
-      // the same way every time the phrase comes back
-      for (let r = 0; r < patRows; r++) {
-        const bar = at + floorDiv(r, STEPS_PER_BAR);
+      // the same way every time the phrase comes back. A turnaround varies
+      // the bar it replaces, so it sounds like the part, not a stranger.
+      for (let b = 0; b < p.patternBars; b++) {
+        const bar = at + b;
         if (bar % 4 !== 3) continue;
-        const k = 0x200000 + base * 2 + (bar % PHRASE_BARS === PHRASE_BARS - 1 ? 1 : 0);
-        if (!(rand(seed, c.index * 16 + 8, k, r % STEPS_PER_BAR) < Math.min(1, 3 * p.variation))) continue;
-        let alt = cache.get(`alt:${c.index}:${k}`);
-        if (!alt) { alt = rawPattern(c, -1 - k); cache.set(`alt:${c.index}:${k}`, alt); }
-        rows[r] = alt[r];
+        const end = bar % PHRASE_BARS === PHRASE_BARS - 1;
+        const k = 0x200000 + base * 2 + (end ? 1 : 0);
+        if (!(rand(seed, c.index * 16 + 8, k, b) < Math.min(1, (end ? 3 : 2) * p.variation))) continue;
+        // with more variation the 4th bar leads on like the 8th more often
+        turnaround(c, rows, b * STEPS_PER_BAR, end || rand(seed, c.index * 16 + 7, k, b) < p.variation, k);
       }
     } else if (p.variation > 0) {
       const alt = rawPattern(c, -1 - inst);
@@ -768,11 +967,9 @@ export function compileScore(params: ParamsInput) {
       return base + v[mod(j, n)] + 12 * floorDiv(j, n);
     }
     if (note.kd !== undefined) {
-      // a key-space melody note: strong notes on chord tones, others on the chord scale
-      const pcs = note.s ? ch.tones.map(t => t % 12) : h.cs[k];
-      const x = base + snap(semis(note.kd, h.scale), pcs);
+      const x = base + leadNote(c, note, ctx);
       if (!note.s || c !== leadCh || !bassCh) return x;
-      return base + counterpoint(c, ctx, x - base, pcs, base);
+      return base + counterpoint(c, ctx, x - base, note.s ? ch.tones.map(t => t % 12) : h.cs[k], base);
     }
     if (note.ct !== undefined) {
       const t = ch.tones, n = t.length;

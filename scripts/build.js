@@ -19,10 +19,12 @@ const FLOPPY = 1_474_560;
 // main bundle with the Curator and its library data: traits, descriptors;
 // raised for the bowed, brass, voice and piano engines, density and
 // the genre brief the Conductor's swaps read in the worklet, and the
-// genre tree with a blurb per style)
+// genre tree with a blurb per style, and the Composer's development:
+// answers, turnarounds, the hook's arc, the lead's period and the
+// harmonic arc of a track)
 const GZIP_BUDGET = {
-  'dist/flowcast.js': 110_000,
-  'dist/flowcast-worklet.js': 47_000,
+  'dist/flowcast.js': 114_000,
+  'dist/flowcast-worklet.js': 48_000,
   'dist/embed.js': 4_000,
   'dist/embed.esm.js': 4_000,
 };
