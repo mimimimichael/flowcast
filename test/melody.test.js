@@ -37,11 +37,11 @@ test('lead notes on the beat are chord tones, the others are in the chord scale'
 });
 
 test('a lead closes on the tonic at the end of its 8-bar period, over the tonic chord only', () => {
-  // the last lead note of every pattern, over 20 shuffled stations: on the
+  // the last lead note of every pattern, over 40 selected stations: on the
   // tonic where the period ends over the tonic chord, open (another chord
   // tone) everywhere else
   let closes = 0, close = 0, opens = 0, open = 0;
-  for (let n = 1; n <= 20; n++) {
+  for (let n = 1; n <= 40; n++) {
     const p = shuffleParams(n * 7919);
     const score = compileScore(p);
     const lead = p.channels.findIndex(c => c.on && c.role === 'lead');

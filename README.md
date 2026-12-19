@@ -15,7 +15,8 @@ deterministic effect. Patches, kits and genres are just presets on top.
 > vibrato; every setting fits in a short shareable string. 32 genres from
 > deep house to jungle to C64, 21 kits and 82 patches modeled on
 > classic drum machines and synths, plus patches generated from a number. A
-> Shuffle button, and size and CPU readouts in the demo. Songs arrange
+> select button (the Artist picks a station from genre, mood and energy and
+> auditions its drafts), and size and CPU readouts in the demo. Songs arrange
 > themselves into grooves, breakdowns, build-ups and drops, and the kick can
 > pump the rest of the mix through a sidechain. Melodies are built from
 > motifs with a recurring hook, and drums groove with accents, ghost notes

@@ -18,7 +18,7 @@ const s = encodeParams({ ...DEFAULT_PARAMS, seed: 'night shift', bpm: 118 });
 createPlayer({ params: s });
 ```
 
-## Presets and shuffle
+## Presets and selection
 
 | # | preset | string | character |
 | --- | --- | --- | --- |
@@ -33,21 +33,47 @@ Presets 6 to 53 are the 48 genres (deep house to micro house), each a kit plus
 a style. They are listed with their strings in [SOUNDS.md](SOUNDS.md),
 together with all kits and patches.
 
-`shuffleParams(n, genre)` rolls a random but musical station from a number:
-a random genre (or the `genre` given, an index into `PRESETS`), then tempo
-within the genre's range, key, one of the genre's scales, form and feel.
-The same `n` always gives the same station. The demo's Shuffle button uses
-a random `n` and puts the result in the URL; Shuffle genre keeps the genre
-`genreOf(params)` finds for the current station.
+`selectStation(n, { genre, mood, energy })` (`src/artist/selection.ts`)
+lets the Artist select a station from a number and a few start parameters:
+the genre (an index into `PRESETS`), a mood from -1 (dark) to 1 (bright)
+and an energy from -1 (calm) to 1 (driving). Whatever is left out, the
+Artist picks from `n`, leaning to the middle. Nothing is rolled knob by
+knob; the start parameters decide the rest:
+
+| from | decides |
+| --- | --- |
+| energy | tempo inside the genre's range (never its outer tenth), every part's density together (±15 %), variation, how far the lead leaps |
+| mood | the scale: the genre's own scales ranked dark to bright (phrygian, harmonic minor, minor, minor pentatonic, dorian, mixolydian, major pentatonic, major, lydian) |
+| mood, energy | how the kit leans: warmth by mood, grit by energy |
+| the genre | swing, form, progression, groove, harmony palette, arrangement: as written |
+
+Only the taste comes from `n`: the key, the composition seed and the kit,
+and for those the Artist auditions drafts. First up to 8 compositions (key
+and seed), read from the score: it keeps the first whose first drop clashes
+in at most 3 % of its steps (a semitone between two parts on a note outside
+the chord), or the least clashing. Then the kit: it renders one bar of that
+drop with the genre's own kit, then with up to 5 kits from the Curator, and
+keeps the first that holds the genre's kick/bass balance within 2.5 dB and
+adds at most 5 points of low-mid share (200-500 Hz); if none does, the
+closest, and the genre's own kit when none comes closer. Selection renders
+audio, which the stream itself never does: it runs once, before the station
+exists, measures with basic arithmetic only (`src/math.ts`) and its result
+is plain params, so the same `n` selects the same station in every browser.
+
+`shuffleParams(n, genre, start)` is the short form the demo and the embed
+use. The demo's select button uses a random `n` and puts the result in the
+URL; *in style* keeps the genre `genreOf(params)` finds for the current
+station. Mood and energy are set under *start* (any leaves them to the
+Artist).
 
 Genres come in families (house, techno, breaks & bass, ...), and each genre
 preset is a style within its family. `genreTree()` (`src/genres.ts`) lists
 the families and their styles in preset order, each style with its
 `PRESETS` index, a display label, its tempo range and a one-line blurb, for
 genre pickers. `styleOf(params)` is the style a station is closest to and
-`familyOf(params)` its family. `shuffleFamily(n, family)` rolls a station
-in any style of a family, so a picker can offer both "shuffle in style"
-and "shuffle in family".
+`familyOf(params)` its family. `shuffleFamily(n, family, start)` selects a
+station in any style of a family, so a picker can offer both "in style"
+and "in family".
 
 The kit is then assembled part by part by the Curator
 (`src/artist/curator.ts`). The genre's reference kit becomes a brief: the

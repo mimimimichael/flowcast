@@ -21,9 +21,9 @@ const FLOPPY = 1_474_560;
 // the genre brief the Conductor's swaps read in the worklet, and the
 // genre tree with a blurb per style, and the Composer's development:
 // answers, turnarounds, the hook's arc, the lead's period and the
-// harmonic arc of a track)
+// harmonic arc of a track, and the Artist's selection with its audition)
 const GZIP_BUDGET = {
-  'dist/flowcast.js': 114_000,
+  'dist/flowcast.js': 121_000,
   'dist/flowcast-worklet.js': 48_000,
   'dist/embed.js': 4_000,
   'dist/embed.esm.js': 4_000,

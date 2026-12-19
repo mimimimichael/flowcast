@@ -48,7 +48,7 @@ Pick one source; if several are set, the first in this list wins:
 | --- | --- | --- |
 | `station` | `station="AgMABQ"` | a parameter string from the demo's Share box (or `encodeParams`) |
 | `genre` | `genre="jungle"` | a preset by name: any genre or preset from [Sounds](SOUNDS.md) |
-| `shuffle` | `shuffle="1234"` | the station the demo's Shuffle button makes from that number; with `genre`, a shuffled station in that genre |
+| `shuffle` | `shuffle="1234"` | the station the Artist selects from that number (the demo's select button); with `genre`, a station in that genre |
 | (none) | | the default station |
 
 Then optionally:

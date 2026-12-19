@@ -9,11 +9,11 @@
 //   genreTree()       -> [{ family, label, styles: [{ index, name, label, blurb, bpmRange }] }]
 //   styleOf(params)   -> PRESETS index of the closest style
 //   familyOf(params)  -> that style's family
-//   shuffleFamily(n, family) -> a random station in any style of the family
+//   shuffleFamily(n, family) -> a station the Artist selects in any style of the family
 
 import { PRESETS, type Genre } from './presets.ts';
 import { GENRES, genreOf } from './brief.ts';
-import { shuffleParams } from './shuffle.ts';
+import { shuffleParams, type Start } from './shuffle.ts';
 import { randInt } from './prng.ts';
 import type { Params, ParamsInput } from './schema.ts';
 
@@ -102,12 +102,12 @@ export const styleOf = (params: ParamsInput): number => genreOf(params);
 export const familyOf = (params: ParamsInput): string => (PRESETS[styleOf(params)] as Genre).family;
 
 /**
- * A random station in any style of `family` (deterministic in n), like
- * shuffleParams(n, style) with the style rolled too. An unknown family
- * rolls in any genre.
+ * A station the Artist selects in any style of `family` (deterministic in
+ * n), like shuffleParams(n, style) with the style picked too. An unknown
+ * family selects in any genre. `start` adds mood and energy.
  */
-export function shuffleFamily(n: number, family: string): Params {
+export function shuffleFamily(n: number, family: string, start: Start = {}): Params {
   const f = genreTree().find(x => x.family === family);
-  if (!f) return shuffleParams(n);
-  return shuffleParams(n, f.styles[randInt(n >>> 0, f.styles.length, 0x5717)].index);
+  if (!f) return shuffleParams(n, undefined, start);
+  return shuffleParams(n, f.styles[randInt(n >>> 0, f.styles.length, 0x5717)].index, start);
 }
