@@ -28,6 +28,14 @@ const N0 = 1_234_567_891 * 1000 + 12345;
 const FRAMES = 3 * SR;
 // Render every case this many times (to hunt flakes): REPEAT=20 npm run test:browser
 const REPEAT = Number(process.env.REPEAT || 1);
+// The worklet starts this many frames early and the pre-roll is cut off.
+// WebKit sometimes skips process() for an AudioWorkletNode's first render
+// quantum in an OfflineAudioContext (about 1 render in 200: the processor
+// exists, but its first call comes at frame 128), so the first 128 samples
+// came out silent while everything after them was bit-exact. That is the
+// browser, not the engine: samples are addressed by song position, so the
+// window after the pre-roll is exact either way.
+const PREROLL = 1024;
 
 const server = spawn(process.execPath, ['scripts/serve.js', String(PORT)], { stdio: 'pipe' });
 await new Promise(r => server.stdout.once('data', r));
@@ -90,21 +98,21 @@ async function checkBrowser(engine, browser) {
   }, { N0, FRAMES, bytesInPage, params }));
 
   const viaWorklet = async (moduleUrl, params) => {
-    const r = await page.evaluate(async ({ N0, FRAMES, bytesInPage, moduleUrl, params }) => {
-      const ctx = new OfflineAudioContext(2, FRAMES, 48000);
+    const r = await page.evaluate(async ({ N0, FRAMES, PREROLL, bytesInPage, moduleUrl, params }) => {
+      const ctx = new OfflineAudioContext(2, PREROLL + FRAMES, 48000);
       await ctx.audioWorklet.addModule(moduleUrl);
       const node = new AudioWorkletNode(ctx, 'flowcast', {
         numberOfInputs: 0,
         outputChannelCount: [2],
-        processorOptions: { params, frameOffset: N0, fingerprint: false },
+        processorOptions: { params, frameOffset: N0 - PREROLL, fingerprint: false },
       });
       node.connect(ctx.destination);
       let error = null;
       node.onprocessorerror = e => { error = String(e && (e.message || e.type)); };
       const buf = await ctx.startRendering();
       // biome-ignore lint/security/noGlobalEval: the helper is shipped into the page as source text
-      return { bytes: (0, eval)(bytesInPage)(buf.getChannelData(0), buf.getChannelData(1)), error };
-    }, { N0, FRAMES, bytesInPage, moduleUrl, params });
+      return { bytes: (0, eval)(bytesInPage)(buf.getChannelData(0).subarray(PREROLL), buf.getChannelData(1).subarray(PREROLL)), error };
+    }, { N0, FRAMES, PREROLL, bytesInPage, moduleUrl, params });
     return { ...decode(r.bytes), error: r.error };
   };
 
