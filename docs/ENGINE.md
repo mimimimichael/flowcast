@@ -28,7 +28,10 @@ What makes it hold:
    Portamento needs the previous note's pitch, which is looked up in the same
    pattern. Echoes are generated as extra notes (a note at step
    `s - k * echoSteps` replayed quieter and darker), so even the delay effect
-   has no state.
+   has no state. A melodic echo stays inside its chord (none sounds after a
+   chord change), ends where the next repeat starts, and fades fast after
+   the second repeat. In the studio mix a melodic note that would ring into
+   the next chord on a pitch that chord lacks is released at the change.
 3. **Self-contained voices** (`src/voice.ts`). A voice starts from a fixed
    state; all modulation (envelopes, PWM, arpeggio, portamento, vibrato) is
    clocked from the note start (control rate: every 16 samples since
@@ -60,7 +63,9 @@ What makes it hold:
 ### Master bus (polish)
 
 With `polish` on (studio mix), the master stage is a glue compressor and a
-peak limiter in `src/bus.ts` before the soft clipper. A compressor's gain
+peak limiter in `src/bus.ts` before a clipper that is exactly linear up to
+0.9 and rounds off only what slips past the limiter (`masterClip`; the old
+soft clipper bent the whole mix). A compressor's gain
 depends on what it heard, so every gain here is a pure function of a finite
 window of the mix. The engine mixes in chunks of 128 samples on the song
 grid, one chunk ahead of what it plays, and the bus keeps each chunk's mean
@@ -85,8 +90,10 @@ alternates per row).
 
 A reverb's output depends on everything it heard, so `src/reverb.ts`
 restarts it from silence on a fixed grid of 32768 samples (0.68 s) and
-crossfades two overlapping instances (equal power, with the engine's own
-`dsin`/`dcos`): the one started at the last grid line fades in while the
+crossfades two overlapping instances (gains sin² and cos², which sum to 1:
+both instances heard the same recent input, so they are correlated and add
+in amplitude; an equal-power fade swelled the wet level by about 3 dB every
+segment): the one started at the last grid line fades in while the
 one started a segment earlier fades out. The output at `n` then depends
 only on the send signal since the grid line before the previous one. Its
 tail (RT60 about 0.8 s) is 50 dB down by the time an instance is at full
@@ -202,7 +209,8 @@ loops repeat bar-exact and every change waits for a phrase line. Phrases are
   and arps keeps one shape per phrase.
 - **One foreground part**: per section one of the lead, the arps and the
   stab riffs leads (the lead in about 60% of sections); the others play
-  softer (velocity times 0.6) and darker (cutoff times 0.7).
+  softer (velocity times 0.6), darker (cutoff times 0.7) and dry (no
+  echoes). In drops and breakdowns every part that plays may lead.
 
 With `phrase` off the engine behaves as before. `npm run critic`
 (`scripts/critic.js`) measures the effect over 40 shuffled stations: the
@@ -548,7 +556,7 @@ would, and every voice stays a pure function of its spec:
   one get it a quarter faster than the amp envelope. It runs at control rate
   from the note start and restarts its decay from the peak if the attack
   ended between two ticks.
-- **Analog drift inside the note.** Melodic voices wander a few cents in
+- **Analog drift inside the note.** Melodic voices wander about 1.5 cents in
   pitch (two slow sines at unrelated rates, phases from the note's noise
   seed), the cutoff follows, and each unison copy drifts on its own sine.
 - **Warmth**: oscillator synths pass a gentle soft clipper before the
@@ -562,7 +570,7 @@ all genres), so the studio trims still hold.
 With `fx` on (studio mix), some parts get an effect of their own, and the
 reverb gives the drums a different space from the rest:
 
-- **Chorus on held pads** (sustain 0.4 or more; short chord stabs keep their one-sided delay): each voice writes into a 512-sample line and reads it
+- **Chorus on held pads** (sustain 0.4 or more, single-oscillator patches: unison already moves; short chord stabs keep their one-sided delay; wet 0.35): each voice writes into a 512-sample line and reads it
   back at two delays (7 ms, swept +-2.5 ms in opposite directions at 0.45
   Hz), one per side, mixed with the dry voice. It replaces the pads'
   one-sided delay as their width.
@@ -595,14 +603,18 @@ One sound per part is what makes a synth track sound thin. With `dense` on
   line on small speakers (0.12 for a sine bass, whose octave is all it has
   above the sub);
 - **lead**: doubled an octave up at 0.4;
-- **pad**: the lowest chord voice doubled an octave down at 0.5, so the
-  chord spans two octaves.
+- **pad**: no layer. (An octave-down copy of the lowest chord voice was
+  tried: it is often the third or seventh, and it landed in the bass's
+  octave, so it was taken out.)
+
+Echoes get no layer: a layered echo doubles the smear it adds.
 
 A part's `layer` knob overrides this: `auto` (the above), `off`, `octave`
 (an octave up at 0.45 on any part), or a patch name, played along at 0.8
 from the same notes, with that patch's own calibrated level. A layer is a
-copy of the note's voice spec, 4 cents sharp, at another start phase and,
-with polish, on the other Haas side, so it widens instead of phase-locking.
+copy of the note's voice spec, exactly in tune (a detuned octave beats), at
+another start phase and, with polish, on the other Haas side (not for the
+bass, which stays centred), so it widens instead of phase-locking.
 The note and its layers are scaled to the note's power alone, so a part
 keeps its level (measured per part over all genres: within 1 dB, median
 0 dB) and the fit table stays valid. Cost: about 30 % more CPU, one extra

@@ -44,6 +44,11 @@ export { SCALES, PROGRESSIONS, FORMS, ARPS, ROLES, RHYTHMS, DEFAULT_PARAMS, reso
 const DRUM_NOTES: Record<string, number> = { kick: 33, snare: 96, hat: 120, clap: 110, ohat: 118, perc: 76 };
 const MELODIC: Record<string, number> = { bass: 1, lead: 1, arp: 1, pad: 1 };
 const MAX_TIE = 16; // rows: longest legato connection for a glide
+const ECHO_MAX = 2; // repeats at ECHO_GAIN; later ones fade fast, or a line becomes a canon with itself
+const ECHO_FADE = 0.35;
+const ECHO_GAIN = 0.7; // an echo sits under the dry line
+const ECHO_DARK = 0.6; // and is darker
+const CHOKE = 0.08; // seconds: release of a note whose pitch is not in the next chord
 
 // Arrangement: how loud sections play and who sits out a breakdown or a build.
 const BREAK_LIFT = 2.4; // what is left in a breakdown plays louder
@@ -81,12 +86,11 @@ const SINE_OCTAVE = 0.12;
 const OCTAVE_LEVEL = 0.45; // `layer: 'octave'`
 const PATCH_LEVEL = 0.8; // `layer: <patch>`
 // Pads spread over two octaves: the lowest voice doubled an octave down.
-const PAD_LOW = 0.5;
-const LAYER_DETUNE = 4; // cents, so a layer does not phase-lock with its part
+const LAYER_DETUNE = 0; // cents: an octave layer in tune fuses with its part (a detuned one beats); the start phase keeps them apart
 const LAYER_HAAS = 0.007; // seconds, the layer on the other side
 const TRIM: Record<string, number> = { snare: 3.2, clap: 8.9, hat: 11.2, ohat: 6, perc: 2.5, pad: 1.12, lead: 1.19, arp: 3.2 };
 const SEND: Record<string, number> = { snare: 0.25, clap: 0.3, hat: 0.1, ohat: 0.15, perc: 0.2, lead: 0.25, arp: 0.3, pad: 0.35 };
-const PAD_SPREAD = 0.25;
+const PAD_SPREAD = 0.12;
 // Polish (studio mix): high-pass corners per role, so only kick and bass own
 // the low end; a presence lift on the parts that carry the tune; and width,
 // small pan moves per hit on the parts that repeat fast.
@@ -95,9 +99,9 @@ const EQ_PRES: Record<string, number> = { lead: 0.8, arp: 0.5, pad: 0.3, snare: 
 const WIDTH: Record<string, number> = { hat: 0.12, ohat: 0.18, perc: 0.28, arp: 0.22 };
 const EQ_MUD: Record<string, number> = { pad: 0.5, bass: 0.3, lead: 0.25, arp: 0.25, snare: 0.2 };
 const HAAS: Record<string, number> = { pad: 0.011, arp: 0.009, ohat: 0.006, perc: 0.007 }; // seconds; the side alternates per row
-const POLISH_PAD_SPREAD = 0.4;
+const POLISH_PAD_SPREAD = 0.15;
 const STUDIO_GAIN = 1.8;
-const DRIFT = 0.04; // semitones
+const DRIFT = 0.015; // semitones, one offset per part and 4 bars, so a part's own intervals stay pure
 const VEL_BRIGHT = 1.2; // octaves of cutoff per unit of velocity
 const CLICK_OF: Record<string, number> = { kick: 0.35, snare: 0.25, clap: 0.15, perc: 0.15 };
 // Expression (`expr`): no two hits alike, and velocity shapes the sound.
@@ -117,11 +121,11 @@ const FENV_DECAY: Record<string, number> = { bass: 0.16, arp: 0.14, lead: 0.3 };
 const FENV_SPEED = 0.75; // filter decay relative to the amp decay
 const FENV_SUSTAIN = 1; // filter sustain relative to the amp sustain
 const FENV_SETTLE = 0.5; // the cutoff a pluck settles to, in octaves below the patch's per octave of pluck
-const WANDER = 0.035; // semitones of slow analog pitch drift inside a note
+const WANDER = 0.015; // semitones of slow analog pitch drift inside a note
 const WARM = 0.08; // gentle cubic saturation before the filter (oscillator synths)
 // Colour (`fx`): a chorus on pads, a phaser on arps, tape wow on
 // lo-fi patches, and the drums in a room of their own.
-const CHORUS: Record<string, number> = { pad: 0.7 };
+const CHORUS: Record<string, number> = { pad: 0.35 }; // only on single-oscillator patches: unison already moves
 const CHORUS_SUSTAIN = 0.4; // only held pads: short chord stabs keep their one-sided delay
 const PHASER: Record<string, number> = { arp: 0.6 };
 const TAPE_WOW = 0.1; // semitones of wow and flutter on lo-fi patches
@@ -1007,6 +1011,26 @@ export function compileScore(params: ParamsInput) {
     return arpOrder(offs, c.arpDir);
   }
 
+  /**
+   * Gate and release of a melodic note. In the studio mix a note that would
+   * still sound into the next chord, on a pitch that chord does not have,
+   * ends at the chord change with a short release; common tones ring on, as
+   * held voices do in voice leading. (A pedal bass keeps its tonic.)
+   */
+  function chokeOf(c: Chan, note: PatNote, ctx: Ctx, echoIdx: number, midi: number) {
+    const row = spsAt(ctx.step);
+    const gate = Math.max(1, Math.round(note.len * row)), release = c.release;
+    if (!studio || !theory || !c.melodic || note.m !== undefined || !ctx.h) return { gate, release };
+    if (c.role === 'bass' && ctx.h.prog.pedal) return { gate, release };
+    const left = ctx.left - echoIdx * c.echoSteps; // rows from this voice's start to the chord change
+    if (left <= 0 || gate + release * SR <= left * row) return { gate, release };
+    const next = context(ctx.step + ctx.left);
+    if (!next.h) return { gate, release };
+    const pc = mod(midi - p.key - next.shift, 12);
+    if (next.h.prog.chords[next.chord].tones.some(t => t % 12 === pc)) return { gate, release };
+    return { gate: Math.min(gate, left * row), release: Math.min(release, CHOKE) };
+  }
+
   function voiceSpec(c: Chan, note: PatNote, ctx: Ctx, echoIdx: number, sound?: Chan) {
     c = sound || soundAt(c, floorDiv(ctx.section, arcLen)); // the conductor's sound swap
     const m = macrosAt(c, ctx.step);
@@ -1017,12 +1041,12 @@ export function compileScore(params: ParamsInput) {
       slide = midiOf(c, pattern(c, pctx)[note.from]![0], pctx) - midi;
     }
     let pan = c.pan;
-    if (studio && note.vx !== undefined) pan = clamp(pan + (polish ? POLISH_PAD_SPREAD : PAD_SPREAD) * (note.vx - 1.5), 0, 1); // chord voices across the stereo field
+    if (studio && note.vx !== undefined && note.vx > 0) pan = clamp(pan + (polish ? POLISH_PAD_SPREAD : PAD_SPREAD) * (note.vx - 2), 0, 1); // upper chord voices across the stereo field; the lowest stays put
     if (polish && WIDTH[c.role]) pan = clamp(pan + WIDTH[c.role] * (2 * rand(seed, c.index * 16 + 13, ctx.step & 15) - 1), 0, 1); // a fixed pan per row of the bar
     if (echoIdx > 0) pan = echoIdx % 2 ? 0.5 + c.echoSpread / 2 : 0.5 - c.echoSpread / 2;
     const a = PI * 0.5 * clamp(pan, 0, 1);
     let damp = 1, fb = 1;
-    for (let e = 0; e < echoIdx; e++) { damp *= c.echoDamp; fb *= c.echoFeedback; }
+    for (let e = 0; e < echoIdx; e++) { damp *= c.echoDamp * ECHO_DARK; fb *= c.echoFeedback * (e < ECHO_MAX ? ECHO_GAIN : ECHO_FADE); }
     if (A > 0) {
       // lower energy: darker filters on melodic channels, softer accents
       const low = A * (1 - ctx.energy);
@@ -1044,9 +1068,9 @@ export function compileScore(params: ParamsInput) {
     // and louder notes are brighter (velocity to cutoff), like real voices.
     let drift = 0, phase = 0, bright = 1;
     if (studio) {
-      const h = rand(seed, c.index * 16 + 6, ctx.step, echoIdx, midi);
       if (c.melodic) {
-        drift = (h - 0.5) * 2 * DRIFT;
+        // the part drifts as one instrument: every note of it shares the offset
+        drift = (rand(seed, c.index * 16 + 6, floorDiv(ctx.step, 4 * STEPS_PER_BAR)) - 0.5) * 2 * DRIFT;
         phase = rand(seed, c.index * 16 + 7, ctx.step, echoIdx, midi);
       }
       bright = dexp2(VEL_BRIGHT * (note.v - 0.8));
@@ -1079,6 +1103,7 @@ export function compileScore(params: ParamsInput) {
         warm = c.waveId <= WAVE.TRI || c.waveId === WAVE.SINE ? WARM : 0;
       }
     }
+    const choke = chokeOf(c, note, ctx, echoIdx, midi);
     return {
       wave: c.waveId,
       freq: mtof(midi + c.detune / 100 + drift),
@@ -1097,8 +1122,8 @@ export function compileScore(params: ParamsInput) {
       attack: c.attack,
       decay,
       sustain: c.sustain,
-      release: c.release,
-      gate: Math.max(1, Math.round(note.len * spsAt(ctx.step))),
+      release: choke.release,
+      gate: choke.gate,
       filter: c.filterId,
       cutoff: c.cutoff * damp * bright * cut * (m.bright ? dexp2(2 * m.bright) : 1),
       reso: c.reso,
@@ -1108,7 +1133,7 @@ export function compileScore(params: ParamsInput) {
       wander,
       warm,
       scatter: expr && !c.melodic ? 1 : 0,
-      chorus: fx && c.waveId !== WAVE.PLUCK && c.waveId !== WAVE.MODAL && c.sustain >= CHORUS_SUSTAIN ? CHORUS[c.role] || 0 : 0,
+      chorus: fx && c.waveId !== WAVE.PLUCK && c.waveId !== WAVE.MODAL && c.sustain >= CHORUS_SUSTAIN && c.unison <= 1 ? CHORUS[c.role] || 0 : 0,
       phaser: fx && c.waveId <= WAVE.TRI ? PHASER[c.role] || 0 : 0,
       wow: fx && c.melodic && (c.crush > 0 || c.hold > 1) ? TAPE_WOW : 0,
       room: fx && !c.melodic ? 1 : 0,
@@ -1157,6 +1182,24 @@ export function compileScore(params: ParamsInput) {
     };
   }
 
+  /**
+   * Whether a melodic part's echo of the note at ctx sounds at `step`. An
+   * echo is a delay, not a second player: it stays inside the chord it was
+   * played on, and a part that steps back for the foreground part plays dry.
+   */
+  function echoes(c: Chan, ctx: Ctx, step: number) {
+    if (!c.melodic) return true;
+    if (theory && ctx.h) {
+      const now = context(step);
+      if (now.theme !== ctx.theme || now.chord !== ctx.chord || now.shift !== ctx.shift) return false;
+    }
+    if (phrase && FORE[c.role]) {
+      const f = foreground(ctx.section);
+      if (f >= 0 && f !== c.index) return false;
+    }
+    return true;
+  }
+
   /** Push all events that start in `step` into `out`, in canonical order. */
   function events(step: number, out: ScoreEvent[]) {
     const start = stepStart(step) + (step & 1 ? Math.round(p.swing * spsAt(step)) : 0);
@@ -1168,6 +1211,7 @@ export function compileScore(params: ParamsInput) {
         const src = step - e * c.echoSteps;
         const ctx = context(src);
         if (!active(c, ctx)) continue;
+        if (e > 0 && !echoes(c, ctx, step)) continue;
         const notes = notesAt(c, ctx);
         if (!notes) continue;
         // a melodic part that changed its sound at this arc crossfades from the
@@ -1187,6 +1231,7 @@ export function compileScore(params: ParamsInput) {
           const spec = voiceSpec(c, notes[n], ctx, e);
           spec.noiseSeed = hash(seed, c.index, src, n, 9);
           if (fader < 1) { spec.gainL *= fader; spec.gainR *= fader; }
+          if (e > 0) spec.gate = Math.min(spec.gate, c.echoSteps * spsAt(src)); // a repeat ends where the next one starts
           const at = start + lateOf(c, src);
           if (prev) {
             const old = voiceSpec(c, notes[n], ctx, e, prev);
@@ -1196,7 +1241,7 @@ export function compileScore(params: ParamsInput) {
             out.push({ start: at, order: order++, spec: old, kick: false });
           }
           out.push({ start: at, order: order++, spec, kick: duckLen > 0 && e === 0 && c.role === 'kick' });
-          if (c.melodic && (dense || c.layer !== 'auto')) order = layer(c, notes[n], ctx, e, spec, at, out, order);
+          if (e === 0 && c.melodic && (dense || c.layer !== 'auto')) order = layer(c, notes[n], ctx, e, spec, at, out, order);
         }
       }
     }
@@ -1224,9 +1269,6 @@ export function compileScore(params: ParamsInput) {
     else if (c.layer !== 'auto') {
       patch = voiceSpec(layerChans[c.index]!, note, ctx, e, layerChans[c.index]!);
       add.push([0, PATCH_LEVEL]);
-    } else if (c.role === 'pad') {
-      if (note.vx === 0) add.push([-12, PAD_LOW]);
-
     } else if (AUTO_LAYER[c.role]) {
       const [semi, l] = AUTO_LAYER[c.role];
       // a sine bass's octave is all it has above the sub: keep it faint
@@ -1249,7 +1291,7 @@ export function compileScore(params: ParamsInput) {
       ls.gainL = bl * l; ls.gainR = br * l;
       ls.noiseSeed = hash(spec.noiseSeed, 11, k);
       ls.phase = (spec.phase + 0.381966) % 1;
-      ls.haas = polish && e === 0 ? Math.round(LAYER_HAAS * SR) * (spec.haas > 0 ? -1 : 1) : 0;
+      ls.haas = polish && e === 0 && c.role !== 'bass' ? Math.round(LAYER_HAAS * SR) * (spec.haas > 0 ? -1 : 1) : 0;
       out.push({ start: at, order: order++, spec: ls, kick: false });
     }
     return order;

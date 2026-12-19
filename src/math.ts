@@ -73,6 +73,21 @@ export function softclip(x: number): number {
   return x * (27 + x2) / (27 + 9 * x2);
 }
 
+/**
+ * The master's last stage: exactly linear up to KNEE, then a quadratic knee
+ * that reaches full scale with zero slope at KNEE + 2 * (1 - KNEE). The
+ * limiter keeps peaks under its ceiling, so this only rounds off what slips
+ * past it; unlike softclip it does not bend the whole mix.
+ */
+const KNEE = 0.9;
+export function masterClip(x: number): number {
+  const a = x < 0 ? -x : x;
+  if (a <= KNEE) return x;
+  const u = (a - KNEE) / (1 - KNEE);
+  const y = u >= 2 ? 1 : KNEE + (1 - KNEE) * (u - 0.25 * u * u);
+  return x < 0 ? -y : y;
+}
+
 export function clamp(x: number, lo: number, hi: number): number {
   return x < lo ? lo : x > hi ? hi : x;
 }

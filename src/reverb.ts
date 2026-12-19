@@ -135,7 +135,9 @@ export class Reverb {
       }
       const cur = even ? this.a : this.b, old = even ? this.b : this.a;
       const w = PI * 0.5 * age / SEGMENT;
-      const gin = dsin(w), gout = dcos(w);
+      // both instances heard the same input, so they are correlated and add
+      // in amplitude: gains that sum to 1 (not equal power) keep the level flat
+      const sw = dsin(w), cw = dcos(w), gin = sw * sw, gout = cw * cw;
       const l = gin * channel(cur.cl, cur.al, x) + gout * channel(old.cl, old.al, x);
       const r = gin * channel(cur.cr, cur.ar, x) + gout * channel(old.cr, old.ar, x);
       L[i] += WET * l;

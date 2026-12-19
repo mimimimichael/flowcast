@@ -6,10 +6,10 @@
 import { rand } from '../prng.ts';
 import { clamp, dexp2 } from '../math.ts';
 import { STEPS_PER_BAR } from '../constants.ts';
-import { CACHE_LIMIT, FORE, GROOVE, MUTE_ROLES, PHRASE_BARS, floorDiv, type Artist, type Part, type Stage } from './shared.ts';
+import { BREAK, CACHE_LIMIT, DROP, FORE, GROOVE, MUTE_ROLES, PHRASE_BARS, floorDiv, type Artist, type Part, type Stage } from './shared.ts';
 
 export function createPerformer<C extends Part>(st: Stage<C>, artist: Artist<C>) {
-  const { p, seed, chans, leadCh, conduct, planned, phrase, drift } = st;
+  const { p, seed, chans, leadCh, conduct, planned, phrase, drift, A, full } = st;
 
   // Smooth seeded value noise: a random walk a listener can join anywhere,
   // since its value at a step is computed from the step alone.
@@ -67,11 +67,18 @@ export function createPerformer<C extends Part>(st: Stage<C>, artist: Artist<C>)
   // One foreground melodic part per section (lead, arp or stab riff); the
   // others step back, a little softer and darker. -1: nobody competes.
   const foreCache = new Map<number, number>();
+  // A drop has everyone who plays at all, and so has a full breakdown (the
+  // parts it mutes are never foreground roles); elsewhere a part plays by
+  // its own presence. The score's active() decides the same way.
+  function playsIn(c: C, section: number) {
+    const k = artist.kind(section);
+    return (A > 0 && k === DROP) || (full && k === BREAK) || artist.presentIn(c, section);
+  }
   function foreground(section: number) {
     let f = foreCache.get(section);
     if (f !== undefined) return f;
     const cand = chans.filter(c => c.on && FORE[c.role] && (c.role !== 'pad' || c.responds) && c.presence > 0 &&
-      artist.presentIn(c, section) && (!conduct || artist.layered(c, section) || artist.kind(section) !== GROOVE));
+      playsIn(c, section) && (!conduct || artist.layered(c, section) || artist.kind(section) !== GROOVE));
     f = -1;
     if (cand.length > 1) {
       const lead = cand.find(c => c === leadCh);

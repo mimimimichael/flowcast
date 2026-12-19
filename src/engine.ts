@@ -17,7 +17,7 @@ import { SR } from './constants.ts';
 import { compileScore, DUCK_ATTACK, type Score, type ScoreEvent } from './score.ts';
 import type { ParamsInput } from './schema.ts';
 import { Voice } from './voice.ts';
-import { softclip } from './math.ts';
+import { softclip, masterClip } from './math.ts';
 import { Reverb, SEGMENT } from './reverb.ts';
 import { Bus, CHUNK, HISTORY, DRIVE } from './bus.ts';
 
@@ -238,8 +238,8 @@ export class Engine {
     const bl = this.busL[k & 1], br = this.busR[k & 1];
     for (let i = 0; i < CHUNK; i++) {
       const g = g0 + (g1 - g0) * (i + 1) / CHUNK;
-      this.outL[i] = softclip(bl[i] * g);
-      this.outR[i] = softclip(br[i] * g);
+      this.outL[i] = masterClip(bl[i] * g);
+      this.outR[i] = masterClip(br[i] * g);
     }
   }
 
