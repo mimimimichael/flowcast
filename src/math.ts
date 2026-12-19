@@ -53,6 +53,20 @@ export function dexp2(x: number): number {
   return p * POW2[126 + i];
 }
 
+/**
+ * log2(x) for x > 0, from basic arithmetic only (exact halving to [1, 2),
+ * then the atanh series). Max abs error ~1e-9.
+ */
+export function dlog2(x: number): number {
+  let e = 0;
+  while (x >= 2) { x /= 2; e++; }
+  while (x < 1) { x *= 2; e--; }
+  const t = (x - 1) / (x + 1), t2 = t * t;
+  let s = 0, p = t;
+  for (let k = 1; k <= 17; k += 2) { s += p / k; p *= t2; }
+  return e + 2 * s / LN2;
+}
+
 // MIDI note number (may be fractional) to Hz, A4 = 440.
 export function mtof(m: number): number {
   return 440 * dexp2((m - 69) / 12);

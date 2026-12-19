@@ -43,7 +43,10 @@ a late joiner never heard it. In return it knows the future. So:
 - **Taste by audition.** The Artist may draw N seeded candidates and keep
   the best by a cost computed from the score (the conductor does this with 8
   arc plans). Audio-based measurements stay offline (the Ear) and reach the
-  stream only as baked data, such as the fit table.
+  stream only as baked data, such as the fit table. The one exception is
+  selection, which runs once before a station exists: it may render a bar
+  of a draft to audition it, measured with basic arithmetic only, and its
+  result is plain params.
 - **Cheap to recompute.** A late joiner recomputes every decision that
   touches its first second, so decisions are cached per grid index and
   anything with history needs a closed form or a bounded lookback.
@@ -52,7 +55,7 @@ a late joiner never heard it. In return it knows the future. So:
 
 | Faculty | Horizon | Decides | Code today | Knobs |
 | --- | --- | --- | --- | --- |
-| **Curator** | station | genre, kit, scale, tempo, which patches fit together; assembles a kit part by part from the genre's brief | `artist/curator.ts`, `shuffle.ts`, `presets.ts`, `match.ts`, `fit.ts`, `traits.ts`, `descriptors.ts`, `variants.ts` | `seed`, preset, `kit`, `patch` |
+| **Curator** | station | genre, kit, scale, tempo, which patches fit together; assembles a kit part by part from the genre's brief; selects a station from start parameters (genre, mood, energy) by auditioning drafts | `artist/selection.ts`, `artist/curator.ts`, `shuffle.ts`, `presets.ts`, `match.ts`, `fit.ts`, `traits.ts`, `descriptors.ts`, `variants.ts` | `seed`, preset, `kit`, `patch` |
 | **Planner** | set, track | tracks of two arcs; key, tempo and patch swaps per track; the change budget | `artist/planner.ts` (`trackKey`, `phraseMove`; the tempo map in `score.ts`) | `plan`, `tempoDrift`, `swapRate` |
 | **Conductor** | arc | the arc plan: where breakdown and drops sit, which parts join in which order, key lift | `artist/conductor.ts` (`arcPlanOf`, `soundAt`) | `conduct` |
 | **Arranger** | section | section kinds, energy, build-up devices | `artist/arranger.ts` (`kind`, `arrangement`, `presentIn`); build-up sounds in `score.ts` | `arrange`, `sectionBars` |
@@ -65,7 +68,7 @@ The faculties live in `src/artist/`, one module per faculty, wired by
 station and asks it for every decision; the `Artist` interface in
 `src/artist/shared.ts` lists them. The Composer still lives in `score.ts`
 and the theory modules; the Curator works on params before the score
-exists (`artist/curator.ts`, called by `shuffle.ts`).
+exists (`artist/selection.ts` and `artist/curator.ts`, called by `shuffle.ts`).
 
 ### Units of the Machine
 
@@ -147,6 +150,8 @@ knobs, not a profile.)
 | **traits** | what a patch is, written by hand in `src/traits.ts`: lineage, era, character, texture, the genre families it suits, the jobs it can do |
 | **lineage** | the family of machines or instruments a patch comes from (analog box, chip, FM, tonewheel, acoustic, ...); the strongest glue in a kit |
 | **descriptors** | what a patch does, measured offline by the Ear: one note's attack, length, brightness (centroid), punch, noise and, for drums, pitch (`src/descriptors.ts`), and how it sits in each role (`src/fit.ts`: level, activity, low and high share) |
+| **start parameters** | what the Artist selects a station from: genre, mood (dark to bright) and energy (calm to driving); the rest follows from them (`artist/selection.ts`) |
+| **audition** | the Artist trying a draft before it keeps it: a composition read from the score, a kit rendered for one bar against the genre's own kit |
 | **brief** | what a genre wants its kit to feel like, derived from its reference kit (lineage, era, character, texture, family); the Curator assembles a kit from it |
 | **variant** | a drum patch with a small, named, deterministic offset on its sound knobs: short, long, soft, hard, or tuned to the key (`src/variants.ts`); written as the part's own knobs, measured by the Ear |
 | **pin** | an Operator's choice of one part's patch that the Curator keeps (planned) |

@@ -23,6 +23,7 @@ export { PATCHES, PATCH_NAMES, KITS, KIT_NAMES, SOUND_KNOBS, genPatch } from './
 export { CATALOGUE, CATEGORIES, PADS, TAGS, ROLE_CATEGORIES, patchesIn } from './library.ts';
 export { encodeParams, decodeParams } from './share.ts';
 export { shuffleParams, genreOf, GENRES } from './shuffle.ts';
+export { selectStation, select, startOf, type Start } from './artist/selection.ts';
 export { genreTree, styleOf, familyOf, shuffleFamily, BLURBS, type Family, type Style } from './genres.ts';
 export { newKit, nextSound, soundLabel, type Bias } from './artist/curator.ts';
 export { Clock } from './clock.ts';

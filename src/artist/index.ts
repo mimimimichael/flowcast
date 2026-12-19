@@ -7,9 +7,9 @@
 //   Conductor  the arc plan (breakdown and drops, layers, key, patch swaps)
 //   Arranger   section kinds, energy, build-ups, presence
 //   Performer  the drift field, mute jams, mutations, the foreground part
-// (The Curator, which picks the station, is shuffle.ts and match.ts; the
-// Composer, which writes the material, is still in score.ts, harmony.ts,
-// melody.ts and grooves.ts.)
+// (The Curator, which selects the station, is selection.ts, curator.ts and
+// match.ts; the Composer, which writes the material, is still in score.ts,
+// harmony.ts, melody.ts and grooves.ts.)
 //
 // Rule: every decision is a pure function of (seed, knobs, the index of a
 // grid line). Faculties may ask each other, top-down, through `artist`.

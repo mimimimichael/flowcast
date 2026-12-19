@@ -390,9 +390,9 @@
       <div class="controls">
         <div class="touchrow">
           <button id="play" class="touch"><span class="led"></span>play</button>
-          <button id="shuffle" class="touch" title="Roll a random station in any genre (a new link to share)"><span class="led"></span>shuffle</button>
-          <button id="shuffleStyle" class="touch" title="Roll a random station in the current style"><span class="led"></span>in style</button>
-          <button id="shuffleFamily" class="touch" title="Roll a random station in any style of the current genre family"><span class="led"></span>in family</button>
+          <button id="shuffle" class="touch" title="The Artist selects a new station in any genre, by the mood and energy you set (a new link to share)"><span class="led"></span>select</button>
+          <button id="shuffleStyle" class="touch" title="The Artist selects a new station in the current style"><span class="led"></span>in style</button>
+          <button id="shuffleFamily" class="touch" title="The Artist selects a new station in any style of the current genre family"><span class="led"></span>in family</button>
         </div>
         <label class="pick"><span class="lbl">kit</span><span class="dmsel"><canvas class="dm"></canvas><select id="kit" title="Kit: swaps the patches of every part set to patch 'kit'"></select></span></label>
       </div>
@@ -586,10 +586,12 @@ $('kit').onchange = () => {
   apply(true);
   renderControls();
 };
-// roll(style) keeps pins whose role still fits; roll(undefined, p) tunes to a rolled station p
+// roll(style) keeps pins whose role still fits; roll(undefined, p) tunes to a selected station p.
+// The Artist selects from the start parameters: the genre, and the mood and energy set under "start".
+const startNow = () => ({ mood: start.mood ?? undefined, energy: start.energy ?? undefined });
 const roll = (genre, rolled) => {
   const before = params;
-  params = rolled || shuffleParams(crypto.getRandomValues(new Uint32Array(1))[0], genre);
+  params = rolled || shuffleParams(crypto.getRandomValues(new Uint32Array(1))[0], genre, startNow());
   if (genre !== undefined) {
     // in genre, a pinned part keeps its sound when the new station has the same role there
     for (const i of pins) if (params.channels[i] && params.channels[i].role === before.channels[i].role) params.channels[i] = { ...before.channels[i] };
@@ -597,9 +599,16 @@ const roll = (genre, rolled) => {
   apply(true);
   renderControls();
 };
-$('shuffle').onclick = () => roll();
-$('shuffleStyle').onclick = () => roll(styleOf(params));
-$('shuffleFamily').onclick = () => roll(undefined, shuffleFamily(crypto.getRandomValues(new Uint32Array(1))[0], familyOf(params)));
+// The Artist auditions its drafts (a second or so): light the key while it listens.
+const selecting = (id, fn) => () => {
+  const b = $(id);
+  if (b.classList.contains('busy')) return;
+  b.classList.add('on', 'busy');
+  setTimeout(() => { try { fn(); } finally { b.classList.remove('on', 'busy'); } }, 30);
+};
+$('shuffle').onclick = selecting('shuffle', () => roll());
+$('shuffleStyle').onclick = selecting('shuffleStyle', () => roll(styleOf(params)));
+$('shuffleFamily').onclick = selecting('shuffleFamily', () => roll(undefined, shuffleFamily(crypto.getRandomValues(new Uint32Array(1))[0], familyOf(params), startNow())));
 
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); $('copy').textContent = 'Copied'; } catch { $('share').select(); }
@@ -1231,6 +1240,7 @@ function renderBand() {
 
 // The main view's station: four jobs. Every knob also stays in the expert panel.
 const OPS = [
+  ['start', [], 'What the Artist selects a new station from: the genre, a mood and an energy. Tempo, scale and the kit follow; "any" leaves it to the Artist.'],
   ['station', ['bpm', 'key', 'scale', 'swing'], 'Home values: the Artist moves key and tempo per track.'],
   ['kit', [], 'The Artist assembles the kit for the genre. Pinned parts keep their sound.'],
   ['artist', [], 'How much the Artist changes over time. The single knobs are in expert.'],
@@ -1260,6 +1270,9 @@ function knobHtml(k) {
 const pins = new Set();
 const bias = { era: 0, warmth: 0, grit: 0 };
 let kitSeed = 1;
+// The start parameters for select: null leaves the value to the Artist.
+const start = { mood: null, energy: null };
+const STARTS = [['mood', [['dark', -0.7], ['any', null], ['bright', 0.7]]], ['energy', [['calm', -0.7], ['any', null], ['driving', 0.7]]]];
 const CHARACTER = [['era', 'era', 'old', 'new'], ['warmth', 'warmth', 'dark', 'bright'], ['grit', 'grit', 'clean', 'dirty']];
 function renderOps() {
   const idx = n => GLOBAL_KNOBS.findIndex(d => d[0] === n);
@@ -1268,7 +1281,9 @@ function renderOps() {
     const sels = [], knobs = [];
     if (title === 'station') sels.push(`<label class="sel"><span class="kl">seed</span><input type="text" data-seed value="${params.seed.replace(/"/g, '&quot;')}" spellcheck="false" autocapitalize="off"></label>`);
     for (const n of names) { const [kind, html] = knobHtml(idx(n)); (kind === 'kn' ? knobs : sels).push(html); }
-    const extra = title === 'artist'
+    const extra = title === 'start'
+      ? STARTS.map(([k, opts]) => `<div class="sel"><span class="kl">${k}</span><div class="seg">${opts.map(([n, v]) => `<button data-start="${k}" data-v="${v}" class="${start[k] === v ? 'on' : ''}"><span class="led"></span>${n}</button>`).join('')}</div></div>`).join('')
+      : title === 'artist'
       ? `<div class="sel"><span class="kl">moves</span><div class="seg">${PROFILES.map(([n]) => `<button data-profile="${n}" class="${n === prof ? 'on' : ''}"><span class="led"></span>${n}</button>`).join('')}</div></div>`
       : title === 'kit'
         ? `<div class="kitrow"><button data-newkit>new kit</button><span class="hint2">${pins.size ? `${pins.size} pinned` : 'nothing pinned'}</span></div>` +
@@ -1288,6 +1303,12 @@ function renderOps() {
   root.querySelector('[data-newkit]').onclick = () => reKit(crypto.getRandomValues(new Uint32Array(1))[0]);
   root.querySelectorAll('[data-bias]').forEach(el => {
     el.onchange = () => { bias[el.dataset.bias] = +el.value; reKit(kitSeed); };
+  });
+  root.querySelectorAll('[data-start]').forEach(el => {
+    el.onclick = () => {
+      start[el.dataset.start] = el.dataset.v === 'null' ? null : +el.dataset.v;
+      renderOps();
+    };
   });
   root.querySelectorAll('[data-profile]').forEach(el => {
     el.onclick = () => {
