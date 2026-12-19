@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 import { select, selectStation, startOf, scaleFor, tempoFor, strayOf, COMPOSITIONS, CANDIDATES } from '../src/artist/selection.ts';
 import { PRESETS } from '../src/presets.ts';
 import { GENRES, genreOf } from '../src/brief.ts';
@@ -61,9 +62,10 @@ test('the Artist keeps the first draft that passes, or the closest', () => {
     const r = select(n * 7919);
     assert.ok(r.compositions.length >= 1 && r.compositions.length <= COMPOSITIONS);
     assert.ok(r.kits.length >= 2 && r.kits.length <= CANDIDATES + 1, 'the genre\'s kit, then the Curator\'s');
-    const kept = r.kits.find(k => resolveParams(k.params).channels.every((c, i) => c.patch === r.params.channels[i].patch && c.gain === r.params.channels[i].gain));
-    assert.ok(kept, 'the station is one of the drafts');
-    assert.equal(kept.stray, Math.min(...r.kits.map(k => k.stray)));
+    // the station is a draft with the least stray (two drafts may be the same kit)
+    const kept = r.kits.filter(k => isDeepStrictEqual(resolveParams(k.params), r.params));
+    assert.ok(kept.length, 'the station is one of the drafts');
+    assert.ok(kept.some(k => k.stray === Math.min(...r.kits.map(x => x.stray))));
     // drafting stops at the first kit that passes
     for (const k of r.kits.slice(1, -1)) assert.ok(k.stray > 0);
   }
