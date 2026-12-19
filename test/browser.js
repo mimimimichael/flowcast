@@ -26,6 +26,16 @@ const BROWSERS = (process.env.BROWSERS || 'chromium').split(',').map(s => s.trim
 const PORT = 8765;
 const N0 = 1_234_567_891 * 1000 + 12345;
 const FRAMES = 3 * SR;
+// Render every case this many times (to hunt flakes): REPEAT=20 npm run test:browser
+const REPEAT = Number(process.env.REPEAT || 1);
+// The worklet starts this many frames early and the pre-roll is cut off.
+// WebKit sometimes skips process() for an AudioWorkletNode's first render
+// quantum in an OfflineAudioContext (about 1 render in 200: the processor
+// exists, but its first call comes at frame 128), so the first 128 samples
+// came out silent while everything after them was bit-exact. That is the
+// browser, not the engine: samples are addressed by song position, so the
+// window after the pre-roll is exact either way.
+const PREROLL = 1024;
 
 const server = spawn(process.execPath, ['scripts/serve.js', String(PORT)], { stdio: 'pipe' });
 await new Promise(r => server.stdout.once('data', r));
@@ -61,58 +71,80 @@ async function checkBrowser(engine, browser) {
   page.on('console', m => console.log('[page]', m.text()));
   await page.goto(`http://localhost:${PORT}/test/blank.html`);
 
-  const hashInPage = `async (L, R) => {
+  // Every render comes back as raw bytes (base64, so every bit survives) and
+  // is hashed and compared here, so a mismatch reports the render that failed,
+  // not a fresh one.
+  const bytesInPage = `(L, R) => {
     const buf = new Uint8Array(L.byteLength * 2);
     buf.set(new Uint8Array(L.buffer, L.byteOffset, L.byteLength), 0);
     buf.set(new Uint8Array(R.buffer, R.byteOffset, R.byteLength), L.byteLength);
-    const d = await crypto.subtle.digest('SHA-256', buf);
-    return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
+    let s = '';
+    for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+    return btoa(s);
   }`;
+  const decode = b64 => {
+    const b = Buffer.from(b64, 'base64');
+    const all = new Float32Array(b.buffer, b.byteOffset, b.byteLength / 4);
+    return { L: all.slice(0, FRAMES), R: all.slice(FRAMES) };
+  };
 
-  const mainThread = params => page.evaluate(async ({ N0, FRAMES, hashInPage, params }) => {
+  const mainThread = async params => decode(await page.evaluate(async ({ N0, FRAMES, bytesInPage, params }) => {
     const { Engine } = await import('/src/flowcast.ts');
     const e = new Engine(params);
     const L = new Float32Array(FRAMES), R = new Float32Array(FRAMES);
     for (let i = 0; i < FRAMES; i += 128) e.render(L.subarray(i, i + 128), R.subarray(i, i + 128), N0 + i, 128);
-    // biome-ignore lint/security/noGlobalEval: the hash helper is shipped into the page as source text
-    return (0, eval)(hashInPage)(L, R);
-  }, { N0, FRAMES, hashInPage, params });
+    // biome-ignore lint/security/noGlobalEval: the helper is shipped into the page as source text
+    return (0, eval)(bytesInPage)(L, R);
+  }, { N0, FRAMES, bytesInPage, params }));
 
-  const viaWorklet = (moduleUrl, params, raw = false) => page.evaluate(async ({ N0, FRAMES, hashInPage, moduleUrl, params, raw }) => {
-    const ctx = new OfflineAudioContext(2, FRAMES, 48000);
-    await ctx.audioWorklet.addModule(moduleUrl);
-    const node = new AudioWorkletNode(ctx, 'flowcast', {
-      numberOfInputs: 0,
-      outputChannelCount: [2],
-      processorOptions: { params, frameOffset: N0, fingerprint: false },
-    });
-    node.connect(ctx.destination);
-    let error = null;
-    node.onprocessorerror = e => { error = String(e && (e.message || e.type)); };
-    const buf = await ctx.startRendering();
-    if (raw) return { L: Array.from(buf.getChannelData(0)), R: Array.from(buf.getChannelData(1)), error };
-    // biome-ignore lint/security/noGlobalEval: the hash helper is shipped into the page as source text
-    return (0, eval)(hashInPage)(buf.getChannelData(0), buf.getChannelData(1));
-  }, { N0, FRAMES, hashInPage, moduleUrl, params, raw });
+  const viaWorklet = async (moduleUrl, params) => {
+    const r = await page.evaluate(async ({ N0, FRAMES, PREROLL, bytesInPage, moduleUrl, params }) => {
+      const ctx = new OfflineAudioContext(2, PREROLL + FRAMES, 48000);
+      await ctx.audioWorklet.addModule(moduleUrl);
+      const node = new AudioWorkletNode(ctx, 'flowcast', {
+        numberOfInputs: 0,
+        outputChannelCount: [2],
+        processorOptions: { params, frameOffset: N0 - PREROLL, fingerprint: false },
+      });
+      node.connect(ctx.destination);
+      let error = null;
+      node.onprocessorerror = e => { error = String(e && (e.message || e.type)); };
+      const buf = await ctx.startRendering();
+      // biome-ignore lint/security/noGlobalEval: the helper is shipped into the page as source text
+      return { bytes: (0, eval)(bytesInPage)(buf.getChannelData(0).subarray(PREROLL), buf.getChannelData(1).subarray(PREROLL)), error };
+    }, { N0, FRAMES, PREROLL, bytesInPage, moduleUrl, params });
+    return { ...decode(r.bytes), error: r.error };
+  };
+
+  // Where a render starts to differ from the reference, and how: a crash
+  // (processor error, silence), a late start, or different samples.
+  const describe = (got, ref) => {
+    const at = Math.min(...[firstDiff(got.L, ref.L), firstDiff(got.R, ref.R)].filter(i => i >= 0));
+    let last = -1, count = 0;
+    for (let i = 0; i < FRAMES; i++) {
+      if (!Object.is(got.L[i], ref.L[i]) || !Object.is(got.R[i], ref.R[i])) { last = i; count++; }
+    }
+    const silent = (a, from, to) => a.subarray(from, to).every(x => x === 0);
+    const tail = silent(got.L, at) && silent(got.R, at);
+    const head = silent(got.L, at, last + 1) && silent(got.R, at, last + 1);
+    return `first difference at sample ${at} (${(at / SR).toFixed(3)} s, block ${Math.floor(at / 128)}): got ${got.L[at]} want ${ref.L[at]}; ` +
+      `${count} samples differ, the last at ${last} (block ${Math.floor(last / 128)})` +
+      `${tail ? ', silent from there' : head ? ', silent where it differs' : ''}${got.error ? `, processor error: ${got.error}` : ''}`;
+  };
 
   console.log(`== ${engine} ${browser.version()}`);
-  for (const { name, params, ref, want } of cases) {
-    console.log(`${name}\n  node                      ${want}`);
-    const results = [[`${engine} main thread`, await mainThread(params)], [`${engine} worklet (src)`, await viaWorklet('/src/worklet.ts', params)]];
-    if (dist) results.push([`${engine} worklet (dist)`, await viaWorklet('/dist/flowcast-worklet.js', params)]);
-    for (const [label, got] of results) {
-      const ok = got === want;
-      failed ||= !ok;
-      console.log(`  ${label.padEnd(25)} ${got} ${ok ? 'OK' : 'MISMATCH'}`);
-      if (!ok && label.includes('worklet')) {
-        // where it starts to differ, and how: a crash (processor error, silence) or a different note
-        const url = label.includes('dist') ? '/dist/flowcast-worklet.js' : '/src/worklet.ts';
-        const r = await viaWorklet(url, params, true);
-        const L = new Float32Array(r.L), R = new Float32Array(r.R);
-        const at = Math.min(...[firstDiff(L, ref.L), firstDiff(R, ref.R)].filter(i => i >= 0));
-        const silent = L.subarray(at).every(x => x === 0) && R.subarray(at).every(x => x === 0);
-        console.log(`    first difference at sample ${at} (${(at / SR).toFixed(3)} s): got ${L[at]} want ${ref.L[at]}` +
-          `${silent ? ', silent from there' : ''}${r.error ? `, processor error: ${r.error}` : ''}; again: ${sha256(L, R) === got ? 'same' : 'different'}`);
+  for (let round = 1; round <= REPEAT; round++) {
+    if (REPEAT > 1) console.log(`-- round ${round} of ${REPEAT}`);
+    for (const { name, params, ref, want } of cases) {
+      console.log(`${name}\n  node                      ${want}`);
+      const results = [[`${engine} main thread`, await mainThread(params)], [`${engine} worklet (src)`, await viaWorklet('/src/worklet.ts', params)]];
+      if (dist) results.push([`${engine} worklet (dist)`, await viaWorklet('/dist/flowcast-worklet.js', params)]);
+      for (const [label, got] of results) {
+        const hash = sha256(got.L, got.R);
+        const ok = hash === want;
+        failed ||= !ok;
+        console.log(`  ${label.padEnd(25)} ${hash} ${ok ? 'OK' : 'MISMATCH'}`);
+        if (!ok) console.log(`    ${describe(got, ref)}`);
       }
     }
   }
