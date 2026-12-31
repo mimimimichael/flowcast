@@ -216,7 +216,7 @@ const HARMONY: Record<string, string> = {
   'nu jazz': 'jazz', 'gospel house': 'pop', 'funk': 'funk', 'organic house': 'deep', 'tropical house': 'pop',
   'cinematic': 'dark', 'chillhop': 'jazz', 'folktronica': 'modal', 'sacred ambient': 'ambient',
   'afro house': 'deep', 'progressive house': 'melodic', 'melodic house': 'melodic', 'electro house': 'house',
-  'jackin house': 'house', 'lo-fi house': 'jazz', 'micro house': 'deep',
+  'jackin house': 'house', 'lo-fi house': 'jazz', 'micro house': 'deep', 'uplifting house': 'house',
 };
 
 // Groove style per genre (see src/grooves.ts).
@@ -231,7 +231,7 @@ const BEAT: Record<string, string> = {
   'nu jazz': 'breaks', 'gospel house': 'house', 'funk': 'disco', 'organic house': 'house', 'tropical house': 'house',
   'cinematic': 'off', 'chillhop': 'hiphop', 'folktronica': 'breaks', 'sacred ambient': 'off',
   'afro house': 'afro', 'progressive house': 'house', 'melodic house': 'house', 'electro house': 'house',
-  'jackin house': 'house', 'lo-fi house': 'house', 'micro house': 'techno',
+  'jackin house': 'house', 'lo-fi house': 'house', 'micro house': 'techno', 'uplifting house': 'house',
 };
 
 const genre = (name: string, family: string, kit: string, bpmRange: [number, number], scales: string[], style: ParamsInput, channels: ChannelInput[]): Preset => ({
@@ -506,4 +506,13 @@ PRESETS.push(
       perc({ patch: 'blip', rhythm: 'euclid', pulses: 5, steps: 16, presence: 0.7, level: 0.1 }),
       bass({ patch: 'kit', pulses: 3, steps: 16, rotate: 2, gate: 0.5, leap: 0.3 }),
       stab({ patch: 'dub chord', pulses: 2, steps: 16, rotate: 3, gate: 1, level: 0.09, echo: 3, echoSteps: 3, echoFeedback: 0.5 })]),
+  // Piano house in a major key, mixed in the hall: the first genre built
+  // against targets for a produced record (see docs/ENGINE.md, "The hall").
+  genre('uplifting house', 'house', 'punch box', [122, 126], ['major'],
+    { key: 9, swing: 0.06, patternBars: 2, form: 'AABA', sectionBars: 16, evolve: 2, variation: 0.06, chordBars: 1, duck: 0.6, space: 0.6, hall: 0.65 },
+    [kick({ patch: 'punch kick' }), clap({ patch: 'big clap', level: 0.1 }), hat({ patch: 'shaker', density: 0.3, level: 0.14 }), ohat({ level: 0.16 }),
+      bass({ patch: 'organ bass', octave: 1, gate: 1, leap: 0.2, glide: 0 }),
+      stab({ patch: 'grand piano', rhythm: 'syncopated', gate: 2, level: 0.16, presence: 0.9, pan: 0.36 }),
+      lead({ patch: 'pluck', octave: 4, gate: 1, presence: 0.6, level: 0.3, pan: 0.6, echo: 3, echoSteps: 3, echoFeedback: 0.45 }),
+      pad({ patch: 'string ensemble', level: 0.07, presence: 0.9 })]),
 );

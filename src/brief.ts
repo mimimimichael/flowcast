@@ -97,6 +97,12 @@ export function belongs(brief: KitBrief, t: Traits, role: string): boolean {
 
 /** Indices of the genre presets. */
 export const GENRES = PRESETS.map((p, i) => (p.family ? i : -1)).filter(i => i >= 0);
+/**
+ * The genres a shuffle without a genre draws from: the 48 it had when it
+ * was frozen, so a shuffle number keeps its station when a genre is added.
+ * Later genres are picked by name.
+ */
+export const SHUFFLE_GENRES = GENRES.slice(0, 48);
 
 /** The genre a station most likely comes from (index into PRESETS). */
 export function genreOf(params: ParamsInput): number {

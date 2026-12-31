@@ -168,6 +168,9 @@ export const GLOBAL_KNOBS = [
   // appended in format 18: density (parts layered from more than one sound,
   // pads spread over two octaves)
   ['dense', BOOL, true],
+  // appended in format 19: the hall, a long reverb in place of the small
+  // one (0 = the small reverb, as before)
+  ['hall', 0, 1, 100, 0],
 ] as const satisfies readonly KnobDef[];
 
 export const CHANNEL_KNOBS = [

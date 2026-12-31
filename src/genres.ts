@@ -67,6 +67,7 @@ export const BLURBS: Record<string, string> = {
   'jackin house': 'swung, bouncy, organ stabs',
   'lo-fi house': 'dusty keys, warm tape, four to the floor',
   'micro house': 'tiny clicks, swing and space',
+  'uplifting house': 'piano chords, major key, hands in the air',
 };
 
 /** A style in the tree. `index` is its PRESETS index: load it with resolveParams(PRESETS[index]). */

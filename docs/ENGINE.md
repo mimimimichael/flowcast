@@ -100,6 +100,26 @@ tail (RT60 about 0.8 s) is 50 dB down by the time an instance is at full
 weight, so the restarts are inaudible. Tuning in rebuilds at that earlier
 grid line and renders forward silently, at most two segments.
 
+### The hall
+
+The small reverb's grid caps its tail at a small room's. With `hall` above
+0, `src/hall.ts` takes the sends instead: the same two crossfaded
+instances, restarted on a grid of 131072 samples (2.73 s), around a
+feedback delay network (pre-delay of 30 ms, two allpass diffusers, eight
+delay lines mixed by a Householder matrix, damped in the loop, RT60 about
+2 s, the wet signal high-passed at 260 Hz and decorrelated between the
+sides). A note that sounds just before a grid line is held only by the
+instance that fades out over the next segment, so its tail is shortened by
+that fade, never cut. The output is still a pure function of the song
+position; tuning in mixes up to two segments (5.5 s) silently, about twice
+the work of the small reverb's rebuild with the master bus.
+
+`uplifting house` is the first genre mixed in the hall. Its levels were set
+against rough targets for a produced house record, measured on its drop:
+the wet signal 12 to 18 dB under the mix (the other genres: 32 dB), no gap
+between hits deeper than 20 dB, chords within 8 dB and the hook within 13 dB
+of the kick (RMS, solo renders).
+
 ### The Artist
 
 Every decision about what plays when is made by the Artist (`src/artist/`):

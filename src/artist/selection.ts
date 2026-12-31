@@ -35,7 +35,7 @@
 import { rand, randInt } from '../prng.ts';
 import { PRESETS, type Genre } from '../presets.ts';
 import { resolveParams, type Params } from '../schema.ts';
-import { GENRES } from '../brief.ts';
+import { GENRES, SHUFFLE_GENRES } from '../brief.ts';
 import { assembleKit } from './curator.ts';
 import { compileScore } from '../score.ts';
 import { Engine } from '../engine.ts';
@@ -71,7 +71,7 @@ const middling = (n: number, a: number) => rand(n, a, 0) + rand(n, a, 1) - 1;
 /** The start parameters with every gap filled from seed `n`. */
 export function startOf(n: number, start: Start = {}): Required<Start> {
   n >>>= 0;
-  const genre = start.genre !== undefined && GENRES.includes(start.genre) ? start.genre : GENRES[randInt(n, GENRES.length, 0x5e1)];
+  const genre = start.genre !== undefined && GENRES.includes(start.genre) ? start.genre : SHUFFLE_GENRES[randInt(n, SHUFFLE_GENRES.length, 0x5e1)];
   return {
     genre,
     mood: start.mood !== undefined ? clamp1(start.mood) : middling(n, 0x5e2),

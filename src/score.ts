@@ -1349,6 +1349,7 @@ export function compileScore(params: ParamsInput) {
     duck: p.duck,
     duckLen,
     reverb: studio && p.space > 0,
+    hall: studio && p.space > 0 ? p.hall : 0, // the long reverb's level (0 = the small reverb)
     spaces: fx, // the reverb's drum room and pre-delay
     bus: polish,
     gain: p.master * (studio ? STUDIO_GAIN : 1),
