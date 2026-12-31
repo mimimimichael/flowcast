@@ -60,7 +60,7 @@ a late joiner never heard it. In return it knows the future. So:
 | **Conductor** | arc | the arc plan: where breakdown and drops sit, which parts join in which order, key lift | `artist/conductor.ts` (`arcPlanOf`, `soundAt`) | `conduct` |
 | **Arranger** | section | section kinds, energy, build-up devices | `artist/arranger.ts` (`kind`, `arrangement`, `presentIn`); build-up sounds in `score.ts` | `arrange`, `sectionBars` |
 | **Composer** | theme | progression, chord scales, voicings, melody, cells and hook, grooves | `harmony.ts`, `melody.ts`, `grooves.ts`, `score.ts` | `composer`, `harmony`, `groove`, `motif`, `feel`, `evolve`, `form`, `patternBars` |
-| **Performer** | phrase, bar | turnarounds, mute jams, mutations, the foreground part, wandering macros | `artist/performer.ts` (`wander`, `macrosAt`, `jamMuted`, `shiftOf`, `thinned`, `foreground`) | `drift`, `driftRate`, `phrase`, `variation` |
+| **Performer** | phrase, bar | turnarounds, mute jams, mutations, the foreground part, wandering macros, filter rides and delay throws | `artist/performer.ts` (`wander`, `macrosAt`, `rideAt`, `thrown`, `jamMuted`, `shiftOf`, `thinned`, `foreground`) | `drift`, `driftRate`, `phrase`, `variation` |
 | **Ear** (offline) | corpus | how produced and how balanced the stream is, what every patch does; never runs in the stream | `scripts/critic.js`, `scripts/fit.js`, `scripts/ear.js` | none |
 
 The faculties live in `src/artist/`, one module per faculty, wired by
@@ -128,6 +128,8 @@ knobs, not a profile.)
 | **feel** | accents, ghost notes and micro-timing (the `feel` knob) |
 | **turnaround** | the varied 4th and 8th bar of a phrase |
 | **riser**, **roll** | build-up devices |
+| **ride** | a planned move of one part's filter over a phrase or a breakdown |
+| **throw** | the last backbeat of a phrase sent into the delay and the reverb |
 
 ### The band
 

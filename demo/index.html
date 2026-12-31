@@ -238,6 +238,7 @@
   .legend i { display: inline-block; width: 14px; height: 8px; margin-right: 6px; vertical-align: -1px; border-radius: 1px; }
   .lg-clip { background: rgba(105,245,220,.22); box-shadow: inset 0 0 0 1px rgba(105,245,220,.6); }
   .lg-level { height: 0 !important; border-top: 2px solid #ffb45c; }
+  .lg-ride { height: 0 !important; border-top: 2px solid #d9fff8; }
   .lg-swap { width: 2px !important; background: #d9fff8; }
   .lg-build { background: rgba(255,180,92,.4); }
   .zoom { margin-left: auto; display: flex; gap: 6px; }
@@ -276,7 +277,7 @@
   .slotwrap { position: relative; display: block; min-width: 0; }
   .slotwrap .rng { position: absolute; top: 13px; height: 4px; border-radius: 2px; pointer-events: none; background: rgba(105,245,220,.24); box-shadow: 0 0 6px rgba(105,245,220,.25); }
   .slotwrap .live { position: absolute; top: 13px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; pointer-events: none; background: #d9fff8;
-    box-shadow: 0 0 3px 1px rgba(105,245,220,.95), 0 0 9px rgba(105,245,220,.6); transition: left .4s linear; }
+    box-shadow: 0 0 3px 1px rgba(105,245,220,.95), 0 0 9px rgba(105,245,220,.6); transition: left 1.8s linear; }
   .slotwrap .live.rest { background: #2f5a54; box-shadow: none; }
   .slotwrap::before { content: ""; position: absolute; left: 0; right: 0; top: 12.5px; height: 5px; border-radius: 3px; background: #1d1f21;
     box-shadow: inset 0 1px 2px rgba(0,0,0,.9), 0 1px 0 rgba(255,255,255,.8), 0 -1px 0 rgba(0,0,0,.12); }
@@ -404,7 +405,7 @@
     <div class="arrhead">
       <div class="lbl">the artist's plan <b>· already decided, the same for every listener</b></div>
       <div class="legend">
-        <span><i class="lg-clip"></i>plays</span><span><i class="lg-level"></i>level</span><span><i class="lg-swap"></i>new sound</span><span><i class="lg-build"></i>build-up</span>
+        <span><i class="lg-clip"></i>plays</span><span><i class="lg-level"></i>level</span><span><i class="lg-ride"></i>filter ride</span><span><i class="lg-swap"></i>new sound</span><span><i class="lg-build"></i>build-up</span>
       </div>
       <div class="zoom">
         <button class="touch" data-zoom="phrase"><span class="led"></span>phrase</button>
@@ -723,6 +724,7 @@ let lastBar = null;
 // Read from the score's decisions (pure functions of the grid), so the
 // readout looks ahead without listening to anything.
 const KINDS = ['groove', 'breakdown', 'drop'];
+const RIDE_TEXT = { open: 'opens the filter and brings it back', reveal: 'closes the filter and lets it open again', rise: 'opens the filter towards the drop' };
 const phaseOf = ctx => ctx.q >= 0 ? 'build' : KINDS[ctx.kind];
 const bpmAt = step => Math.round(SR * 15 / score.spsAt(step));
 const keyAt = ctx => `${KEYS[((score.params.key + ctx.shift) % 12 + 12) % 12]} ${score.params.scale}`;
@@ -864,6 +866,15 @@ function drawPlan(step) {
       g.strokeStyle = AMBER(0.95); g.lineWidth = 1.3; g.beginPath();
       c.level.forEach(([b, v], i) => { const xx = Math.min(Math.max(X(b), x0), x1); i ? g.lineTo(xx, ay(v)) : g.moveTo(xx, ay(v)); });
       g.stroke();
+      // filter rides: the hand on the Tone, home in the middle of the lane
+      const ry = v => ct + ch * (0.5 - 0.42 * v);
+      g.strokeStyle = 'rgba(217,255,248,.9)'; g.lineWidth = 1.3;
+      for (const r of pt.rides) {
+        if (r.to <= c.from || r.from >= c.to) continue;
+        g.beginPath();
+        r.sweep.forEach(([b, v], i) => { const xx = Math.min(Math.max(X(b), x0), x1); i ? g.lineTo(xx, ry(v)) : g.moveTo(xx, ry(v)); });
+        g.stroke();
+      }
       if (x1 - x0 > 70 && !over) {
         const prevClip = clips[ci - 1];
         if (!prevClip || prevClip.patch !== c.patch) { g.font = mono(8.5); g.fillStyle = TEAL(0.6); g.fillText(c.patch.toUpperCase(), x0 + 4, ct + ch - 6); }
@@ -927,6 +938,8 @@ function hitPlan(x, y) {
   if (sw) return [`${sw.faculty.toLowerCase()} · new sound`, sw.why.replace(/^\w+ · /, '')];
   const cl = pt.clips.filter(c => c.from <= bar && bar < c.to);
   if (!cl.length) return [`${name} · sits out`, 'the arc plan or a mute jam leaves it out here'];
+  const ride = pt.rides.find(r => r.from <= bar && bar < r.to);
+  if (ride) return [`performer · ${ride.to - ride.from} bars`, `${name}: the Artist ${RIDE_TEXT[ride.kind]} (the white line)`];
   return [`${name} · ${cl.map(c => c.patch).join(' into ')}`, `plays ${cl[0].to - cl[0].from} bars${cl.length > 1 ? ', crossfading' : ''}; the amber line is its level as the Artist rides it`];
 }
 function showTip(x, y) {
@@ -1189,14 +1202,16 @@ function updateHands(step) {
     };
     const lr = 2 ** (0.35 * d);
     set('level', Math.min(1, c.level * m.level), 0, 1, c.level / lr, Math.min(1, c.level * lr));
-    set('bright', m.bright, -1, 1, c.bright - 0.5 * d, c.bright + 0.5 * d);
+    set('bright', m.bright, -1, 1, Math.min(m.bright, c.bright - 0.5 * d), Math.max(m.bright, c.bright + 0.5 * d));
     // one line of state from the plan
     let text = '';
     if (!c.on) text = 'off (expert)';
     else if (playing) {
       text = sec && sec.foreground === i ? '<b>leads</b> this section' : 'plays';
       const sw = pt.swaps.find(x => x.bar > bar);
-      if (sw) text += ` · new sound in <b>${sw.bar - bar} bars</b>`;
+      const ride = pt.rides.find(r => r.from <= bar && bar < r.to);
+      if (ride) text = `<b>Artist</b> ${RIDE_TEXT[ride.kind]}`;
+      else if (sw) text += ` · new sound in <b>${sw.bar - bar} bars</b>`;
     } else {
       const next = pt && pt.clips.find(cl => cl.from > bar);
       text = next ? `sits out · back in <b>${next.from - bar} bars</b>` : 'sits out';
