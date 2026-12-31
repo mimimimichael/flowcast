@@ -211,6 +211,7 @@ Up to 8 parts, stored in `params.channels`. Defaults below are for a part the pr
 | `grit` | 0..1 | 0 | macro **Grit**: adds drive into the soft clipper |
 | `wet` | 0..1 | 0 | macro **Space**: more reverb send for this part (studio mix, scaled by `space`) |
 | `layer` | auto, off, octave, or a patch name | auto | a second sound under the part: `auto` follows `dense`, `octave` doubles the part an octave up, a patch name plays that patch along from the same notes; the part keeps its level |
+| `figure` | off, or a figure name | off | a written line the part plays as written, in place of a generated one (chords and bass; see `src/figures.ts` and ENGINE.md, *Figures*): `piano house`, `piano house bass`, `offbeat bass` |
 
 ### Pitch
 

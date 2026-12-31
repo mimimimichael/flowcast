@@ -9,6 +9,7 @@
 // object and its shareable string (src/share.ts) render bit-identically, and
 // it means every knob has a finite number of positions with a fixed effect.
 
+import { FIGURE_NAMES } from './figures.ts';
 import { WAVE_NAMES, FILTER_NAMES } from './constants.ts';
 import { PRESETS } from './presets.ts';
 import { PATCHES, PATCH_NAMES, KIT_NAMES, SOUND_KNOBS, kitPatch, genPatch } from './patches.ts';
@@ -111,6 +112,7 @@ export const RHYTHMS: Record<string, string | null> = {
 export const ROLES = ['kick', 'snare', 'hat', 'bass', 'lead', 'arp', 'pad', 'clap', 'ohat', 'perc'];
 export const PATCH_CHOICES = ['custom', 'kit', 'gen', ...PATCH_NAMES];
 export const LAYER_CHOICES = ['auto', 'off', 'octave', ...PATCH_NAMES];
+export const FIGURE_CHOICES = ['off', ...FIGURE_NAMES];
 const BOOL = [false, true] as const;
 
 export const GLOBAL_KNOBS = [
@@ -255,6 +257,9 @@ export const CHANNEL_KNOBS = [
   // the role (with `dense`), off, octave (the part an octave up), or a patch
   // played along at a matched level
   ['layer', LAYER_CHOICES, 'auto'],
+  // appended in format 19: a written line the part plays as written, in
+  // place of a generated one (src/figures.ts)
+  ['figure', FIGURE_CHOICES, 'off'],
 ] as const satisfies readonly KnobDef[];
 
 export const MAX_CHANNELS = 8;

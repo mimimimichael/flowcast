@@ -60,3 +60,32 @@ test('switching the hall on rebuilds, so the engine matches a fresh one', () => 
   const ref = render(wet, n0 + 1024, 1024);
   assert.deepEqual(L, ref.L);
 });
+
+test('a figure is played as written, in one register, in every section', async () => {
+  const { compileScore } = await import('../src/score.ts');
+  const { FIGURES } = await import('../src/figures.ts');
+  const p = station();
+  const sc = compileScore(p);
+  const piano = p.channels.findIndex(c => c.figure === 'piano house');
+  const bass = p.channels.findIndex(c => c.figure === 'piano house bass');
+  assert.ok(piano >= 0 && bass >= 0);
+  const bars = sc.arcLen * p.sectionBars;
+  let lo = 127, hi = 0, played = 0, bassLo = 127, bassHi = 0;
+  for (let bar = 2 * bars; bar < 4 * bars; bar++) {
+    const want = FIGURES['piano house'][bar % 2];
+    for (let i = 0; i < 16; i++) {
+      const cells = sc.cells(bar * 16 + i);
+      const cell = cells[piano];
+      if (cell !== 'off') {
+        played++;
+        assert.equal(!!cell, want[i] === 'x' || want[i] === 'X', `piano, bar ${bar}, row ${i}`);
+        if (cell) for (const n of cell) { lo = Math.min(lo, n.midi); hi = Math.max(hi, n.midi); }
+      }
+      const b = cells[bass];
+      if (b && b !== 'off') for (const n of b) { bassLo = Math.min(bassLo, n.midi); bassHi = Math.max(bassHi, n.midi); }
+    }
+  }
+  assert.ok(played > 16 * bars, 'the piano plays most of the time');
+  assert.ok(lo >= 48 && hi <= 79, `piano between C3 and G5, got ${lo}..${hi}`);
+  assert.ok(bassLo >= 24 && bassHi <= 48, `bass between C1 and C3, got ${bassLo}..${bassHi}`);
+});

@@ -117,8 +117,26 @@ the work of the small reverb's rebuild with the master bus.
 `uplifting house` is the first genre mixed in the hall. Its levels were set
 against rough targets for a produced house record, measured on its drop:
 the wet signal 12 to 18 dB under the mix (the other genres: 32 dB), no gap
-between hits deeper than 20 dB, chords within 8 dB and the hook within 13 dB
-of the kick (RMS, solo renders).
+between hits deeper than 20 dB, the chords within 8 dB of the kick (RMS,
+solo renders).
+
+### Figures
+
+A generated line is a rhythm and a contour drawn by hash. It knows neither
+the instrument that plays it nor its register: three independent draws
+(patch, octave, line) made a part, and nothing checked them together. A
+part with a `figure` (`src/figures.ts`) plays a written line instead, taken
+from how the style is documented to be played: no motif cells, no answers
+moved up or down, no turnarounds, no variation rows. A chord figure plays
+the voice-led chord in close position at the part's octave without
+inversion moves, so it never leaves its register; a bass figure uses the
+groove library's notation. Chords and key still come from the harmony, and
+the arrangement still decides when the part plays.
+
+`uplifting house` plays two: `piano house` (Chicago spread chords: eight
+16th-note stabs over two bars pushed off the beat, triads around middle C)
+and `piano house bass` (the root under every stab, an octave and more
+below). It has no lead part: the piano figure is the hook.
 
 ### The Artist
 

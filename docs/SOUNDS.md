@@ -655,4 +655,4 @@ noise) and, for drums, the MIDI note they sound at.
 | 51 | jackin house | house | boom box | 122-127 | minor, dorian | `EzMABw` |
 | 52 | lo-fi house | house | lofi tape | 118-124 | dorian, minor | `EzQABw` |
 | 53 | micro house | house | fm digital | 120-126 | dorian, minor | `EzUABg` |
-| 54 | uplifting house | house | punch box | 122-126 | major | `EzYACA` |
+| 54 | uplifting house | house | punch box | 122-126 | major | `EzYABw` |

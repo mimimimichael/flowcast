@@ -37,6 +37,7 @@ import { paletteFor, chordScale, themeScale, voiceLead, parseChord, type Progres
 import type { VoiceSpec } from './voice.ts';
 import { MELODY_RHYTHMS, MELODY_CONTOURS, rhythmCell } from './melody.ts';
 import { GROOVES, grooveLine, BASS_STEP } from './grooves.ts';
+import { FIGURES } from './figures.ts';
 import { createArtist, GROOVE, BREAK, DROP, GAP, FORE, SWAP_ROLES, PHRASE_BARS, TRACK_ARCS, CACHE_LIMIT, floorDiv, mod } from './artist/index.ts';
 
 export { SCALES, PROGRESSIONS, FORMS, ARPS, ROLES, RHYTHMS, DEFAULT_PARAMS, resolveParams } from './schema.ts';
@@ -866,7 +867,30 @@ export function compileScore(params: ParamsInput) {
     return out;
   }
 
+  // A written figure (`figure`), bar by bar: chords as voices of the
+  // voice-led chord without any inversion move, a bass as chord members.
+  function figureRows(c: Chan): Rows {
+    const bars = FIGURES[c.figure];
+    const rows: Rows = new Array(patRows).fill(null);
+    for (let r = 0; r < patRows; r++) {
+      const line = bars[floorDiv(r, STEPS_PER_BAR) % bars.length];
+      const g = line[r % STEPS_PER_BAR];
+      if (g === '.' || g === '-') continue;
+      let len = 1;
+      while (len < STEPS_PER_BAR - (r % STEPS_PER_BAR) && line[(r % STEPS_PER_BAR) + len] === '-') len++;
+      if (c.role === 'bass') rows[r] = [{ d: g === '8' ? L : BASS_STEP[g] ?? 0, v: r % STEPS_PER_BAR === 0 ? 1 : 0.85, len: len > 1 ? len : c.gate }];
+      else rows[r] = [0, 1, 2, 3].map(vx => ({ d: 0, vx, sh: 0, v: g === 'X' ? 1 : 0.8, len: len * c.gate }));
+    }
+    return rows;
+  }
+
   function pattern(c: Chan, ctx: Ctx) {
+    if (FIGURES[c.figure] && (c.role === 'bass' || c.role === 'pad')) {
+      const fk = `${c.index}:figure`;
+      let rows = cache.get(fk);
+      if (!rows) cache.set(fk, rows = link(c, figureRows(c), 0));
+      return rows;
+    }
     // the hook's arc: a breakdown quotes pattern A, a drop plays it in full
     const hooked = A > 0 && p.motif > 0 && hasMotif(c) && c.role !== 'bass' && ctx.kind !== GROOVE;
     const quote = hooked && ctx.kind === BREAK;

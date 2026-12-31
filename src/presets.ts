@@ -507,12 +507,13 @@ PRESETS.push(
       bass({ patch: 'kit', pulses: 3, steps: 16, rotate: 2, gate: 0.5, leap: 0.3 }),
       stab({ patch: 'dub chord', pulses: 2, steps: 16, rotate: 3, gate: 1, level: 0.09, echo: 3, echoSteps: 3, echoFeedback: 0.5 })]),
   // Piano house in a major key, mixed in the hall: the first genre built
-  // against targets for a produced record (see docs/ENGINE.md, "The hall").
+  // from written figures (src/figures.ts) and against targets for a
+  // produced record (see docs/ENGINE.md, "The hall" and "Figures"). No
+  // lead: the piano figure is the hook.
   genre('uplifting house', 'house', 'punch box', [122, 126], ['major'],
     { key: 9, swing: 0.06, patternBars: 2, form: 'AABA', sectionBars: 16, evolve: 2, variation: 0.06, chordBars: 1, duck: 0.6, space: 0.6, hall: 0.65 },
     [kick({ patch: 'punch kick' }), clap({ patch: 'big clap', level: 0.1 }), hat({ patch: 'shaker', density: 0.3, level: 0.14 }), ohat({ level: 0.16 }),
-      bass({ patch: 'organ bass', octave: 1, gate: 1, leap: 0.2, glide: 0 }),
-      stab({ patch: 'grand piano', rhythm: 'syncopated', gate: 2, level: 0.16, presence: 0.9, pan: 0.36 }),
-      lead({ patch: 'pluck', octave: 4, gate: 1, presence: 0.6, level: 0.3, pan: 0.6, echo: 3, echoSteps: 3, echoFeedback: 0.45 }),
+      bass({ patch: 'organ bass', figure: 'piano house bass', octave: 1, gate: 1, glide: 0 }),
+      stab({ patch: 'grand piano', figure: 'piano house', octave: 3, gate: 1, level: 0.11, presence: 0.9, pan: 0.44 }),
       pad({ patch: 'string ensemble', level: 0.07, presence: 0.9 })]),
 );
