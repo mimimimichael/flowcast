@@ -34,13 +34,14 @@ import type { Params, ParamsInput, KnobValue } from './schema.ts';
 /** Params seen as plain knob name -> value maps, for the generic encoder. */
 type Knobs = Record<string, KnobValue>;
 
-const VERSION = 19;
+const VERSION = 20;
 // [global knobs, channel knobs] per format; knobs are append-only
-const C8 = CHANNEL_KNOBS.length - 8; // channel knobs up to format 8
-const C9 = CHANNEL_KNOBS.length - 6; // format 9
-const C17 = CHANNEL_KNOBS.length - 2; // formats 10 to 17
-const C18 = CHANNEL_KNOBS.length - 1; // format 18
-const LAYOUT: Record<number, [globals: number, channels: number]> = { 1: [14, 46], 2: [15, C8], 3: [18, C8], 4: [20, C8], 5: [22, C8], 6: [23, C8], 7: [25, C8], 8: [26, C8], 9: [26, C9], 10: [26, C17], 11: [29, C17], 12: [30, C17], 13: [31, C17], 14: [32, C17], 15: [33, C17], 16: [34, C17], 17: [35, C17], 18: [36, C18], 19: [GLOBAL_KNOBS.length, CHANNEL_KNOBS.length] };
+const C8 = CHANNEL_KNOBS.length - 9; // channel knobs up to format 8
+const C9 = CHANNEL_KNOBS.length - 7; // format 9
+const C17 = CHANNEL_KNOBS.length - 3; // formats 10 to 17
+const C18 = CHANNEL_KNOBS.length - 2; // format 18
+const C19 = CHANNEL_KNOBS.length - 1; // format 19
+const LAYOUT: Record<number, [globals: number, channels: number]> = { 1: [14, 46], 2: [15, C8], 3: [18, C8], 4: [20, C8], 5: [22, C8], 6: [23, C8], 7: [25, C8], 8: [26, C8], 9: [26, C9], 10: [26, C17], 11: [29, C17], 12: [30, C17], 13: [31, C17], 14: [32, C17], 15: [33, C17], 16: [34, C17], 17: [35, C17], 18: [36, C18], 19: [36, C19], 20: [GLOBAL_KNOBS.length, CHANNEL_KNOBS.length] };
 const G = GLOBAL_KNOBS.length;
 const C = CHANNEL_KNOBS.length;
 const BLANK = resolveParams({ channels: [{}] }).channels[0];

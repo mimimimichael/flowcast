@@ -170,7 +170,7 @@ export const GLOBAL_KNOBS = [
   // appended in format 18: density (parts layered from more than one sound,
   // pads spread over two octaves)
   ['dense', BOOL, true],
-  // appended in format 19: the hall, a long reverb in place of the small
+  // appended in format 20: the hall, a long reverb in place of the small
   // one (0 = the small reverb, as before)
   ['hall', 0, 1, 100, 0],
 ] as const satisfies readonly KnobDef[];
@@ -257,7 +257,10 @@ export const CHANNEL_KNOBS = [
   // the role (with `dense`), off, octave (the part an octave up), or a patch
   // played along at a matched level
   ['layer', LAYER_CHOICES, 'auto'],
-  // appended in format 19: a written line the part plays as written, in
+  // appended in format 19: the Operator chose this part's sound, so the
+  // Artist never swaps it for another
+  ['keep', BOOL, false],
+  // appended in format 20: a written line the part plays as written, in
   // place of a generated one (src/figures.ts)
   ['figure', FIGURE_CHOICES, 'off'],
 ] as const satisfies readonly KnobDef[];
