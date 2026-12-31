@@ -7,7 +7,7 @@
 // changes what the stream plays.
 
 import type { compileScore } from './score.ts';
-import { GROOVE, DROP, BREAK, SWAP_ROLES, TRACK_ARCS, floorDiv } from './artist/index.ts';
+import { GROOVE, DROP, BREAK, SWAP_ROLES, TRACK_ARCS, PHRASE_BARS, floorDiv, type Ride } from './artist/index.ts';
 import { kitPatch } from './patches.ts';
 import { SR, STEPS_PER_BAR } from './constants.ts';
 
@@ -21,7 +21,9 @@ export type PlanSection = { from: number; to: number; phase: Phase; energy: numb
 /** A stretch of bars where a part plays one patch; `level` holds one point per bar edge (0..1). */
 export type PlanClip = { from: number; to: number; patch: string; level: [number, number][] };
 export type PlanSwap = { bar: number; from: string; to: string; fade: number; faculty: string; why: string };
-export type PlanPart = { part: number; role: string; clips: PlanClip[]; swaps: PlanSwap[] };
+/** A filter ride on the part; `sweep` holds the hand per bar edge, -1 closed .. 0 home .. 1 open. */
+export type PlanRide = { from: number; to: number; kind: Ride['kind']; sweep: [number, number][] };
+export type PlanPart = { part: number; role: string; clips: PlanClip[]; swaps: PlanSwap[]; rides: PlanRide[] };
 export type Plan = { from: number; to: number; tracks: PlanTrack[]; sections: PlanSection[]; parts: PlanPart[] };
 
 /** Bars a melodic part crossfades into a new patch (see score.ts). */
@@ -137,7 +139,20 @@ export function planAhead(score: Score, from: number, bars: number): Plan {
     }
     close(to);
     clips.sort((a, b) => a.from - b.from);
-    parts.push({ part: i, role: c.role, clips, swaps });
+    // rides, where the part plays: one per phrase, or a whole breakdown
+    const rides: PlanRide[] = [];
+    for (let bar = from; bar < to; bar++) {
+      const step = bar * STEPS_PER_BAR, r = score.artist.ridden(c, step);
+      if (!r || !barOf(score, bar).plays[i]) continue;
+      const last = rides[rides.length - 1];
+      const joined = last && last.to === bar && last.kind === r.kind && (r.kind === 'rise' || bar % PHRASE_BARS !== 0);
+      const ride = joined ? last : { from: bar, to: bar, kind: r.kind, sweep: [] };
+      if (!joined) rides.push(ride);
+      else ride.sweep.pop(); // the bar line both bars share
+      ride.sweep.push([bar, score.artist.macrosAt(c, step).sweep], [bar + 1, score.artist.macrosAt(c, step + STEPS_PER_BAR - 1).sweep]);
+      ride.to = bar + 1;
+    }
+    parts.push({ part: i, role: c.role, clips, swaps, rides });
   });
   return { from, to, tracks, sections, parts };
 }

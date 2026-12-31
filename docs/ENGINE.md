@@ -211,6 +211,19 @@ same thing:
 - **Mutations**: hats, percussion and arps thin out off the beat as an
   11-bar walk rises; arps and percussion shift by one to three steps for
   four bars at a time.
+- **Rides**: planned moves big enough to hear, one hand on one part. In
+  most phrases a melodic part's filter opens over six bars and comes back in
+  two (`open`), or closes and opens again so that it lands home on the next
+  phrase (`reveal`, every other phrase at most). The parts of a section take turns; the first phrase of a
+  drop is left alone. A breakdown starts with the filters closed and opens
+  towards the build (`rise`), and a build brings every hand home, so the drop
+  has the parts' own sound. Synths move their own low-pass by up to one
+  octave; a sound without a filter (piano, organ, strings) gets a low-pass
+  for the ride, 16 kHz down to about 1.6 kHz. A bass only opens. A held note
+  carries the slope of the ride (`ride` in the voice spec), so long chords
+  move while they sound.
+- **Throws**: the last backbeat of some phrases (the clap or snare) goes into
+  a dotted-eighth delay and the reverb.
 - **Patch swaps per arc** (with the conductor): each part may wear another
   patch from its role's categories for the arc (`swapRate`). Melodic parts
   crossfade from the previous arc's patch over 16 bars (equal power, both

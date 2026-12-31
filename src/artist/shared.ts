@@ -76,8 +76,19 @@ export type ArcPlan<C> = { kinds: number[]; layers: number[]; b: number; shift: 
 /** Where a step sits in the arrangement. */
 export type Placement = { kind: number; energy: number; q: number; gap: boolean };
 
-/** A part's macros and level at a step. */
-export type Macros = { bright: number; motion: number; grit: number; wet: number; level: number };
+/**
+ * A part's macros and level at a step. `sweep` is the ride on its filter
+ * (-1 closed .. 0 home .. 1 open), already part of `bright`.
+ */
+export type Macros = { bright: number; motion: number; grit: number; wet: number; level: number; sweep: number };
+
+/**
+ * A move the Performer plays by hand on one part (or on every part it fits,
+ * part -1): `open` opens the filter and brings it back, `reveal` closes it
+ * and lets it open again to land home on the next phrase, `rise` opens a
+ * breakdown up from a closed filter towards the build.
+ */
+export type Ride = { kind: 'open' | 'reveal' | 'rise'; part: number };
 
 /** Everything the Artist decides, by faculty. */
 export interface Artist<C extends Part> {
@@ -101,6 +112,12 @@ export interface Artist<C extends Part> {
   // Performer
   wander(key: number, step: number, bars: number): number;
   macrosAt(c: C, step: number): Macros;
+  /** The filter ride played at a step, or null. */
+  rideAt(step: number): Ride | null;
+  /** Whether the ride at a step moves part `c`. */
+  ridden(c: C, step: number): Ride | null;
+  /** Whether a hit of part `c` at a step is thrown into the delay and the reverb. */
+  thrown(c: C, step: number): boolean;
   jamMuted(c: C, step: number): boolean;
   shiftOf(c: C, step: number): number;
   thinned(c: C, step: number, i: number): boolean;

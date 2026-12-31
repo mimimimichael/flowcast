@@ -133,6 +133,14 @@ const TAPE_WOW = 0.1; // semitones of wow and flutter on lo-fi patches
 const RESPOND = 0.75;
 const BACK_VEL = 0.6; // background melodic parts while another one leads
 const BACK_DAMP = 0.7;
+// A ride on a sound without a filter puts a low-pass on it: from RIDE_TOP Hz
+// (nothing to hear yet) down by RIDE_OCT octaves when fully closed.
+const RIDE_TOP = 16000;
+const RIDE_OCT = 3.3;
+const THROW_ECHOES = 3; // repeats of a thrown backbeat
+const THROW_STEPS = 3; // rows between them (a dotted eighth)
+const THROW_FALL = 0.5;
+const THROW_DARK = 0.6;
 // Tempo map (the Planner keeps one tempo per track).
 const TEMPO_CYCLE = 16; // arcs before the tempo map repeats
 const TEMPO_SPAN = 8; // BPM an arc may sit off the home tempo at tempoDrift 1
@@ -304,7 +312,7 @@ export function compileScore(params: ParamsInput) {
   // bar), and every change of the drift field lands on a phrase line.
   const phrase = !!p.phrase;
   const artist = createArtist<Chan>({ p, seed, chans, leadCh, arcLen, tailRows, A, full, conduct, planned, phrase, drift, makeChan });
-  const { arcPlanOf, soundAt, swapRelease, layered, arrangement, presentIn, macrosAt, jamMuted, shiftOf, thinned, foreground } = artist;
+  const { arcPlanOf, soundAt, swapRelease, layered, arrangement, presentIn, macrosAt, thrown, jamMuted, shiftOf, thinned, foreground } = artist;
 
   const lookback = Math.max(spsMax, ...chans.map(c => Math.ceil(c.maxRows * spsMax) + Math.round(swapRelease(c) * SR)),
     full ? tailRows * spsMax + Math.round(0.05 * SR) : 0, duckLen + DUCK_ATTACK) + 2 * spsMax;
@@ -1055,9 +1063,18 @@ export function compileScore(params: ParamsInput) {
     return { gate: Math.min(gate, left * row), release: Math.min(release, CHOKE) };
   }
 
-  function voiceSpec(c: Chan, note: PatNote, ctx: Ctx, echoIdx: number, sound?: Chan) {
+  function voiceSpec(c: Chan, note: PatNote, ctx: Ctx, echoIdx: number, sound?: Chan): VoiceSpec {
     c = sound || soundAt(c, floorDiv(ctx.section, arcLen)); // the conductor's sound swap
     const m = macrosAt(c, ctx.step);
+    // where the hands are when the note ends (within the phrase and section):
+    // a held chord moves with them instead of stepping from note to note
+    let m1 = m;
+    if (p.drift > 0 && c.melodic && note.len >= 2 && c.filterId !== FILTER.FORMANT) {
+      const into = mod(ctx.step, PHRASE_BARS * STEPS_PER_BAR), row = ctx.barInSection * STEPS_PER_BAR + ctx.i;
+      m1 = macrosAt(c, ctx.step + Math.min(Math.round(note.len), PHRASE_BARS * STEPS_PER_BAR - 1 - into, p.sectionBars * STEPS_PER_BAR - 1 - row));
+    }
+    // an unfiltered sound gets a low-pass for the ride
+    const lent = c.filterId === FILTER.OFF && (m.sweep < 0 || m1.sweep < 0);
     const midi = midiOf(c, note, ctx);
     let slide = 0;
     if (note.from !== undefined && c.glideTime > 0) {
@@ -1067,10 +1084,11 @@ export function compileScore(params: ParamsInput) {
     let pan = c.pan;
     if (studio && note.vx !== undefined && note.vx > 0) pan = clamp(pan + (polish ? POLISH_PAD_SPREAD : PAD_SPREAD) * (note.vx - 2), 0, 1); // upper chord voices across the stereo field; the lowest stays put
     if (polish && WIDTH[c.role]) pan = clamp(pan + WIDTH[c.role] * (2 * rand(seed, c.index * 16 + 13, ctx.step & 15) - 1), 0, 1); // a fixed pan per row of the bar
-    if (echoIdx > 0) pan = echoIdx % 2 ? 0.5 + c.echoSpread / 2 : 0.5 - c.echoSpread / 2;
+    if (echoIdx > 0 && echoIdx <= c.echo) pan = echoIdx % 2 ? 0.5 + c.echoSpread / 2 : 0.5 - c.echoSpread / 2; // a throw repeats where the hit was
     const a = PI * 0.5 * clamp(pan, 0, 1);
     let damp = 1, fb = 1;
     for (let e = 0; e < echoIdx; e++) { damp *= c.echoDamp * ECHO_DARK; fb *= c.echoFeedback * (e < ECHO_MAX ? ECHO_GAIN : ECHO_FADE); }
+    if (echoIdx > c.echo) { fb = 1; damp = 1; for (let e = 0; e < echoIdx; e++) { fb *= THROW_FALL; damp *= THROW_DARK; } } // a throw
     if (A > 0) {
       // lower energy: darker filters on melodic channels, softer accents
       const low = A * (1 - ctx.energy);
@@ -1148,10 +1166,11 @@ export function compileScore(params: ParamsInput) {
       sustain: c.sustain,
       release: choke.release,
       gate: choke.gate,
-      filter: c.filterId,
-      cutoff: c.cutoff * damp * bright * cut * (m.bright ? dexp2(2 * m.bright) : 1),
-      reso: c.reso,
-      envMod,
+      filter: lent ? FILTER.LP : c.filterId,
+      cutoff: lent ? RIDE_TOP * dexp2(RIDE_OCT * m.sweep) : c.cutoff * damp * bright * cut * (m.bright ? dexp2(2 * m.bright) : 1),
+      reso: lent ? 0.2 : c.reso,
+      envMod: lent ? 0 : envMod,
+      ride: lent ? RIDE_OCT * (m1.sweep - m.sweep) : 2 * (m1.bright - m.bright),
       fDecay,
       fSus,
       wander,
@@ -1200,7 +1219,7 @@ export function compileScore(params: ParamsInput) {
       wave: WAVE.NOISE, freq: SR, pitchAmt: 0, pitchDecay: 0.05, arp: null, arpLen: 16, slide: 0, slideLen: 0,
       vibDepth: 0, vibRate: 0, vibDelay: 0, pw: 0.5, pwmDepth: 0, pwmRate: 0,
       attack: gate / SR, decay: 1, sustain: 1, release: 0.05, gate,
-      filter: FILTER.BP, cutoff: 300, reso: 0.6, envMod: 0, fDecay: 0, fSus: 0, wander: 0, warm: 0, scatter: 0, chorus: 0, phaser: 0, wow: 0, room: 0, crush: 0, hold: 1, velocity: 1, gainL: g, gainR: g,
+      filter: FILTER.BP, cutoff: 300, reso: 0.6, envMod: 0, ride: 0, fDecay: 0, fSus: 0, wander: 0, warm: 0, scatter: 0, chorus: 0, phaser: 0, wow: 0, room: 0, crush: 0, hold: 1, velocity: 1, gainL: g, gainR: g,
       noiseSeed: hash(seed, -3, step), model: 0, tone: 0.5, unison: 1, spread: 0, sub: 0, noise: 0, drive: 0, fmRatio: 1, fmAmt: 0,
       bursts: 0, wobble: 5.5, wobblePeriod: 2 * gate, duck: 0, send: studio ? 0.4 * p.space : 0, phase: 0, click: 0, eqHp: polish ? 200 : 0, eqPres: 0, eqMud: 0, haas: 0,
     };
@@ -1231,8 +1250,10 @@ export function compileScore(params: ParamsInput) {
     let order = 0;
     for (const c of chans) {
       if (!c.on) continue;
-      for (let e = 0; e <= c.echo; e++) {
-        const src = step - e * c.echoSteps;
+      const throws = c.role === 'clap' || c.role === 'snare';
+      for (let e = 0; e <= (throws ? Math.max(c.echo, THROW_ECHOES) : c.echo); e++) {
+        const src = step - e * (e > c.echo ? THROW_STEPS : c.echoSteps);
+        if (e > c.echo && !thrown(c, src)) continue;
         const ctx = context(src);
         if (!active(c, ctx)) continue;
         if (e > 0 && !echoes(c, ctx, step)) continue;

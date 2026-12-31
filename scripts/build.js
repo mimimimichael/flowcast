@@ -22,10 +22,10 @@ const FLOPPY = 1_474_560;
 // genre tree with a blurb per style, and the Composer's development:
 // answers, turnarounds, the hook's arc, the lead's period and the
 // harmonic arc of a track, and the Artist's selection with its audition,
-// and the hall)
+// and the hall, and the Artist's rides and throws)
 const GZIP_BUDGET = {
   'dist/flowcast.js': 121_000,
-  'dist/flowcast-worklet.js': 49_000,
+  'dist/flowcast-worklet.js': 51_500,
   'dist/embed.js': 4_000,
   'dist/embed.esm.js': 4_000,
 };

@@ -24,6 +24,8 @@ export type VoiceSpec = {
   /** samples the note is held */
   gate: number;
   filter: number; cutoff: number; reso: number; envMod: number;
+  /** a hand on the filter while the note is held: octaves the cutoff moves by over the gate */
+  ride: number;
   /** expression: filter envelope decay (s, 0 = follow the amp envelope) and sustain, pitch drift (semitones), saturation, per-hit metal phases */
   fDecay: number; fSus: number; wander: number; warm: number; scatter: number;
   /** colour: chorus and phaser mix (0..1), tape wow (semitones), drum room send (0/1) */
@@ -797,6 +799,7 @@ export class Voice {
       }
       let oct = s.envMod * fe + CUT_WANDER * this.wob;
       if (s.wobble > 0) oct += s.wobble * (0.5 - 0.5 * dcos(TAU * t / s.wobblePeriod));
+      if (s.ride !== 0) oct += s.ride * Math.min(1, t / s.gate);
       const fc = clamp(s.cutoff * dexp2(oct), 20, SR * 0.45);
       const g = dtan(PI * fc / SR);
       this.a1 = 1 / (1 + g * (g + this.k));
