@@ -114,7 +114,9 @@ fresh kit for seed `n`, keeps every pinned part exactly as it is and resets
 the rest to the genre before choosing. `bias` leans the choice by character,
 each from -1 to 1: `era` (older to newer), `warmth` (cold to warm) and
 `grit` (clean to lo-fi and crushed). `nextSound(params, genre, part, bias)`
-steps one part to the next sound on its shortlist, level-matched, and
+steps one part to the next sound on its shortlist, level-matched (to the
+role's median where the genre's sound hardly speaks at the part's note
+length), marks it `keep`, and
 `soundLabel(params, part)` names the sound and drum variant a part plays.
 Pins and bias are UI state and never go into a parameter string: the
 string holds the kit they produced.
@@ -210,6 +212,7 @@ Up to 8 parts, stored in `params.channels`. Defaults below are for a part the pr
 | `grit` | 0..1 | 0 | macro **Grit**: adds drive into the soft clipper |
 | `wet` | 0..1 | 0 | macro **Space**: more reverb send for this part (studio mix, scaled by `space`) |
 | `layer` | auto, off, octave, or a patch name | auto | a second sound under the part: `auto` follows `dense`, `octave` doubles the part an octave up, a patch name plays that patch along from the same notes; the part keeps its level |
+| `keep` | off, on | off | the Operator chose this part's sound: the Artist never swaps it for another. `nextSound` and the demo's patch menu set it, a new kit clears it on parts that are not pinned |
 
 ### Pitch
 

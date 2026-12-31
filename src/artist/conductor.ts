@@ -133,6 +133,7 @@ export function createConductor<C extends Part>(st: Stage<C>, artist: Artist<C>)
       const budget = { drum: planned ? TRACK_DRUMS : Infinity, melodic: planned ? TRACK_MELODIC : Infinity };
       const order = [...on].sort((a, b) => rand(seed, -23, arc, a.index) - rand(seed, -23, arc, b.index) || a.index - b.index);
       for (const c of order) {
+        if (c.keep) continue; // the Operator chose this sound
         const chance = p.swapRate * p.conduct * (SWAP_ROLES[c.role] ? 0.9 : 1.6 * (DRIFT_SWAP[c.role] || 0));
         if (!(rand(seed, -21, arc, c.index) < chance)) continue;
         const kind = c.melodic ? 'melodic' : 'drum';
@@ -145,7 +146,7 @@ export function createConductor<C extends Part>(st: Stage<C>, artist: Artist<C>)
       }
     }
     // a new patch for one melodic part
-    const swappable = on.filter(c => SWAP_ROLES[c.role]);
+    const swappable = on.filter(c => SWAP_ROLES[c.role] && !c.keep);
     if (best!.swap.size === 0 && (!planned || mod(arc, TRACK_ARCS) === 0) && drift <= 0 && swappable.length && kr(5) < 0.5 * p.conduct) {
       const c = swappable[floorDiv(kr(6) * swappable.length, 1)];
       const cand = swapCandidates(c);

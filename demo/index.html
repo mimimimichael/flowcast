@@ -1126,7 +1126,7 @@ function faders(root) {
 // ---- knobs: generated from the schema ----------------------------------------
 const GROUPS = { role: 'patch', on: 'pattern', octave: 'pitch', wave: 'oscillator', attack: 'envelope', filter: 'filter', drive: 'drive & lo-fi', level: 'mix & echo' };
 // Table order: the patch first, new synthesis knobs next to their kin.
-const ORDER = ['role', 'patch', 'patchSeed', 'gain', 'on', 'rhythm', 'pulses', 'steps', 'rotate', 'density', 'presence', 'fill', 'gate', 'mono', 'range', 'leap',
+const ORDER = ['role', 'patch', 'keep', 'patchSeed', 'layer', 'gain', 'on', 'rhythm', 'pulses', 'steps', 'rotate', 'density', 'presence', 'fill', 'gate', 'mono', 'range', 'leap',
   'octave', 'note', 'detune', 'arp', 'arpDir', 'arpSpeed', 'glide', 'glideTime', 'vibDepth', 'vibRate', 'vibDelay', 'pitchAmt', 'pitchDecay',
   'wave', 'pw', 'pwmDepth', 'pwmRate', 'unison', 'spread', 'sub', 'noise', 'fmRatio', 'fmAmt',
   'attack', 'decay', 'sustain', 'release', 'bursts', 'filter', 'cutoff', 'reso', 'envMod', 'wobble', 'wobbleSteps',
@@ -1399,7 +1399,7 @@ function renderControls() {
       const c = params.channels[el.dataset.c];
       if (LOADS.includes(def[0])) {
         // loading a patch resets the sound knobs to the patch
-        params = setPatch(params, +el.dataset.c, def[0] === 'patch' ? readControl(def, el) : c.patch, { [def[0]]: readControl(def, el) });
+        params = setPatch(params, +el.dataset.c, def[0] === 'patch' ? readControl(def, el) : c.patch, { [def[0]]: readControl(def, el), ...(def[0] === 'patch' && { keep: true }) });
         apply(true);
         renderControls();
         return;

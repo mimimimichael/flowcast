@@ -252,6 +252,9 @@ export const CHANNEL_KNOBS = [
   // the role (with `dense`), off, octave (the part an octave up), or a patch
   // played along at a matched level
   ['layer', LAYER_CHOICES, 'auto'],
+  // appended in format 19: the Operator chose this part's sound, so the
+  // Artist never swaps it for another
+  ['keep', BOOL, false],
 ] as const satisfies readonly KnobDef[];
 
 export const MAX_CHANNELS = 8;
