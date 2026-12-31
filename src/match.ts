@@ -66,14 +66,34 @@ export function fits(role: string, old: string, name: string, palette: Set<strin
   return true;
 }
 
+// A sound this far (dB) under the role's median at a note length does not
+// speak there: a pad that swells for 0.6 s on 16th stabs.
+const CHOKED = 6;
+const medians = new Map<string, number>();
+
+/** Median loudness of a role's sounds at note length `gate`. */
+function medianDb(role: string, gate: number): number {
+  const key = `${role} ${gate}`;
+  let m = medians.get(key);
+  if (m === undefined) {
+    const all = Object.keys(FIT[role]).map(n => fitAt(role, n, gate)!.db).sort((a, b) => a - b);
+    medians.set(key, (m = all[all.length >> 1]));
+  }
+  return m;
+}
+
 /**
  * Gain for sound `name` in `role` (its own gain is `gain`) that makes it as
  * loud as `old` played at `oldGain`, at note length `gate`. fit.ts measured
- * every sound at its own patch gain. Limited to the gain knob's range.
+ * every sound at its own patch gain. A melodic `old` that does not speak at
+ * this note length is no reference: the role's median stands in for it.
+ * Limited to the gain knob's range.
  */
 export function matchGain(role: string, old: string, oldGain: number, name: string, gain: number, gate = 1): number {
   const a = fitAt(role, old, gate), b = fitAt(role, name, gate);
   if (!a || !b) return gain;
-  const g = gain * (oldGain / ((PATCHES[old]?.gain as number | undefined) ?? 1)) * 10 ** ((a.db - b.db) / 20);
+  const mid = FIT[role][old].length > 4 ? medianDb(role, gate) : a.db;
+  const ref = a.db < mid - CHOKED ? mid : a.db;
+  const g = gain * (oldGain / ((PATCHES[old]?.gain as number | undefined) ?? 1)) * 10 ** ((ref - b.db) / 20);
   return Math.round(Math.min(4, Math.max(0.05, g)) * 100) / 100;
 }

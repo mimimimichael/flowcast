@@ -135,7 +135,14 @@ test('every knob has an audible effect', SLOW, () => {
   }
   // channel knobs on the channel's own sound: no conductor swapping in another patch
   const still = { ...base, conduct: 0 };
+  // keep only matters where the Artist would swap the part's untouched patch
+  const plain = { ...base, drift: 0.6, swapRate: 1, seed: 'swaps' };
+  const plainBand = keep => ({ ...plain, channels: [{ role: 'lead', patch: 'kit', density: 0.6, pulses: 4, keep }] });
   for (const def of CHANNEL_KNOBS) {
+    if (def[0] === 'keep') {
+      assert.notEqual(hashOf(plainBand(true)), hashOf(plainBand(false)), 'keep has no effect');
+      continue;
+    }
     const c = { ...lead, ...needs[def[0]] };
     const before = hashOf({ ...still, channels: [c] });
     c[def[0]] = moved(def, resolveParams({ channels: [c] }).channels[0][def[0]]);

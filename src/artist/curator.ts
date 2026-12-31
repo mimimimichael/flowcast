@@ -185,7 +185,7 @@ function homeOf(params: Params, genre: Genre, pins: number[]): Params {
     if (pins.includes(ch) || !h || h.role !== c.role) return;
     const keep = { level: c.level, pan: c.pan, on: c.on };
     p = setPatch(p, ch, h.patch);
-    Object.assign(p.channels[ch], keep, { gain: h.gain });
+    Object.assign(p.channels[ch], keep, { gain: h.gain, keep: false });
     for (const k of SOUND_KNOBS) (p.channels[ch] as Record<string, unknown>)[k] = (h as Record<string, unknown>)[k];
   });
   return p;
@@ -224,7 +224,8 @@ export function soundLabel(params: Params, part: number): { name: string; varian
 /**
  * The part's next sound: the pick after its current one on its shortlist
  * (for the genre's brief, leaned by `bias`), wrapping around. Level-matched
- * to the genre's sound for the part. Pure: params in, params out.
+ * to the genre's sound for the part, and kept: the Artist will not swap a
+ * sound the Operator chose. Pure: params in, params out.
  */
 export function nextSound(params: Params, genre: Genre, part: number, bias?: Bias): Params {
   const g = resolveParams(genre), p = resolveParams(params);
@@ -245,6 +246,7 @@ export function nextSound(params: Params, genre: Genre, part: number, bias?: Bia
     if (pick.variant) Object.assign(o, variantKnobs(pick.name, pick.variant));
     o.gain = matchGain(o.role, home, h.gain, pick.name, o.gain, o.gate);
   }
+  q.channels[part].keep = true;
   return resolveParams(q);
 }
 
