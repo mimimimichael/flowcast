@@ -99,6 +99,7 @@ test('every knob has an audible effect', SLOW, () => {
   // Knobs that only matter in combination with another setting. (mono: glide
   // already ties most notes legato, and the rest end at chord changes.)
   const needs = {
+    figure: { role: 'pad' }, // figures are written for chords and bass
     note: { role: 'kick' }, rotate: { pulses: 3 }, steps: { pulses: 5 }, patchSeed: { patch: 'gen' },
     spread: { unison: 3 }, mono: { glide: 0 }, fmAmt: { wave: 'sine' }, model: { wave: 'modal' }, tone: { wave: 'pluck' }, fmRatio: { wave: 'sine', fmAmt: 2 }, wobbleSteps: { wobble: 2 },
   };

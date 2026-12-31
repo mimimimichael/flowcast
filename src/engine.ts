@@ -19,6 +19,7 @@ import type { ParamsInput } from './schema.ts';
 import { Voice } from './voice.ts';
 import { softclip, masterClip } from './math.ts';
 import { Reverb, SEGMENT } from './reverb.ts';
+import { Hall, HALL_SEGMENT } from './hall.ts';
 import { Bus, CHUNK, HISTORY, DRIVE } from './bus.ts';
 
 // A sliced rebuild (prepare) yields after about this many 128-sample blocks
@@ -43,6 +44,7 @@ export class Engine {
   declare kicks: number[];
   declare S: Float64Array;
   declare reverb: Reverb;
+  declare hall: Hall | null;
   declare S2: Float64Array;
   declare bus: Bus;
   declare busL: Float64Array[];
@@ -67,6 +69,7 @@ export class Engine {
     this.S = new Float64Array(128); // reverb send
     this.S2 = new Float64Array(128); // room send (drums, with fx)
     this.reverb = new Reverb();
+    this.hall = null; // built when a score asks for it
     // master bus (polish): mixes in whole chunks on the song grid, one
     // chunk ahead of what it plays
     this.bus = new Bus();
@@ -87,8 +90,9 @@ export class Engine {
    */
   setParams(params: ParamsInput, rebuild = false) {
     const bus = this.score ? this.score.bus : null;
+    const hall = this.score ? this.score.hall > 0 : null;
     this.score = compileScore(params);
-    if (rebuild || this.cursor === null || bus !== this.score.bus) {
+    if (rebuild || this.cursor === null || bus !== this.score.bus || hall !== (this.score.hall > 0)) {
       this.cursor = null;
       this.playhead = null;
       return;
@@ -133,9 +137,11 @@ export class Engine {
 
   *_rebuildSteps(n: number) {
     if (!this.score.reverb) { yield* this._rebuild(n); return; }
-    const start = (Math.floor(n / SEGMENT) - 1) * SEGMENT;
+    const seg = this.score.hall > 0 ? HALL_SEGMENT : SEGMENT;
+    const start = (Math.floor(n / seg) - 1) * seg;
     yield* this._rebuild(start);
     this.reverb.reset();
+    if (this.hall) this.hall.reset();
     for (let pos = start, k = 0; pos < n; pos += 128) {
       this._mix(pos, Math.min(128, n - pos));
       if (++k % SLICE_BLOCKS === 0) yield;
@@ -295,7 +301,10 @@ export class Engine {
     voices.length = alive;
 
     if (ducking) this._duck(n0, frames);
-    if (S) this.reverb.process(S, L, R, n0, 0, frames, S2);
+    if (S && score.hall > 0) {
+      if (!this.hall) this.hall = new Hall();
+      this.hall.process(S, L, R, n0, 0, frames, S2, score.hall);
+    } else if (S) this.reverb.process(S, L, R, n0, 0, frames, S2);
     this.cursor = end;
   }
 

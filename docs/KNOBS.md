@@ -29,7 +29,7 @@ createPlayer({ params: s });
 | 4 | night drive | `AgQABw` | 112 bpm minor, gliding detuned lead, 16th pulse arp, long pads |
 | 5 | sunday | `AgUABQ` | 80 bpm lydian, no drums: sine bass, triangle melody, chord7 arpeggio pad |
 
-Presets 6 to 53 are the 48 genres (deep house to micro house), each a kit plus
+Presets 6 to 54 are the 49 genres (deep house to uplifting house), each a kit plus
 a style. They are listed with their strings in [SOUNDS.md](SOUNDS.md),
 together with all kits and patches.
 
@@ -175,6 +175,7 @@ sound exactly as they did.
 | `expr` | off, on | on | expression (studio mix): drum hits each a little different in pitch, decay and colour; velocity shapes tone, transient, FM and filter depth; bass, arps and leads get a filter envelope of their own; slow analog drift inside notes and unison copies; gentle saturation before the filter. Levels per part stay as without it. Off: every hit of the same note and velocity sounds the same |
 | `fx` | off, on | on | colour (studio mix): chorus on pads, a stereo phaser on arps, tape wow and flutter on lo-fi patches; drums get a room of their own (early reflections) and the rest of the reverb a 24 ms pre-delay. Levels per part stay as without it. Off: one shared reverb, no part effects |
 | `dense` | off, on | on | density (studio mix): bass and lead doubled an octave up, the pad's lowest voice an octave down, each at a level that keeps the part as loud as alone (see a part's `layer`) |
+| `hall` | 0 to 1 | 0 | the hall (studio mix): above 0, the sends feed a long reverb (2 s tail, eight-line feedback delay network) at this level instead of the small one; `space` still scales the sends. Tuning in mixes up to 5.5 s silently (see ENGINE.md, *The hall*) |
 
 ## Part
 
@@ -213,6 +214,7 @@ Up to 8 parts, stored in `params.channels`. Defaults below are for a part the pr
 | `wet` | 0..1 | 0 | macro **Space**: more reverb send for this part (studio mix, scaled by `space`) |
 | `layer` | auto, off, octave, or a patch name | auto | a second sound under the part: `auto` follows `dense`, `octave` doubles the part an octave up, a patch name plays that patch along from the same notes; the part keeps its level |
 | `keep` | off, on | off | the Operator chose this part's sound: the Artist never swaps it for another. `nextSound` and the demo's patch menu set it, a new kit clears it on parts that are not pinned |
+| `figure` | off, or a figure name | off | a written line the part plays as written, in place of a generated one (chords and bass; see `src/figures.ts` and ENGINE.md, *Figures*): `piano house`, `piano house bass`, `offbeat bass` |
 
 ### Pitch
 

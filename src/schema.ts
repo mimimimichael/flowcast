@@ -9,6 +9,7 @@
 // object and its shareable string (src/share.ts) render bit-identically, and
 // it means every knob has a finite number of positions with a fixed effect.
 
+import { FIGURE_NAMES } from './figures.ts';
 import { WAVE_NAMES, FILTER_NAMES } from './constants.ts';
 import { PRESETS } from './presets.ts';
 import { PATCHES, PATCH_NAMES, KIT_NAMES, SOUND_KNOBS, kitPatch, genPatch } from './patches.ts';
@@ -111,6 +112,7 @@ export const RHYTHMS: Record<string, string | null> = {
 export const ROLES = ['kick', 'snare', 'hat', 'bass', 'lead', 'arp', 'pad', 'clap', 'ohat', 'perc'];
 export const PATCH_CHOICES = ['custom', 'kit', 'gen', ...PATCH_NAMES];
 export const LAYER_CHOICES = ['auto', 'off', 'octave', ...PATCH_NAMES];
+export const FIGURE_CHOICES = ['off', ...FIGURE_NAMES];
 const BOOL = [false, true] as const;
 
 export const GLOBAL_KNOBS = [
@@ -168,6 +170,9 @@ export const GLOBAL_KNOBS = [
   // appended in format 18: density (parts layered from more than one sound,
   // pads spread over two octaves)
   ['dense', BOOL, true],
+  // appended in format 20: the hall, a long reverb in place of the small
+  // one (0 = the small reverb, as before)
+  ['hall', 0, 1, 100, 0],
 ] as const satisfies readonly KnobDef[];
 
 export const CHANNEL_KNOBS = [
@@ -255,6 +260,9 @@ export const CHANNEL_KNOBS = [
   // appended in format 19: the Operator chose this part's sound, so the
   // Artist never swaps it for another
   ['keep', BOOL, false],
+  // appended in format 20: a written line the part plays as written, in
+  // place of a generated one (src/figures.ts)
+  ['figure', FIGURE_CHOICES, 'off'],
 ] as const satisfies readonly KnobDef[];
 
 export const MAX_CHANNELS = 8;
